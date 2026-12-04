@@ -401,6 +401,19 @@ Requires maintainer approval per root `AGENTS.md`.
 ### Task 12.3 — Separate live-source refresh tests
 Normal PR CI does not depend on fragile live services.
 
+**Done** (issue #143):
+- 12.1: `.github/workflows/ci.yml` runs on PRs to `main`,
+  `131-gus-pipeline-rework` and `rework/**`. `tests/conftest.py` blocks
+  outbound network access for every test not marked `live`.
+- 12.2: a separate `golden` CI job runs `-m "integration or golden"`.
+  Known drift is `xfail(strict=True)` with a reason linking its issue
+  (#218 for the drift from `f86763b`). `.github/workflows/golden-drift.yml`
+  fails a PR that changes `tests/sample_output/` without the
+  `golden-approved` label.
+- 12.3: `tests/live/` (marker `live`, flag `--run-live`) checks the real
+  Census, OCD master and TIGER sources against the fixtures;
+  `.github/workflows/live-sources.yml` runs it weekly and on demand.
+
 ## Phase 13 — California Pilot
 
 ### Task 13.1 — Snapshot California-relevant sources

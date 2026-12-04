@@ -54,6 +54,7 @@ markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "asyncio: marks tests as asyncio-based async tests",
     "golden: compares regenerated output against tests/sample_output (select with '-m golden')",
+    "live: contacts real upstream sources; skipped unless pytest runs with --run-live",
 ]
 addopts = [
     "--strict-markers",

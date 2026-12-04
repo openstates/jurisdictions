@@ -1,0 +1,44 @@
+name: Golden drift
+
+# tests/sample_output/ is the golden test contract (AGENTS.md, "Testing
+# Rules"). It changes only through the maintainer regeneration workflow
+# (ai_tools/planning/census-pipeline-rework-plan.md, "Sample Output Change
+# Control"). A PR that changes it fails this check until a maintainer has
+# reviewed and classified the change and added the 'golden-approved' label.
+on:
+  pull_request:
+    branches: [main, 131-gus-pipeline-rework, "rework/**"]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  sample-output:
+    name: sample_output changes approved
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check for unapproved changes to tests/sample_output/
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'golden-approved') }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- tests/sample_output/)
+          if [ -z "$changed" ]; then
+            echo "No changes to tests/sample_output/."
+            exit 0
+          fi
+          echo "This PR changes golden files:"
+          echo "$changed"
+          if [ "$APPROVED" = "true" ]; then
+            echo "Label 'golden-approved' is present: a maintainer approved this drift."
+            exit 0
+          fi
+          echo "::error::tests/sample_output/ changed without maintainer approval." \
+            "Golden files change only through the maintainer regeneration workflow;" \
+            "a maintainer adds the 'golden-approved' label after reviewing the diff."
+          exit 1
