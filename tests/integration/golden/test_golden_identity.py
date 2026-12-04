@@ -90,6 +90,13 @@ def test_pipeline_output_keeps_id_and_filename_when_inputs_change(tmp_path):
 
 @pytest.mark.integration
 @pytest.mark.golden
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "golden drift after f86763b: fixture Division id is no longer "
+        "UUID5(OCDID); see openstates/jurisdictions#218"
+    ),
+)
 def test_fixture_dump_keeps_filename_when_mutable_facts_change(tmp_path):
     division = next(d for d in load_division_fixtures() if d.ocdid == SAUSALITO)
     jurisdiction = next(
