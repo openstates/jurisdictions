@@ -1,35 +1,58 @@
 name: CI
 
+# Runs on PRs to main and to the GUS pipeline rework branches (#131), whose
+# phase PRs target 131-gus-pipeline-rework or a rework/* integration branch.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, 131-gus-pipeline-rework, "rework/**"]
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - run: uv sync --all-extras
       - run: uv run ruff check .
 
+  # Offline unit tests. tests/conftest.py blocks outbound network access for
+  # every test not marked 'live', and 'live' tests are skipped here (they run
+  # in the scheduled "Live sources" workflow), so this job never depends on
+  # an upstream service.
   test:
+    name: unit (offline)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - run: uv sync --all-extras
-      - run: uv run pytest -m "not integration and not slow"
+      - run: uv run pytest -m "not integration and not golden"
+
+  # Golden integration tests: controlled fixtures run through the pipeline
+  # and are compared with tests/sample_output/. Any unexplained drift fails
+  # this job. Known drift is marked xfail(strict=True) with a reason linking
+  # its issue, so the job also fails the moment known drift is fixed and the
+  # marker should come off. Offline, like the unit job.
+  golden:
+    name: golden integration (offline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras
+      - run: uv run pytest -m "integration or golden" -rxX
 
   examples:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.12"
       - run: uv sync --all-extras
