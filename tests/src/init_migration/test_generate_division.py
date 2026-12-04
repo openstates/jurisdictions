@@ -44,7 +44,6 @@ def sample_req(tmp_path) -> GeneratorReq:
         build_base_object=False,
         jurisdiction_ai_url=False,
         division_geo_req=False,
-        division_population_req=False,
     )
     return req
 
@@ -92,7 +91,6 @@ def _req_for(ocdid: str) -> GeneratorReq:
         build_base_object=False,
         jurisdiction_ai_url=False,
         division_geo_req=False,
-        division_population_req=False,
     )
 
 

@@ -116,7 +116,8 @@ Division
 │
 └── metadata: DivisionMetadata
     └── population: Optional[Population]
-        └── population: int
+        ├── population: int
+        └── as_of: Optional[str] (year '2024' or ISO date '2020-04-01')
 ```
 
 ---
