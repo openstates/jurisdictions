@@ -1,5 +1,6 @@
 import socket
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -8,18 +9,29 @@ from src.build_canonical_models import (
     build_division,
     validate_canonical_models,
 )
+from src.models.division import Population
 from src.models.jurisdiction import (
     ClassificationEnum,
     DivisionRelationshipType,
 )
 from src.models.source import SourceObj, SourceType
-from src.normalize_government import GovernmentRecord, GovernmentType
+from src.normalize_government import (
+    GovernmentRecord,
+    GovernmentType,
+    normalize_merge,
+    normalize_records,
+)
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import (
     OCDIDValidationResult,
     OCDIDValidationStatus,
 )
 from src.resolve_government import CensusDivisionRecord
+from src.sources import census_2020_population, census_governments, census_gus
+from src.sources.census_2020_population import DecennialPopulationTable
+from src.sources.government_units import GovernmentKind
+from src.sources.government_units_merge import merge
+from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
 from src.utils.deterministic_id import generate_id
 
 
@@ -291,3 +303,215 @@ def test_canonical_models_use_snapshot_observation_time() -> None:
 
     assert models.division.last_updated == resolved_division.geometry_source.retrieval_date
     assert models.jurisdiction.last_updated == government.source.retrieval_date
+
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+BENCHMARK_GENERAL_PURPOSE = (
+    FIXTURES / "census_governments" / "govt_units_2022_general_purpose.csv"
+)
+ANNUAL_GENERAL_PURPOSE = FIXTURES / "census_gus" / "gov_units_2026_general_purpose.csv"
+DECENNIAL_PLACES = FIXTURES / "census_2020" / "census2020_place_pop100.csv"
+POPULATION_FIELDS = ["metadata", "metadata.population"]
+
+
+def _listing(path: Path, adapter):
+    return adapter.parse_sheet_snapshot(
+        load_snapshot(path),
+        GovernmentKind.GENERAL_PURPOSE,
+    )
+
+
+def _sausalito_from(normalized) -> GovernmentRecord:
+    return next(
+        record
+        for record in normalized.records
+        if record.census_government_id == "161205"
+    )
+
+
+def _benchmark_sausalito() -> GovernmentRecord:
+    parsed = _listing(BENCHMARK_GENERAL_PURPOSE, census_governments)
+    assert parsed.metadata is not None
+    return _sausalito_from(
+        normalize_records(
+            parsed.records,
+            source=source_obj_from_snapshot(parsed.metadata, field=["government"]),
+        )
+    )
+
+
+def _merged_sausalito() -> GovernmentRecord:
+    merged = merge(
+        _listing(BENCHMARK_GENERAL_PURPOSE, census_governments),
+        _listing(ANNUAL_GENERAL_PURPOSE, census_gus),
+    )
+    return _sausalito_from(normalize_merge(merged))
+
+
+def _decennial() -> DecennialPopulationTable:
+    return census_2020_population.parse_csv_snapshot(load_snapshot(DECENNIAL_PLACES))
+
+
+def _marin_city_division() -> CensusDivisionRecord:
+    return _division(
+        geoid="0645820",
+        geoidfq="1600000US0645820",
+        name="Marin City",
+        namelsad="Marin City CDP",
+        place_fips="45820",
+    )
+
+
+def _marin_city_verified() -> OCDIDValidationResult:
+    value = "ocd-division/country:us/state:ca/county:marin/cdp:marin_city"
+    return OCDIDValidationResult(
+        status=OCDIDValidationStatus.VERIFIED,
+        candidate=OCDIDCandidate(
+            value=value,
+            rule="cdp.default",
+            rule_version="1",
+            transformations=("state_code.lower", "division_name.slug"),
+            hierarchy=("country:us", "state:ca", "county:marin", "cdp:marin_city"),
+        ),
+        canonical_ocdid=value,
+        canonical_name="Marin City",
+    )
+
+
+def _population_sources(division) -> list[SourceObj]:
+    return [
+        source
+        for source in division.sourcing or []
+        if "metadata.population" in source.field
+    ]
+
+
+def test_benchmark_population_sets_division_metadata() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        government=_benchmark_sausalito(),
+    )
+
+    assert division.metadata is not None
+    assert division.metadata.population == Population(population=7199, as_of="2021")
+
+
+def test_benchmark_population_is_cited_to_benchmark_snapshot() -> None:
+    benchmark = load_snapshot(BENCHMARK_GENERAL_PURPOSE).metadata
+
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        government=_benchmark_sausalito(),
+    )
+
+    [source] = _population_sources(division)
+    assert source.field == POPULATION_FIELDS
+    assert source.dataset == benchmark.dataset
+    assert source.release == "2022"
+    assert str(source.source_url) == benchmark.url
+
+
+def test_merged_listing_population_uses_annual_figure_and_snapshot() -> None:
+    annual = load_snapshot(ANNUAL_GENERAL_PURPOSE).metadata
+
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        government=_merged_sausalito(),
+    )
+
+    assert division.metadata is not None
+    assert division.metadata.population == Population(population=7075, as_of="2024")
+    [source] = _population_sources(division)
+    assert source.dataset == annual.dataset
+    assert source.release == "2026"
+
+
+def test_government_units_population_wins_over_decennial_count() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        government=_merged_sausalito(),
+        decennial_population=_decennial(),
+    )
+
+    assert division.metadata is not None
+    assert division.metadata.population == Population(population=7075, as_of="2024")
+    [source] = _population_sources(division)
+    assert source.release == "2026"
+
+
+def test_place_without_government_record_uses_decennial_pop100() -> None:
+    division = build_division(
+        division=_marin_city_division(),
+        validation=_marin_city_verified(),
+        decennial_population=_decennial(),
+    )
+
+    assert division.metadata is not None
+    assert division.metadata.population == Population(
+        population=2993,
+        as_of="2020-04-01",
+    )
+    [source] = _population_sources(division)
+    assert source.field == POPULATION_FIELDS
+    assert source.release == "2020"
+    assert source.dataset is not None and "2020 Census" in source.dataset
+
+
+def test_government_without_reported_population_keeps_metadata_empty() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        government=_government(),
+        decennial_population=_decennial(),
+    )
+
+    assert division.metadata is None or division.metadata.population is None
+    assert _population_sources(division) == []
+
+
+def test_place_without_government_or_decennial_record_keeps_metadata_empty() -> None:
+    division = build_division(
+        division=_division(geoid="0600000", place_fips="00000"),
+        validation=_verified(),
+        decennial_population=_decennial(),
+    )
+
+    assert division.metadata is None or division.metadata.population is None
+    assert _population_sources(division) == []
+
+
+def test_decennial_place_count_is_not_applied_to_other_geographies() -> None:
+    division = build_division(
+        division=_division(
+            layer="school_district_unified",
+            geography_type="school_district",
+            geoid="0645820",
+            place_fips=None,
+            lea="45820",
+        ),
+        validation=_verified(),
+        decennial_population=_decennial(),
+    )
+
+    assert division.metadata is None or division.metadata.population is None
+    assert _population_sources(division) == []
+
+
+def test_canonical_models_carry_government_population_to_division() -> None:
+    models = build_canonical_models(
+        government=_merged_sausalito(),
+        resolved_division=_division(),
+        validation=_verified(),
+    )
+
+    assert models.division.metadata is not None
+    assert models.division.metadata.population == Population(
+        population=7075,
+        as_of="2024",
+    )
+    restored = validate_canonical_models(models)
+    assert restored.model_dump(mode="json") == models.model_dump(mode="json")

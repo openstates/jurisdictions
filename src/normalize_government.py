@@ -19,6 +19,8 @@ from src.sources.government_units import (
     CensusRowError,
     GovernmentKind,
 )
+from src.sources.government_units_merge import MergeResult, MergeStatus
+from src.sources.snapshot import source_obj_from_snapshot
 
 
 class GovernmentType(str, Enum):
@@ -54,6 +56,9 @@ class GovernmentRecord(BaseModel):
 
     website: str | None = None
     is_active: bool
+
+    population: int | None = None
+    population_year: int | None = None
 
     parent_census_government_id: str | None = None
     parent_name: str | None = None
@@ -137,6 +142,8 @@ def normalize_record(
         county_name=record.county_area_name,
         website=record.web_address,
         is_active=record.is_active,
+        population=record.population,
+        population_year=record.population_year,
         parent_census_government_id=record.parent_census_id,
         parent_name=record.parent_name,
         source=source,
@@ -154,4 +161,38 @@ def normalize_records(
     return NormalizationResult(
         records=[normalize_record(record, source=source) for record in records],
         source_errors=list(source_errors),
+    )
+
+
+def normalize_merge(
+    result: MergeResult,
+    *,
+    source_description: str | None = "Census government normalization input",
+) -> NormalizationResult:
+    """Normalize a benchmark/annual merge, citing each record's own listing.
+
+    A government in the annual listing takes its values, population included,
+    from that listing, so it cites the annual snapshot. A government only in
+    the benchmark cites the benchmark snapshot.
+    """
+
+    annual = source_obj_from_snapshot(
+        result.annual,
+        field=["government"],
+        source_description=source_description,
+    )
+    benchmark = source_obj_from_snapshot(
+        result.benchmark,
+        field=["government"],
+        source_description=source_description,
+    )
+    return NormalizationResult(
+        records=[
+            normalize_record(
+                merged.record,
+                source=benchmark if merged.status is MergeStatus.REMOVED else annual,
+            )
+            for merged in result.records
+        ],
+        source_errors=[],
     )

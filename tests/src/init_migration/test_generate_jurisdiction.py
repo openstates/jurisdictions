@@ -56,7 +56,6 @@ def sample_generator_request(tmp_path) -> GeneratorReq:
         build_base_object=False,
         jurisdiction_ai_url=False,  # AI lookup disabled for unit tests
         division_geo_req=False,
-        division_population_req=False,
         validation_data_division_filepath=str(divisions_csv),
         validation_data_states_filepath=str(states_csv),
         validation_data_counties_filepath=str(counties_csv),
