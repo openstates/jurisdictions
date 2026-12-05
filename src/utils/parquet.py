@@ -75,15 +75,12 @@ class TableExportConfig:
 
 TABLE_CONFIG = [
     TableExportConfig(name="master_ocdids", sort_cols=["state", "id"], state_from="id"),
-    TableExportConfig(name="local_ocdids", sort_cols=["state", "id"]),
     TableExportConfig(
         name="ocdid_uuid_lookup",
         sort_cols=["state", "ocdid"],
         state_from="ocdid",
         replace_stored_state=True,
     ),
-    TableExportConfig(name="local_orphans", sort_cols=["state", "id"]),
-    TableExportConfig(name="master_orphans", sort_cols=["state", "id"], state_from="id"),
 ]
 
 
