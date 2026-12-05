@@ -95,7 +95,9 @@ Behavior:
   master); right-anti-join gated to the requested states produces
   `master_orphans`.
 - Persists `ocdid_uuid_lookup`, `local_orphans`, `master_orphans` tables in
-  the same DuckDB file, plus a CSV backup at `data/ocdid_uuid_lookup.csv`.
+  the same DuckDB file, plus a CSV backup under `data/ocdid_uuid_lookup/`,
+  one `state=xx/` folder per state (a run replaces only its own states'
+  folders; a run with no states replaces them all).
 - Lookup insert uses `WHERE NOT EXISTS` for idempotency
   ([src/init_migration/ocdid_matcher.py:180-197](../../src/init_migration/ocdid_matcher.py#L180-L197));
   orphan tables are `CREATE TABLE IF NOT EXISTS` + naked `INSERT` per row,
@@ -216,7 +218,7 @@ generation, not after candidate OCDID synthesis.
   `AsyncDownloader.__aexit__` ([src/init_migration/downloader.py:156-187](../../src/init_migration/downloader.py#L156-L187)).
 - **Validation-CSV cache** `${TMPDIR}/phase3_validation.csv` — refreshed on
   every process start, single-file only.
-- **CSV backup** `data/ocdid_uuid_lookup.csv` — written from DuckDB after
+- **CSV backup** `data/ocdid_uuid_lookup/state=xx/` — written from DuckDB after
   Phase 2.
 - **Working-tree writes** to `divisions/**` and `jurisdictions/**` when the
   CLI is run with default `output_dir="."`. `GeneratePipeline` takes
