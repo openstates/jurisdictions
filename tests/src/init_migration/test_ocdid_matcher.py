@@ -1,6 +1,5 @@
 """Tests for OCDidMatcher — master row selection, UUID generation, lookup table."""
 
-from pathlib import Path
 
 import duckdb
 import pytest
@@ -121,15 +120,41 @@ def test_lookup_table_created_in_duckdb(populated_db):
 
 
 def test_lookup_csv_backup_created(populated_db, tmp_path):
-    """run_matching() should export a CSV backup of the lookup table."""
-    csv_path = str(tmp_path / "lookup.csv")
+    """run_matching() should export a CSV backup of the lookup table, one folder per state."""
+    csv_dir = tmp_path / "ocdid_uuid_lookup"
     matcher = OCDidMatcher(
-        db_path=populated_db, states=["wa"], csv_backup_path=csv_path
+        db_path=populated_db, states=["wa"], csv_backup_path=str(csv_dir)
     )
     matcher.run_matching()
-    assert Path(csv_path).exists()
-    content = Path(csv_path).read_text()
+    content = (csv_dir / "state=wa" / "data_0.csv").read_text()
     assert "seattle" in content
+
+
+def test_lookup_csv_backup_leaves_other_states_untouched(populated_db, tmp_path):
+    """A run rewrites only its own states' CSV folders, so populate PRs don't clash."""
+    csv_dir = tmp_path / "ocdid_uuid_lookup"
+    other_state = csv_dir / "state=tx" / "data_0.csv"
+    other_state.parent.mkdir(parents=True)
+    other_state.write_text("committed tx rows")
+    matcher = OCDidMatcher(
+        db_path=populated_db, states=["wa"], csv_backup_path=str(csv_dir)
+    )
+    matcher.run_matching()
+    assert other_state.read_text() == "committed tx rows"
+    assert sorted(p.name for p in csv_dir.iterdir()) == ["state=tx", "state=wa"]
+
+
+def test_lookup_csv_backup_without_states_writes_every_state(populated_db, tmp_path):
+    """No states means all states: the backup covers every state in the lookup table."""
+    csv_dir = tmp_path / "ocdid_uuid_lookup"
+    matcher = OCDidMatcher(db_path=populated_db, csv_backup_path=str(csv_dir))
+    matcher.run_matching()
+    assert sorted(p.name for p in csv_dir.iterdir()) == [
+        "state=dc",
+        "state=tx",
+        "state=wa",
+        "state=wv",
+    ]
 
 
 def test_no_orphan_tables_created(populated_db):

@@ -147,7 +147,9 @@ class JurGenerator:
                 fallback_name = f"{division.display_name} Government"
             else:
                 fallback_name = f"{division.display_name} {classification.replace('_', ' ').title()}"
-            fallback_url = f"https://opencivicdata.org/division/{division.ocdid}"
+
+            ## TODO:  Remove this fallback URL when the rework pipeline lands. The jurisdiction URL should either be resolved from the Government Units Survey data or AI lookup, not hardcoded to the GitHub repository. If no url can be identified with high confidence the field should be left empty. Empty URLs will handled manually and resolved as part of the quarantine process in the rework pipeline.
+            fallback_url = f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}"
 
             # --- Name / URL ---
             name = (ai or {}).get("name") or fallback_name
@@ -172,7 +174,7 @@ class JurGenerator:
                         "field": ["ocdid", "name", "classification"],
                         "source_name": "derived_from_division",
                         "source_url": {
-                            "division": f"https://opencivicdata.org/division/{division.ocdid}"
+                            "division": f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}"
                         },
                         "source_type": SourceType.HUMAN,
                         "source_description": "Jurisdiction derived from Division object",
@@ -197,9 +199,7 @@ class JurGenerator:
             self.req.data.ocdid.raw_ocdid, "jurisdictions", self.output_root
         )
 
-    def _find_existing_jurisdiction_path(
-        self, jurisdiction_ocdid: str
-    ) -> Path | None:
+    def _find_existing_jurisdiction_path(self, jurisdiction_ocdid: str) -> Path | None:
         """Find an existing Jurisdiction YAML by canonical OCD ID."""
         try:
             matches = find_ocdid_paths(
@@ -224,9 +224,7 @@ class JurGenerator:
     def _jurisdiction_exists(self, jurisdiction_ocdid: str) -> bool:
         return self._find_existing_jurisdiction_path(jurisdiction_ocdid) is not None
 
-    def _load_existing_jurisdiction(
-        self, jurisdiction_ocdid: str
-    ) -> Jurisdiction:
+    def _load_existing_jurisdiction(self, jurisdiction_ocdid: str) -> Jurisdiction:
         filepath = self._find_existing_jurisdiction_path(jurisdiction_ocdid)
         if filepath is None:
             raise FileNotFoundError(

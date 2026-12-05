@@ -5,7 +5,7 @@ management.
 Responsibilities:
 - Select every master_ocdids row for the requested states, skipping precincts
 - Generate UUID5 values from OCD IDs
-- Store UUID-OCD-ID lookup table in DuckDB + CSV backup
+- Store UUID-OCD-ID lookup table in DuckDB + CSV backup, one folder per state
 - Support idempotent re-runs
 """
 
@@ -19,15 +19,18 @@ import duckdb
 from src.init_migration.pipeline_models import OCDidIngestResp
 from src.models.ocdid import OCDIdParsed
 from src.utils.ocdid import ocdid_parser
+from src.utils.parquet import (
+    LOOKUP_CONFIG,
+    STATE_SEGMENTS,
+    export_partitioned,
+    register_ocdid_state,
+)
 
 logger = getLogger(__name__)
 
 DEFAULT_PARQUET_PATH = "data/parquet"
 DEFAULT_DB_PATH = "data/ocdid_pipeline.duckdb"
-DEFAULT_CSV_BACKUP = "data/ocdid_uuid_lookup.csv"
-
-# States use `state:`, DC uses `district:`, and territories use `territory:`.
-STATE_SEGMENTS = ("state", "district", "territory")
+DEFAULT_CSV_BACKUP = "data/ocdid_uuid_lookup"
 
 
 @dataclass
@@ -163,10 +166,13 @@ class OCDidMatcher:
                 ],
             )
 
-        # CSV backup
+        # CSV backup: only this run's states, so populate PRs don't clash
         if self.csv_backup_path:
-            Path(self.csv_backup_path).parent.mkdir(parents=True, exist_ok=True)
-            conn.execute(
-                f"COPY ocdid_uuid_lookup TO '{self.csv_backup_path}' (HEADER, DELIMITER ',')"
+            register_ocdid_state(conn)
+            export_partitioned(
+                conn,
+                LOOKUP_CONFIG,
+                Path(self.csv_backup_path),
+                self.states or None,
+                file_format="CSV",
             )
-            logger.info(f"CSV backup written to {self.csv_backup_path}")
