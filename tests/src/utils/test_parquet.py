@@ -48,16 +48,38 @@ def read_ids(path: Path) -> list[str]:
     return [row[0] for row in rows]
 
 
-def test_master_ocdids_writes_only_run_states_and_stateless(tmp_path):
+def test_master_ocdids_writes_only_run_states(tmp_path):
     db = make_db(tmp_path / "p.duckdb", [])
     out = tmp_path / "parquet"
 
     export_to_parquet(db, str(out), states=["gu"])
 
+    assert files_under(out / "master_ocdids") == ["state=gu/data_0.parquet"]
+
+
+def test_master_ocdids_full_run_also_writes_stateless(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet"
+
+    export_to_parquet(db, str(out), states=["gu"], include_stateless=True)
+
     assert files_under(out / "master_ocdids") == [
         "state=/data_0.parquet",
         "state=gu/data_0.parquet",
     ]
+    assert read_ids(out / "master_ocdids" / "state=" / "data_0.parquet") == [MASTER_IDS[4]]
+
+
+def test_partial_run_leaves_committed_stateless_files_untouched(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet"
+    stateless_file = out / "master_ocdids" / "state=" / "data_0.parquet"
+    stateless_file.parent.mkdir(parents=True)
+    stateless_file.write_bytes(b"committed stateless partition")
+
+    export_to_parquet(db, str(out), states=["gu"])
+
+    assert stateless_file.read_bytes() == b"committed stateless partition"
 
 
 def test_master_ocdids_leaves_other_states_files_untouched(tmp_path):
@@ -81,7 +103,6 @@ def test_master_ocdids_gives_district_and_territories_their_own_folder(tmp_path)
     master = out / "master_ocdids"
     assert read_ids(master / "state=dc" / "data_0.parquet") == [MASTER_IDS[2]]
     assert read_ids(master / "state=pr" / "data_0.parquet") == [MASTER_IDS[3]]
-    assert read_ids(master / "state=" / "data_0.parquet") == [MASTER_IDS[4]]
 
 
 def test_generation_tracking_gives_district_and_territories_their_own_folder(tmp_path):

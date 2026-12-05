@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import duckdb
 from duckdb.sqltypes import VARCHAR
@@ -9,13 +10,16 @@ from src.utils.ocdid import ocdid_parser
 
 """
 Exports pipeline DuckDB tables to state-partitioned Parquet under data/parquet/.
-A run writes only its own states' folders (plus the stateless `state=` folder),
-so populate PRs for different states never change the same file. The site's
+A run writes only its own states' folders, so populate PRs for different
+states never change the same file. The stateless `state=` folder is shared by
+every state, so only a run over all states writes it. The site's
 one-file-per-table copy and manifest.json are built at deploy time by
 src/utils/build_pages_data.py.
 """
 
 logger = logging.getLogger(__name__)
+
+FileFormat = Literal["PARQUET", "CSV"]
 
 GENERATION_TRACKING_PREFIX = "generation_tracking"
 
@@ -75,6 +79,13 @@ TABLE_CONFIG = [
 ]
 
 
+LOOKUP_CONFIG = next(cfg for cfg in TABLE_CONFIG if cfg.name == "ocdid_uuid_lookup")
+
+
+def register_ocdid_state(conn: duckdb.DuckDBPyConnection) -> None:
+    conn.create_function(OCDID_STATE_SQL_FUNCTION, ocdid_state, [VARCHAR], VARCHAR)
+
+
 def tracking_config(table: str) -> TableExportConfig:
     return TableExportConfig(
         name=table,
@@ -90,33 +101,47 @@ def sql_string_list(values: list[str]) -> str:
 def export_partitioned(
     conn: duckdb.DuckDBPyConnection,
     cfg: TableExportConfig,
-    out_dir: str,
-    states: list[str],
+    table_dir: Path,
+    partitions: list[str],
+    file_format: FileFormat = "PARQUET",
 ) -> None:
-    """Write `<out_dir>/<table>/state=xx/` for the run's states and the stateless rows.
+    """Write `<table_dir>/state=xx/` for each partition given.
 
-    Folders for other states are left exactly as committed.
+    Folders for other states are left exactly as committed. The connection
+    needs register_ocdid_state when cfg derives state from an ID.
     """
-    table_dir = Path(out_dir) / cfg.name
     order_by = ", ".join(cfg.sort_cols)
-    wanted = sql_string_list([*states, STATELESS])
+    wanted = sql_string_list(partitions)
+    header = ", HEADER" if file_format == "CSV" else ""
 
     conn.execute(
         f"COPY (SELECT * FROM (SELECT {cfg.select_expr} FROM {cfg.name}) "
         f"WHERE {cfg.partition_col} IN ({wanted}) ORDER BY {order_by}) "
-        f"TO '{table_dir}' (FORMAT PARQUET, PARTITION_BY ({cfg.partition_col}), "
+        f"TO '{table_dir}' (FORMAT {file_format}{header}, "
+        f"PARTITION_BY ({cfg.partition_col}), "
         f"FILENAME_PATTERN 'data_{{i}}', OVERWRITE_OR_IGNORE)"
     )
     logger.info(
-        "Exported table to Parquet",
-        extra={"table": cfg.name, "states": states, "out_dir": str(table_dir)},
+        "Exported partitioned table",
+        extra={
+            "table": cfg.name,
+            "format": file_format,
+            "partitions": partitions,
+            "out_dir": str(table_dir),
+        },
     )
 
 
-def export_to_parquet(duckdb_path: str, out_dir: str, states: list[str]) -> None:
+def export_to_parquet(
+    duckdb_path: str,
+    out_dir: str,
+    states: list[str],
+    include_stateless: bool = False,
+) -> None:
     conn = duckdb.connect(duckdb_path, read_only=True)
-    conn.create_function(OCDID_STATE_SQL_FUNCTION, ocdid_state, [VARCHAR], VARCHAR)
+    register_ocdid_state(conn)
     Path(out_dir).mkdir(parents=True, exist_ok=True)
+    partitions = [*states, STATELESS] if include_stateless else states
 
     try:
         tables = {
@@ -130,12 +155,14 @@ def export_to_parquet(duckdb_path: str, out_dir: str, states: list[str]) -> None
             if cfg.name not in tables:
                 logger.warning("Table not found, skipping", extra={"table": cfg.name})
                 continue
-            export_partitioned(conn, cfg, out_dir, states)
+            export_partitioned(conn, cfg, Path(out_dir) / cfg.name, partitions)
 
         tracking_tables = sorted(
             t for t in tables if t.startswith(GENERATION_TRACKING_PREFIX)
         )
         for table in tracking_tables:
-            export_partitioned(conn, tracking_config(table), out_dir, states)
+            export_partitioned(
+                conn, tracking_config(table), Path(out_dir) / table, partitions
+            )
     finally:
         conn.close()
