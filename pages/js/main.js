@@ -35,6 +35,7 @@ document.getElementById("history-toggle").addEventListener("click", () => {
     // requests run concurrently instead of back-to-back.
     const manifestPromise = Dataset.fetchManifest();
     const filesPromise = Dataset.prefetchFiles(manifestPromise);
+    filesPromise.catch(() => {}); // surfaced when registerViews awaits it
 
     const db = await Dataset.initDb();
     const conn = await db.connect();

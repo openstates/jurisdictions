@@ -1,6 +1,7 @@
 """Tests for src/utils/build_pages_data.py: one Parquet file per table for the site."""
 
 import json
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -97,6 +98,17 @@ def test_build_writes_one_file_per_table_and_a_manifest_counted_from_files(tmp_p
         assert entry["bytes"] == (out / entry["file"]).stat().st_size
     assert tables["master_ocdids"]["rows"] == 4
     assert {"name": "state", "type": "VARCHAR"} in tables["master_ocdids"]["columns"]
+
+
+def test_build_handles_quotes_in_paths(tmp_path):
+    fixture = tmp_path / "fixture"
+    write_fixture(fixture)
+    src, out = tmp_path / "o'neil" / "parquet", tmp_path / "o'neil" / "site"
+    shutil.copytree(fixture, src)
+
+    build_pages_data(src, out)
+
+    assert (out / "master_ocdids.parquet").exists()
 
 
 def test_build_keeps_the_state_column_from_folder_names(tmp_path):

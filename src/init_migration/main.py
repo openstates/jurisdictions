@@ -328,8 +328,7 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
         export_to_parquet(
             duckdb_path=DEFAULT_DB_PATH,
             out_dir=DEFAULT_PARQUET_PATH,
-            states=states,
-            include_stateless=args.state is None,
+            states=states if args.state else None,
         )
 
     total_elapsed = time.perf_counter() - pipeline_start

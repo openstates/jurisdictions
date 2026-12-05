@@ -122,6 +122,14 @@ def test_lookup_csv_backup_leaves_other_states_untouched(populated_db, tmp_path)
     assert sorted(p.name for p in csv_dir.iterdir()) == ["state=tx", "state=wa"]
 
 
+def test_lookup_csv_backup_without_states_writes_every_state(populated_db, tmp_path):
+    """No states means all states: the backup covers every state in the lookup table."""
+    csv_dir = tmp_path / "ocdid_uuid_lookup"
+    matcher = OCDidMatcher(db_path=populated_db, csv_backup_path=str(csv_dir))
+    matcher.run_matching()
+    assert sorted(p.name for p in csv_dir.iterdir()) == ["state=tx", "state=wa"]
+
+
 def test_orphan_tables_created_in_duckdb(populated_db):
     """run_matching() should create local_orphans and master_orphans tables."""
     matcher = OCDidMatcher(db_path=populated_db, states=["wa"], csv_backup_path="")

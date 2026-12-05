@@ -3,8 +3,16 @@
 from pathlib import Path
 
 import duckdb
+import pytest
 
-from src.utils.parquet import export_to_parquet
+from src.utils.parquet import (
+    STATELESS,
+    TableExportConfig,
+    export_partitioned,
+    export_to_parquet,
+    ocdid_state,
+    register_ocdid_state,
+)
 
 TRACKING_TABLE = "generation_tracking_2026_11_14"
 
@@ -16,14 +24,22 @@ MASTER_IDS = [
     "ocd-division/country:us/court_of_appeals:9",
 ]
 
+UNLISTED_TERRITORY_ID = "ocd-division/country:us/territory:um/place:wake_island"
+MALFORMED_ID = "ocd-division/country:us/state:gu/"
 
-def make_db(path: Path, tracking_ids: list[str]) -> str:
+
+def make_db(
+    path: Path, tracking_ids: list[str], extra_master_ids: tuple[str, ...] = ()
+) -> str:
     conn = duckdb.connect(str(path))
     try:
         conn.execute("CREATE TABLE master_ocdids (id TEXT, name TEXT)")
         conn.executemany(
             "INSERT INTO master_ocdids VALUES (?, ?)",
-            [(ocdid, ocdid.rsplit(":", 1)[-1]) for ocdid in MASTER_IDS],
+            [
+                (ocdid, f"division {i}")
+                for i, ocdid in enumerate([*MASTER_IDS, *extra_master_ids])
+            ],
         )
         conn.execute(
             f"CREATE TABLE {TRACKING_TABLE} (original_id TEXT, status TEXT, "
@@ -57,17 +73,118 @@ def test_master_ocdids_writes_only_run_states(tmp_path):
     assert files_under(out / "master_ocdids") == ["state=gu/data_0.parquet"]
 
 
-def test_master_ocdids_full_run_also_writes_stateless(tmp_path):
+def test_master_ocdids_full_run_writes_every_partition_including_stateless(tmp_path):
     db = make_db(tmp_path / "p.duckdb", [])
     out = tmp_path / "parquet"
 
-    export_to_parquet(db, str(out), states=["gu"], include_stateless=True)
+    export_to_parquet(db, str(out), states=None)
 
     assert files_under(out / "master_ocdids") == [
         "state=/data_0.parquet",
+        "state=dc/data_0.parquet",
         "state=gu/data_0.parquet",
+        "state=pr/data_0.parquet",
+        "state=vi/data_0.parquet",
     ]
     assert read_ids(out / "master_ocdids" / "state=" / "data_0.parquet") == [MASTER_IDS[4]]
+
+
+def test_full_run_writes_codes_missing_from_state_lookup(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [], extra_master_ids=(UNLISTED_TERRITORY_ID,))
+    out = tmp_path / "parquet"
+
+    export_to_parquet(db, str(out), states=None)
+
+    assert read_ids(out / "master_ocdids" / "state=um" / "data_0.parquet") == [
+        UNLISTED_TERRITORY_ID
+    ]
+
+
+def test_full_run_removes_folders_for_states_with_no_rows(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet"
+    stale = out / "master_ocdids" / "state=wy" / "data_0.parquet"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"stale wy partition")
+
+    export_to_parquet(db, str(out), states=None)
+
+    assert not stale.parent.exists()
+
+
+def test_partial_run_removes_its_state_folder_when_it_has_no_rows(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet"
+    stale = out / "master_ocdids" / "state=wy" / "data_0.parquet"
+    stale.parent.mkdir(parents=True)
+    stale.write_bytes(b"stale wy partition")
+
+    export_to_parquet(db, str(out), states=["wy"])
+
+    assert not stale.parent.exists()
+
+
+def test_partial_run_removes_leftover_files_in_its_state_folder(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet"
+    leftover = out / "master_ocdids" / "state=gu" / "data_1.parquet"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_bytes(b"leftover from a larger run")
+
+    export_to_parquet(db, str(out), states=["gu"])
+
+    assert files_under(out / "master_ocdids") == ["state=gu/data_0.parquet"]
+
+
+def test_malformed_ocdid_does_not_abort_a_partial_run(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [], extra_master_ids=(MALFORMED_ID,))
+    out = tmp_path / "parquet"
+
+    export_to_parquet(db, str(out), states=["gu"])
+
+    assert read_ids(out / "master_ocdids" / "state=gu" / "data_0.parquet") == [MASTER_IDS[0]]
+
+
+def test_malformed_ocdid_goes_to_stateless_on_a_full_run(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [], extra_master_ids=(MALFORMED_ID,))
+    out = tmp_path / "parquet"
+
+    export_to_parquet(db, str(out), states=None)
+
+    assert read_ids(out / "master_ocdids" / "state=" / "data_0.parquet") == sorted(
+        [MASTER_IDS[4], MALFORMED_ID]
+    )
+
+
+def test_empty_partition_list_writes_nothing(tmp_path):
+    db = make_db(tmp_path / "p.duckdb", [])
+    out = tmp_path / "parquet" / "master_ocdids"
+    conn = duckdb.connect(db, read_only=True)
+    register_ocdid_state(conn)
+    cfg = TableExportConfig(name="master_ocdids", sort_cols=["state", "id"], state_from="id")
+    try:
+        export_partitioned(conn, cfg, out, partitions=[])
+    finally:
+        conn.close()
+
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(
+    ("raw_ocdid", "expected"),
+    [
+        ("ocd-division/country:us/state:wa/place:seattle", "wa"),
+        ("ocd-division/country:us/state:ny/cd:5", "ny"),
+        ("ocd-division/country:us/state:ny/district:5", "ny"),
+        ("ocd-division/country:us/district:dc/ward:1", "dc"),
+        ("ocd-division/country:us/territory:pr/municipio:ponce", "pr"),
+        ("ocd-division/country:us/court_of_appeals:9", STATELESS),
+        (MALFORMED_ID, STATELESS),
+        ("not an ocdid", STATELESS),
+    ],
+)
+def test_ocdid_state(raw_ocdid, expected):
+    assert ocdid_state(raw_ocdid) == expected
 
 
 def test_partial_run_leaves_committed_stateless_files_untouched(tmp_path):

@@ -96,7 +96,8 @@ Behavior:
   `master_orphans`.
 - Persists `ocdid_uuid_lookup`, `local_orphans`, `master_orphans` tables in
   the same DuckDB file, plus a CSV backup under `data/ocdid_uuid_lookup/`,
-  one `state=xx/` folder per state (a run writes only its own states).
+  one `state=xx/` folder per state (a run replaces only its own states'
+  folders; a run with no states replaces them all).
 - Lookup insert uses `WHERE NOT EXISTS` for idempotency
   ([src/init_migration/ocdid_matcher.py:180-197](../../src/init_migration/ocdid_matcher.py#L180-L197));
   orphan tables are `CREATE TABLE IF NOT EXISTS` + naked `INSERT` per row,

@@ -18,6 +18,8 @@ from typing import TypedDict
 
 import duckdb
 
+from src.utils.parquet import sql_literal, sql_string_list
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_SRC = "data/parquet"
@@ -83,14 +85,15 @@ def build_table(
 ) -> ManifestEntry:
     file_name = f"{plan.name}.parquet"
     out_path = out_dir / file_name
-    sources = ", ".join(f"'{src_dir / source}'" for source in plan.sources)
+    sources = sql_string_list([str(src_dir / source) for source in plan.sources])
     # The state column lives in the folder names; read it back as text ('' stays '').
     options = ", hive_partitioning=true, hive_types_autocast=false, union_by_name=true"
     reader = f"read_parquet([{sources}]{options if plan.partitioned else ''})"
+    out_literal = sql_literal(str(out_path))
 
-    conn.execute(f"COPY (SELECT * FROM {reader}) TO '{out_path}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+    conn.execute(f"COPY (SELECT * FROM {reader}) TO {out_literal} (FORMAT PARQUET, COMPRESSION ZSTD)")
 
-    written = f"read_parquet('{out_path}')"
+    written = f"read_parquet({out_literal})"
     rows = conn.execute(f"SELECT COUNT(*) FROM {written}").fetchone()[0]
     columns = [
         Column(name=row[0], type=row[1])

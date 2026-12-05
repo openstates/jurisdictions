@@ -204,7 +204,7 @@ class OCDidMatcher:
                 conn,
                 LOOKUP_CONFIG,
                 Path(self.csv_backup_path),
-                self.states,
+                self.states or None,
                 file_format="CSV",
             )
 
