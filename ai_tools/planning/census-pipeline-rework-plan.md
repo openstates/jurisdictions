@@ -288,7 +288,7 @@ with sidecars naming both releases.
 
 ### Task 5.1 — `GovernmentRecord`
 Census ID, raw/normalized name, type, subtype, state/county identifiers,
-website if present, Source.
+website if present, population and population year (see Task 9.5), Source.
 
 ### Task 5.2 — Name normalization
 Deterministic; source name preserved.
@@ -378,6 +378,43 @@ Excluded: `id`, `ocdid`, `name`, `classification`, `accurate_asof` (to be
 made required separately), `last_updated`, `feature_flags`. Tests: compute,
 exclusions, carry forward, determinism, missing-field detection.
 
+### Task 9.5 — Division population from Census government units
+Populate `Division.metadata.population` from the Census population figures
+the pipeline already reads: the `POPULATION` and `POPULATION_YEAR` columns
+of the Census of Governments benchmark (Task 4.1) and the annual Government
+Units listing (Task 4.5), after the Task 4.6 merge picks the current figure.
+
+- `GovernmentRecord` (Task 5.1) carries `population` and `population_year`
+  through normalization; today they are parsed and then dropped.
+- `build_division` sets `metadata.population.value` from `population` and
+  `metadata.population.as_of` from `population_year`, for the Division the
+  government governs.
+- Provenance is cited in the Division's `sourcing` under
+  `metadata.population`, to the government-units snapshot the figure came
+  from.
+- A Census place with no government-units record (e.g. a statistical CDP)
+  takes its population from the 2020 decennial census count (`POP100` in
+  the Census 2020 place layers), with `as_of` 2020-04-01 (Census Day),
+  cited to that dataset. Other Divisions with no government-units record
+  or no reported population keep `metadata.population` empty.
+- Open: a population source for representation subdivisions — city council
+  districts (e.g. Austin District 8, Seattle District 1) and D.C. single
+  member districts (e.g. ANC 1A SMD 1A01, which the DC Code sizes at
+  "approximately 2,000 people" from census blocks). Method used for the
+  Austin District 8 golden record: sum `POP100` over the 2020 census blocks
+  (TIGERweb Census 2020, Census Blocks) whose internal point lies inside the
+  district's current official boundary; `as_of` 2020-04-01; cite both the
+  block layer and the boundary. Prefer a figure the governing body publishes
+  for the current boundary when one exists. Check that a governing body's
+  block-to-district tables reflect current boundaries before using them:
+  Austin's published 2020 block table is tagged with pre-2021 districts.
+- Remove the unused `division_population_req` request flag.
+
+Tests: Sausalito fixture → 7199 as of 2021 from the benchmark, 7075 as of
+2024 when the annual listing is merged; Marin City CDP fixture → 2993 as of
+2020-04-01 from the 2020 census; missing population → empty;
+`metadata.population` cited to its source; no network calls.
+
 ## Phase 10 — YAML Rendering
 
 ### Task 10.1 — Deterministic serializer
@@ -434,7 +471,24 @@ Use authoritative source per field. 100% factual changes verified.
 ### Task 11.3 — Explicitly regenerate approved golden files
 Requires maintainer approval per root `AGENTS.md`.
 
+**Gate:** do not regenerate until #225 (Division-to-Jurisdiction link),
+#226 (record timestamps and shared validity model), #227 (deterministic
+UUID5 ids for every record type) are decided, and #231 (every county a
+Division intersects as `countyfp` identifiers), #232 (state-level `cdp:`
+OCD IDs for census-designated places), #210 (Jurisdiction `feature_flags`
+baseline) and #215 (Division population) are done. Each changes the
+models, the Division identifiers or the populated fields, and so the
+golden files.
+
 ## Phase 12 — CI
+
+**Gate:** do not start until these are decided, since each may change the
+models and the golden sample output:
+- #225: whether a Division links to its governing Jurisdiction through the
+  single `jurisdiction_id` field or through a list of `governing_authority`
+  relationships.
+- #226: one definition of `accurate_asof` / `last_updated` on every record,
+  and a shared optional `valid_from` / `valid_to` model.
 
 ### Task 12.1 — Offline unit CI
 ### Task 12.2 — Golden integration CI — unexplained drift fails CI.
