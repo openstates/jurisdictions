@@ -2,6 +2,7 @@ import pytest
 
 from src.init_migration.jurisdiction_seed import (
     derive_jurisdiction_ocdid,
+    division_jurisdiction_id,
     infer_jurisdiction_seed,
 )
 from src.models.jurisdiction import ClassificationEnum
@@ -109,3 +110,91 @@ def test_derive_jurisdiction_ocdid_dedupes_wards_of_one_place() -> None:
     assert derived == {
         "ocd-jurisdiction/country:us/state:oh/place:cincinnati/government"
     }
+
+
+def test_derive_jurisdiction_ocdid_strips_every_representation_subdivision() -> None:
+    assert (
+        derive_jurisdiction_ocdid(
+            "ocd-division/country:us/state:tx/county:harris/precinct:101"
+        )
+        == "ocd-jurisdiction/country:us/state:tx/county:harris/government"
+    )
+    assert (
+        derive_jurisdiction_ocdid(
+            "ocd-division/country:us/state:oh/place:cincinnati/ward:4/precinct:2"
+        )
+        == "ocd-jurisdiction/country:us/state:oh/place:cincinnati/government"
+    )
+
+
+@pytest.mark.parametrize(
+    ("ocdid", "lsad", "expected"),
+    [
+        (
+            "ocd-division/country:us/state:tx/school_district:austin_isd",
+            None,
+            "ocd-jurisdiction/country:us/state:tx/school_district:austin_isd/school_system",
+        ),
+        (
+            "ocd-division/country:us/state:ca/place:sausalito",
+            "25",
+            "ocd-jurisdiction/country:us/state:ca/place:sausalito/government",
+        ),
+        (
+            "ocd-division/country:us/state:tx/place:austin/council_district:8",
+            None,
+            "ocd-jurisdiction/country:us/state:tx/place:austin/government",
+        ),
+        # A statistical CDP has no government of its own.
+        ("ocd-division/country:us/state:ca/county:marin/cdp:marin_city", "57", None),
+        # An unclassified special district needs review; no jurisdiction is assumed.
+        (
+            "ocd-division/country:us/state:wa/county:king/special_district:port_of_seattle",
+            None,
+            None,
+        ),
+    ],
+)
+def test_division_jurisdiction_id_follows_the_seed(ocdid, lsad, expected) -> None:
+    assert division_jurisdiction_id(ocdid, lsad_code=lsad) == expected
+
+
+_PORT = "ocd-division/country:us/state:wa/county:king/special_district:port_of_seattle"
+
+
+def test_seed_uses_the_special_district_classifier(monkeypatch) -> None:
+    import src.init_migration.jurisdiction_seed as seed_module
+
+    seen = []
+
+    def fake_classifier(division_ocdid, lsad_code):
+        seen.append(division_ocdid)
+        return ClassificationEnum.SPECIAL_PURPOSE_DISTRICT
+
+    monkeypatch.setattr(seed_module, "classify_special_district", fake_classifier)
+
+    seed = seed_module.infer_jurisdiction_seed(ocdid=_PORT)
+    assert seen == [_PORT]
+    assert seed.has_jurisdiction
+    assert seed.classification == "special_purpose_district"
+    assert seed_module.division_jurisdiction_id(_PORT) == (
+        f"{_PORT.replace('ocd-division/', 'ocd-jurisdiction/')}/special_purpose_district"
+    )
+
+
+def test_unclassified_special_district_still_needs_review() -> None:
+    seed = infer_jurisdiction_seed(ocdid=_PORT)
+    assert not seed.has_jurisdiction
+    assert "manual review" in seed.reason
+
+
+def test_classifier_is_not_consulted_for_other_divisions(monkeypatch) -> None:
+    import src.init_migration.jurisdiction_seed as seed_module
+
+    def fail(*args, **kwargs):
+        raise AssertionError("classifier called for a non-special district")
+
+    monkeypatch.setattr(seed_module, "classify_special_district", fail)
+    seed_module.infer_jurisdiction_seed(
+        ocdid="ocd-division/country:us/state:ca/place:sausalito", lsad_code="25"
+    )

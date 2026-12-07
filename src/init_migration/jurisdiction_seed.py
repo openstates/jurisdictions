@@ -65,12 +65,14 @@ Open Civic Data repo.
 
 from __future__ import annotations
 
-import re
-
 from pydantic import BaseModel
 
+from src.admin_levels import governing_division_ocdid
 from src.data.lsad_mapper import LSADCode, get_lsad_map
 from src.models.jurisdiction import ClassificationEnum
+from src.models.shared.administrative_level import REPRESENTATION_SUBDIVISIONS
+from src.models.shared.ocdid import OCDIdParsed
+from src.special_districts import SPECIAL_DISTRICT_TYPES, classify_special_district
 from src.utils.ocdid import ocdid_parser
 
 LSAD_CODES: dict[str, LSADCode] = get_lsad_map()
@@ -162,7 +164,7 @@ GOVERNMENT_TYPES = {
 
 # refs:
 #   ward: https://github.com/search?q=repo%3Aopencivicdata%2Focd-division-ids+ward%3A&type=code&p=3
-NON_PARENT_ENTITY_TYPES = {"council_district", "ward"}
+NON_PARENT_ENTITY_TYPES = frozenset(t.value for t in REPRESENTATION_SUBDIVISIONS)
 
 # The generated LSAD map is the source of truth for descriptions and associated
 # entity names. These sets describe which mapped LSADs are non-governing purely
@@ -246,12 +248,35 @@ def _extract_primary_division_type(parsed_ocdid: dict) -> str:
 def derive_jurisdiction_ocdid(
     division_ocdid: str, classification: str = "government"
 ) -> str:
-    """Derive jurisdiction ocd_id from division ocd_id."""
-    division_part = division_ocdid.replace("ocd-division/", "")
-    # Strip out leaf segments
-    pattern = "|".join(re.escape(t) for t in NON_PARENT_ENTITY_TYPES)
-    division_part = re.sub(rf"/({pattern}):[^/]+", "", division_part)
+    """Derive the jurisdiction OCD ID governing ``division_ocdid``.
+
+    Representation subdivisions (wards, council districts, precincts) are
+    governed by the division they subdivide.
+    """
+    segments = OCDIdParsed.parse_ocdid(
+        governing_division_ocdid(division_ocdid)
+    ).get_segments()
+    division_part = "/".join(f"{key}:{value}" for key, value in segments)
     return f"ocd-jurisdiction/{division_part}/{classification}"
+
+
+def division_jurisdiction_id(
+    division_ocdid: str, lsad_code: str | None = None
+) -> str | None:
+    """The OCD ID of the Jurisdiction that governs ``division_ocdid``, or None.
+
+    Follows the jurisdiction seed, so a Division points at the Jurisdiction the
+    pipeline creates for it: a school district at its ``school_system``, a
+    city at its ``government``. Returns None when the seed creates no
+    jurisdiction (a statistical CDP, an unclassified special district), rather
+    than an id that no record will have.
+    """
+    seed = infer_jurisdiction_seed(ocdid=division_ocdid, lsad_code=lsad_code)
+    if not seed.has_jurisdiction:
+        return None
+    return derive_jurisdiction_ocdid(
+        division_ocdid, seed.classification or "government"
+    )
 
 
 def infer_jurisdiction_seed(
@@ -359,7 +384,18 @@ def infer_jurisdiction_seed(
             reason="general government fallback",
         )
 
-    # 8. Unknown — safest default is no automatic jurisdiction.
+    # 8. Special district: ask the classifier which government, if any, it has.
+    if division_type in SPECIAL_DISTRICT_TYPES:
+        classification = classify_special_district(ocdid, lsad_code)
+        if classification is not None:
+            return JurisdictionSeed(
+                has_jurisdiction=True,
+                classification=classification.value,
+                jurisdiction_type_suffix=classification.value,
+                reason="special district classified",
+            )
+
+    # 9. Unknown — safest default is no automatic jurisdiction.
     return JurisdictionSeed(
         has_jurisdiction=False,
         reason=f"unknown division type '{division_type}'; manual review required",
