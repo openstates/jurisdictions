@@ -13,7 +13,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.source import SourceObj
+from src.models.shared.source import Source
 from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
@@ -58,7 +58,7 @@ class GovernmentRecord(BaseModel):
     parent_census_government_id: str | None = None
     parent_name: str | None = None
 
-    source: SourceObj
+    source: Source
 
 
 class NormalizationResult(BaseModel):
@@ -118,7 +118,7 @@ def _classification(
 def normalize_record(
     record: CensusGovernmentRecord,
     *,
-    source: SourceObj,
+    source: Source,
 ) -> GovernmentRecord:
     """Normalize one validated Census government record."""
 
@@ -146,7 +146,7 @@ def normalize_record(
 def normalize_records(
     records: Iterable[CensusGovernmentRecord],
     *,
-    source: SourceObj,
+    source: Source,
     source_errors: Iterable[CensusRowError] = (),
 ) -> NormalizationResult:
     """Normalize every supplied record and preserve all source errors."""

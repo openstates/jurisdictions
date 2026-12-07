@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from src.models.source import SourceObj, SourceType
+from src.models.shared.source import Source, SourceType
 from src.normalize_government import (
     GovernmentType,
     normalize_name,
@@ -16,12 +16,11 @@ from src.sources.government_units import (
     CensusRowError,
     GovernmentKind,
 )
-from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
+from src.sources.snapshot import load_snapshot, source_from_snapshot
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["government"],
+def _source() -> Source:
+    return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         source_url="https://www.census.gov/programs-surveys/gus.html",
@@ -197,9 +196,8 @@ def _normalize_snapshot_fixture(
 
     assert parsed.metadata is not None
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["government"],
         source_description="Census government normalization input",
     )
 
