@@ -485,6 +485,12 @@ Jurisdictions), #153 (Division time zone from the centroid),
 models, the Division identifiers or the populated fields, and so the
 golden files.
 
+#213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
+DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
+must also be done first: it settles the models against those standards,
+and any model change it finds is filed and added to this gate. The
+mappers that follow those documents (#248) are not part of the rework.
+
 ## Phase 12 — CI
 
 **Gate:** do not start until these are decided, since each may change the

@@ -107,7 +107,8 @@ gap is listed here. The alignment documents in
 | Open Civic Data `sameAs` and corrected Division IDs on Divisions | #240 |
 | Administrative levels for Posts | #236 |
 | Records ordered from broadest to narrowest government | #238 |
-| Mapping utilities between these models and each standard in [docs/schema_alignment/](docs/schema_alignment/) | #213 |
+| Alignment documents for Wikidata, VIP, Legistar, W3C ORG, DCAT, Open Referral HSDS, and identifier schemes (GNIS, FEC, ISO 3166-2) | #213 |
+| Mapping utilities between these models and each standard in [docs/schema_alignment/](docs/schema_alignment/) | #248 |
 | schema.org JSON-LD export | #229 |
 | Models moved to a separate `schemas` source and published as a package | #246, #156 |
 | Under consideration: renaming Division to Area (Popolo) | #245 |
