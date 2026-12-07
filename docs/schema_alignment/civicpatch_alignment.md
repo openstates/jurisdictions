@@ -96,11 +96,10 @@ a Post.
 
 | | |
 |---|---|
-| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image`; `updated_at`. `metadata.wiki_url` (#247) has no CivicPatch counterpart on officials. |
+| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image` → `image.url`; `cdn_image` (CivicPatch's hosted copy) → `image.hosted_url`; `updated_at`. `metadata.wiki_url` (#247) has no CivicPatch counterpart on officials. |
 | ID | CivicPatch `id` (random UUID) → `identifiers` (authority `civicpatch`, id_type `person`). Person `id` here is UUID5 from the legal name, so the CivicPatch ID is kept as an external identifier. |
 | Contact | `phones` → `contact_details` of type `voice`; `emails` → type `email`; `urls` → `links` |
 | Provenance | `source_urls` → `sourcing`, one source per URL. CivicPatch cites sources for the whole record; here each field cites its own sources. |
-| Only in CivicPatch | `cdn_image` (CivicPatch's hosted copy of `image`) |
 | Only here | `legal_name`, `id_state`, `id_disambiguator`, name parts (`given_name`, `family_name`, ...), `nickname`, `pronouns`, `birth_date`, `biography`, `created_at`, `accurate_asof` |
 
 ### Membership ↔ official `roles`
@@ -130,6 +129,7 @@ CivicPatch publishes no meetings or votes.
 | Source / Sourcing | `source_urls` on an official; a jurisdiction file's header comments name its Census and Wikipedia sources |
 | Record timestamps | Official `updated_at` = `updated_at`. CivicPatch has no `created_at`, `accurate_asof`, or `deleted_at`. |
 | Review | Jurisdiction `issues`, `generated_comments`, `comments`; file-level `warnings` |
+| Image | Official `image` = `url`; `cdn_image` = `hosted_url`. CivicPatch records no license or copyright holder; imported images get `license: unknown` until cleared. |
 
 ## No CivicPatch equivalent
 
@@ -139,5 +139,5 @@ election models, proceedings, Relationship, and per-field sourcing.
 
 ## Not modeled here
 
-`cdn_image` (CivicPatch's hosted copy of an image). `wiki_url` is planned
-as `metadata.wiki_url` (#247).
+Nothing beyond what is listed above. `wiki_url` is planned as
+`metadata.wiki_url` (#247).

@@ -64,6 +64,7 @@ lists.
 | **Record** | `src/models/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`accurate_asof`, `created_at`, `updated_at`, `deleted_at`), validity dates (`valid_from`, `valid_to`), provenance (`sourcing`), review notes (`reviews`), and open-ended `metadata`. |
 | **ValidityWindow** | `src/models/shared/validity.py` | Project-defined | Optional `valid_from` / `valid_to` datetimes: when the thing began and ended in the real world. Checks that `valid_to` is not before `valid_from`. Base of `Record`, `Geometry`, and `Relationship`. |
 | **Metadata** | `src/models/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. |
+| **Image** | `src/models/shared/image.py` | [schema.org ImageObject](docs/schema_alignment/schemaorg_alignment.md#shared-building-blocks) | An image a record references (a Person's photo, an Organization's logo or seal): `url`, `hosted_url` (a hosted copy, e.g. on a CDN), `license` (required; SPDX identifier, `public-domain`, `all-rights-reserved`, or `unknown`), `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. Every image field uses it; none is a bare URL. |
 | **Review** | `src/models/shared/review.py` | Project-defined; [CivicPatch review fields](docs/schema_alignment/civicpatch_alignment.md#jurisdiction--jurisdiction-jurisdictionsyml) | An issue, warning, or comment on a record, with who gave it (`reviewer`) and how it was produced (`reviewer_type`: human, AI, or program). |
 | **Source** / **Sourcing** | `src/models/shared/source.py` | Project-defined | Where a cited dataset or document came from and when it was observed, indexed by field path. |
 | **Identifier** / **Identifiers** | `src/models/shared/identifiers.py` | Project-defined | External IDs (e.g. Census FIPS) indexed by authority and ID type. |
@@ -106,7 +107,6 @@ gap is listed here. The alignment documents in
 | Open Civic Data `sameAs` and corrected Division IDs on Divisions | #240 |
 | Administrative levels for Posts | #236 |
 | Records ordered from broadest to narrowest government | #238 |
-| License and credit for every image a record references | #242 |
 | Mapping utilities between these models and each standard in [docs/schema_alignment/](docs/schema_alignment/) | #213 |
 | schema.org JSON-LD export | #229 |
 | Models moved to a separate `schemas` source and published as a package | #246, #156 |
@@ -425,7 +425,7 @@ class Organization(Record):
     classification: OrganizationClassificationEnum | None  # Popolo classification
     other_names: list[str]                # Aliases for search/matching
     description: str | None               # What the body is and how its seats are made up
-    image: HttpUrl | None                 # Logo or seal
+    image: Image | None                   # Logo or seal, with its license and copyright holder
     number_of_employees: int | None       # Staff employed; not seats (see total_seats)
     identifiers: Identifiers | None       # External IDs, e.g. FEC committee id
     term_rules: str | None                # How terms work, in plain text
@@ -931,6 +931,7 @@ Top-level records inherit `sourcing`, `reviews`, and `metadata` from `Record` (`
 | Identifier, Identifiers | `src/models/shared/identifiers.py` | `from src.models.shared.identifiers import Identifier, Identifiers` |
 | Metadata | `src/models/shared/metadata.py` | `from src.models.shared.metadata import Metadata` |
 | Record | `src/models/shared/record.py` | `from src.models.shared.record import Record` |
+| Image | `src/models/shared/image.py` | `from src.models.shared.image import Image` |
 | Review | `src/models/shared/review.py` | `from src.models.shared.review import Review, ReviewKind` |
 | ValidityWindow | `src/models/shared/validity.py` | `from src.models.shared.validity import ValidityWindow` |
 | Relationship | `src/models/shared/relationship.py` | `from src.models.shared.relationship import Relationship, RelationshipType` |

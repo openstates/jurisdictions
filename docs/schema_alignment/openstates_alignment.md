@@ -84,7 +84,7 @@ Open States has no Division record; it names Divisions by OCD ID.
 
 | | |
 |---|---|
-| Same idea | `id` (UUID5 from `legal_name`, `id_state`, and `id_disambiguator` here); `name`, `given_name`, `family_name`, `gender`, `biography`, `birth_date`, `death_date`, `image`; `middle_name` = `additional_name`; `suffix` = `honorific_suffix`; `other_names`; `links` |
+| Same idea | `id` (UUID5 from `legal_name`, `id_state`, and `id_disambiguator` here); `name`, `given_name`, `family_name`, `gender`, `biography`, `birth_date`, `death_date`; `image` = `image.url` (Open States has no license or copyright holder); `middle_name` = `additional_name`; `suffix` = `honorific_suffix`; `other_names`; `links` |
 | Contact | `email` → a `contact_details` entry of type `email`; `offices` (`classification`, `address`, `voice`, `fax`, `name`) → `contact_details` entries of type `address`, `voice`, and `fax`, labeled by office |
 | Identifiers | `ids` (`twitter`, `youtube`, `instagram`, `facebook`, `wikidata`) and `other_identifiers` (`scheme`, `identifier`) → `identifiers`, keyed by authority and ID type |
 | Provenance | `sources` → `sourcing`; `extras` → `metadata` |

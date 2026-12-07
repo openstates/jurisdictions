@@ -51,7 +51,7 @@ The type follows `classification`: [`Country`](https://schema.org/Country),
 
 | | |
 |---|---|
-| Same idea | `name`; `other_names` → `alternateName`; `description`; `image` → `logo`; `url`; `parent_id` → `parentOrganization`; `contact_details` → `contactPoint`; `valid_from` / `valid_to` → `foundingDate` / `dissolutionDate`; `identifiers` → `identifier`; `number_of_employees` → `numberOfEmployees`; a `member_of` Relationship → `memberOf` |
+| Same idea | `name`; `other_names` → `alternateName`; `description`; `image` → `logo` (an `ImageObject`); `url`; `parent_id` → `parentOrganization`; `contact_details` → `contactPoint`; `valid_from` / `valid_to` → `foundingDate` / `dissolutionDate`; `identifiers` → `identifier`; `number_of_employees` → `numberOfEmployees`; a `member_of` Relationship → `memberOf` |
 | Only in schema.org | `member` (memberships are exported from the Person side), `department` (departments are Organizations with a `parent_id` here) |
 | Only here | `jurisdiction_id`, `classification` (beyond the choice of type), `term_rules`, `total_seats`, `legislative_sessions`, other relationships |
 
@@ -65,7 +65,7 @@ on a Person's `memberOf`.
 
 | | |
 |---|---|
-| Same idea | `given_name` → `givenName`; `family_name` → `familyName`; `additional_name` → `additionalName`; `honorific_prefix` / `honorific_suffix` → `honorificPrefix` / `honorificSuffix`; `birth_date` / `death_date` → `birthDate` / `deathDate`; `gender`; `image`; `other_names` → `alternateName`; `biography` → `description`; `contact_details` → `contactPoint`, `email`, `telephone`; `links` → `sameAs`; `identifiers` → `identifier` |
+| Same idea | `given_name` → `givenName`; `family_name` → `familyName`; `additional_name` → `additionalName`; `honorific_prefix` / `honorific_suffix` → `honorificPrefix` / `honorificSuffix`; `birth_date` / `death_date` → `birthDate` / `deathDate`; `gender`; `image` (an `ImageObject`); `other_names` → `alternateName`; `biography` → `description`; `contact_details` → `contactPoint`, `email`, `telephone`; `links` → `sameAs`; `identifiers` → `identifier` |
 | Only in schema.org | `jobTitle`, `worksFor`, `alumniOf`, `nationality`, `birthPlace` |
 | Only here | Legal name as a separate field, `sort_name`, `nickname`, `pronouns`, `summary` |
 
@@ -104,6 +104,7 @@ on a Person's `memberOf`.
 | ContactDetail | [`ContactPoint`](https://schema.org/ContactPoint) (`contactType`, `telephone`, `email`, `faxNumber`) |
 | Identifier | [`PropertyValue`](https://schema.org/PropertyValue): authority and type → `propertyID`; `value` |
 | Link | `url` or `sameAs` |
+| Image | [`ImageObject`](https://schema.org/ImageObject): `url` → `contentUrl`; `license`, `license_url` → `license`, `acquireLicensePage`; `copyright_holder` → `copyrightHolder`; `credit` → `creditText`; `source_url` → `isBasedOn`; `caption`. `hosted_url` is exported as `url` (where the file is served). |
 | `created_at` / `updated_at` | `dateCreated` / `dateModified` |
 | `deleted_at` | No equivalent; a deleted record is not exported |
 | Source / Sourcing | `isBasedOn` (one source per record; per-field citations do not carry over) |

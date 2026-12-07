@@ -53,8 +53,8 @@ NIST has no record for a government. The closest is a ReportingUnit of type
 
 | | |
 |---|---|
-| Same idea | A party Organization: `name` = **Name**; `identifiers` = ExternalIdentifier; `contact_details` ≈ ContactInformation. An election office (`Election.administrative_organization_id`) ≈ ReportingUnit ElectionAdministration. |
-| Only in NIST | Party Abbreviation, Color, IsRecognizedParty, LeaderPersonIds, LogoUri, PartyScopeGpUnitIds, Slogan; **Coalition** (parties that run together) |
+| Same idea | A party Organization: `name` = **Name**; `image.url` = LogoUri; `identifiers` = ExternalIdentifier; `contact_details` ≈ ContactInformation. An election office (`Election.administrative_organization_id`) ≈ ReportingUnit ElectionAdministration. |
+| Only in NIST | Party Abbreviation, Color, IsRecognizedParty, LeaderPersonIds, PartyScopeGpUnitIds, Slogan; **Coalition** (parties that run together) |
 | Only here | Every non-party body (councils, boards, committees), `jurisdiction_id`, `parent_id`, `total_seats`, `legislative_sessions`, `relationships` |
 
 ### Post ↔ `Office`
@@ -72,7 +72,7 @@ NIST has no record for a government. The closest is a ReportingUnit of type
 |---|---|
 | Same idea | `given_name` = FirstName; `family_name` = LastName; `additional_name` ≈ MiddleName (a list in NIST); `honorific_prefix` = Prefix; `honorific_suffix` = Suffix; `name` = FullName; `nickname` = Nickname; `birth_date` = DateOfBirth; `gender` = Gender; `contact_details` ≈ ContactInformation; `identifiers` ≈ ExternalIdentifier |
 | Only in NIST | Profession; Title; PartyId (party is on the Membership here) |
-| Only here | Legal name, `other_names`, `biography`, `summary`, `image`, `links`, `pronouns`, `death_date` |
+| Only here | Legal name, `other_names`, `biography`, `summary`, `image` (with its license and copyright holder), `links`, `pronouns`, `death_date` |
 
 ### Membership ↔ none
 

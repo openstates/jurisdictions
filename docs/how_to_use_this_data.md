@@ -43,6 +43,12 @@ directly:
   `identifiers`. Store another system's id (e.g. an Open States
   `ocd-person/…` id) in `identifiers`. Phone numbers, emails, and addresses
   are stored only in `contact_details`, on every model.
+- **Images** (a Person's photo, an Organization's logo or seal) are `Image`
+  objects, not bare URLs: the other standards' image URL goes in
+  `image.url`, and `license` is required. Record `license: unknown` for an
+  image whose terms you have not checked, and fill in `copyright_holder`
+  and `credit` before republishing it. A copy you host goes in
+  `image.hosted_url`.
 - **Membership**: `person_id`, `organization_id`, `post_id`,
   `on_behalf_of_id` (the party Organization), `role`, `valid_from`,
   `valid_to` (Popolo and Open States `start_date` / `end_date`),

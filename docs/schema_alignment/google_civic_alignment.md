@@ -119,7 +119,7 @@ describes election offices as `AdministrativeBody`, returned by
 
 | | |
 |---|---|
-| Same idea | `name`; `photoUrl` = `image`; `phones`, `emails`, `address` → `contact_details`; `urls` → `links`; `channels` (`type`, `id`, e.g. Twitter or YouTube) → `identifiers` |
+| Same idea | `name`; `photoUrl` = `image.url`; `phones`, `emails`, `address` → `contact_details`; `urls` → `links`; `channels` (`type`, `id`, e.g. Twitter or YouTube) → `identifiers` |
 | Party | An official's `party` is a name. Here it is a Membership whose `on_behalf_of_id` names a party Organization. |
 | Holding an office | An office lists its officials (`officialIndices`). Here a Membership links a Person to a Post, with `valid_from` / `valid_to`. |
 | Only here | Legal name and name parts (`given_name`, `family_name`, ...), `other_names`, `birth_date`, `biography`, term dates, and a Person's history across offices |

@@ -150,6 +150,7 @@ does not define the class; this model follows Open Civic Data (see
 | Identifier | `identifiers` (`scheme`, `identifier`). Here keyed by authority and ID type. |
 | Source / Sourcing | `sources` (`url`, `note`). Here per-field citations with dataset, release, and dates. |
 | Record timestamps | `created_at` and `updated_at` match Popolo. Only here: `accurate_asof`, `deleted_at`. |
+| Image | `image` (a URL) = `image.url`. Only here: `hosted_url`, `license`, `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. |
 
 ## No Popolo equivalent
 

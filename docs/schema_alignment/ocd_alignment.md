@@ -163,6 +163,7 @@ instead; see [nist_alignment.md](nist_alignment.md).
 | Model | OCD |
 |---|---|
 | ContactDetail, Link | Same fields: `type`, `value`, `label`, `note`; `url`, `note` |
+| Image | OCD `image` (a URL) = `image.url`. Only here: `hosted_url`, `license`, `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. |
 | Identifier | OCD `identifiers` (`scheme`, `identifier`). Here keyed by authority and ID type. |
 | Source / Sourcing | OCD `sources` (`url`, `note`). Here per-field citations with dataset, release, and dates. |
 | Record timestamps | `created_at` and `updated_at` match OCD. Only here: `accurate_asof`, `deleted_at`. |
