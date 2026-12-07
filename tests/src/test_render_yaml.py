@@ -14,25 +14,31 @@ from src.render_yaml import (
 )
 from src.utils.deterministic_id import generate_id
 
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
+
 ASOF = datetime(2026, 9, 23, 17, 17, 58, tzinfo=UTC)
 
 
 def _division() -> Division:
     return Division(
+        accurate_asof=ACCURATE_ASOF,
+        created_at=ACCURATE_ASOF,
         ocdid="ocd-division/country:us/state:ca/place:sausalito",
         country="us",
         display_name="Sausalito",
         classification="place",
-        last_updated=ASOF,
+        updated_at=ASOF,
     )
 
 
 def _jurisdiction() -> Jurisdiction:
     return Jurisdiction(
+        accurate_asof=ACCURATE_ASOF,
+        created_at=ACCURATE_ASOF,
         ocdid="ocd-jurisdiction/country:us/state:ca/place:sausalito/government",
         name="City of Sausalito",
         classification=ClassificationEnum.GOVERNMENT,
-        last_updated=ASOF,
+        updated_at=ASOF,
     )
 
 
@@ -63,16 +69,13 @@ def test_record_relative_path_supports_controlled_golden_namespace() -> None:
     jurisdiction = _jurisdiction()
 
     assert record_relative_path(jurisdiction, namespace="test") == Path(
-        "jurisdictions/test/ca/local/"
-        f"city_of_sausalito_{jurisdiction.id}.yaml"
+        f"jurisdictions/test/ca/local/city_of_sausalito_{jurisdiction.id}.yaml"
     )
 
 
 def test_state_segment_supports_district_dc() -> None:
     assert (
-        state_segment(
-            "ocd-division/country:us/district:dc/anc:1a/council_district:1"
-        )
+        state_segment("ocd-division/country:us/district:dc/anc:1a/council_district:1")
         == "dc"
     )
 
