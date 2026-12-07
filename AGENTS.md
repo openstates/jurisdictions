@@ -44,6 +44,9 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - `AGENTS.md` + `ai_tools/`: agent-facing operational instructions for semi-autonomous work.
 - `ai_tools/planning/`: feature-specific planning, design, and implementation instructions.
 - Keep human docs out of `ai_tools/`, and keep agent instruction assets out of `/docs`.
+- Documentation describes the repository as it is. This covers `/docs`, `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`, `FAQ.md`, code comments, docstrings, and model field descriptions. Never put process or work narrative in them: no issue or PR numbers, phase or task names, plans, "planned", "to do", or "ahead of code" notes, and no history of how something came to be.
+- Process and work narrative belongs only in issues, PR descriptions, commit messages, and feature planning markdown (`ai_tools/planning/`, `docs/rework/`). `CHANGELOG.md` records released changes.
+- A decision appears in documentation only once it is implemented, and is documented in the same change as the code that implements it, as a description of current behavior.
 
 ### Open Source Best Practices
 - Keep docs close to the workflow they support and update them in the same PR as behavior changes.
