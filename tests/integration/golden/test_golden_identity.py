@@ -1,7 +1,7 @@
 """A record's id and filename depend on its OCDid alone.
 
 Changing what the pipeline is told (the as-of date, the validation row's
-mutable columns) or what a fixture object carries (last_updated, website,
+mutable columns) or what a fixture object carries (updated_at, website,
 source release and retrieval date, geometry) must not move the id or the
 filename. The id is always ``generate_id(ocdid)``.
 """
@@ -83,7 +83,7 @@ def test_pipeline_output_keeps_id_and_filename_when_inputs_change(tmp_path):
 
     # The changed inputs did reach the output; only identity stayed put.
     div_b = yaml.safe_load(Path(run_b.response.division_path).read_text())
-    values = {i["id_type"]: i["value"] for i in div_b["government_identifiers"]}
+    values = {i["id_type"]: i["value"] for i in div_b["identifiers"]}
     assert values["sldust"] == "002"
     assert values["county_names"] == "Marin County"
 
@@ -96,33 +96,35 @@ def test_fixture_dump_keeps_filename_when_mutable_facts_change(tmp_path):
         j for j in load_jurisdiction_fixtures() if j.ocdid == SAUSALITO_GOV
     )
 
-    later_source = division.sourcing[0].model_copy(
-        update={"release": "2025", "retrieval_date": ASOF_B}
-    )
+    later_division_sourcing = division.sourcing.model_copy(deep=True)
+    for key, source in later_division_sourcing.sources.items():
+        later_division_sourcing.sources[key] = source.model_copy(
+            update={"release": "2025", "retrieval_date": ASOF_B}
+        )
     changed_division = division.model_copy(
         update={
-            "last_updated": ASOF_B,
-            "sourcing": [later_source, *division.sourcing[1:]],
+            "updated_at": ASOF_B,
+            "sourcing": later_division_sourcing,
             "geometries": [
                 Geometry(
                     valid_from=ASOF_B,
                     valid_to=None,
                     boundary=Boundary(),
                     url="https://example.gov/boundary.geojson",
-                    identifiers=[],
-                    source=later_source,
                 )
             ],
         }
     )
+    later_jurisdiction_sourcing = jurisdiction.sourcing.model_copy(deep=True)
+    for key, source in later_jurisdiction_sourcing.sources.items():
+        later_jurisdiction_sourcing.sources[key] = source.model_copy(
+            update={"release": "2025"}
+        )
     changed_jurisdiction = jurisdiction.model_copy(
         update={
-            "last_updated": ASOF_B,
+            "updated_at": ASOF_B,
             "url": HttpUrl("https://sausalito.example.gov/"),
-            "sourcing": [
-                jurisdiction.sourcing[0].model_copy(update={"release": "2025"}),
-                *jurisdiction.sourcing[1:],
-            ],
+            "sourcing": later_jurisdiction_sourcing,
         }
     )
 

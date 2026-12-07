@@ -37,7 +37,7 @@ from src.init_migration.pipeline_models import (
 )
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 from src.normalize_government import (
     GovernmentType,
     NormalizationResult,
@@ -70,7 +70,7 @@ from src.sources import census_gus, census_tiger
 from src.sources.census_tiger import load_tiger_config
 from src.sources.government_units import GovernmentKind
 from src.sources.ocd_master import OCDMasterIndex
-from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
+from src.sources.snapshot import load_snapshot, source_from_snapshot
 from src.utils.deterministic_id import generate_id
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -353,9 +353,8 @@ def load_normalized_government_fixtures() -> NormalizationResult:
     if parsed.metadata is None:
         raise ValueError("Census fixture did not carry snapshot metadata")
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["government"],
         source_description="Census government normalization input",
     )
     return normalize_records(
@@ -383,9 +382,8 @@ def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
     if parsed.errors:
         raise ValueError(f"TIGER fixture carried row errors: {parsed.errors}")
 
-    tiger_source = source_obj_from_snapshot(
+    tiger_source = source_from_snapshot(
         parsed.metadata,
-        field=["geometry"],
         source_description="TIGER geography resolver input",
     )
 
@@ -560,9 +558,10 @@ def run_pipeline(
 ) -> list[PipelineRun]:
     """Run ``GeneratePipeline`` for each OCDid, writing under ``root`` only.
 
-    One pipeline instance per OCDid, as the CLI does. ``last_updated`` on the
-    written records is the wall clock; callers comparing two runs pass
-    ``ignore_fields=("last_updated",)`` to the comparison.
+    One pipeline instance per OCDid, as the CLI does. ``created_at`` and
+    ``updated_at`` on the written records are the wall clock; callers
+    comparing two runs pass ``ignore_fields=("created_at", "updated_at")`` to
+    the comparison.
     """
     refuse_golden_root(root)
     root.mkdir(parents=True, exist_ok=True)

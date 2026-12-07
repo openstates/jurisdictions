@@ -85,15 +85,15 @@ def test_diff_treats_type_change_as_difference():
 def test_compare_records_ignores_only_named_top_level_keys(tmp_path):
     exp = _write(
         tmp_path / "e.yaml",
-        {"ocdid": "x", "last_updated": "a", "m": {"last_updated": 1}},
+        {"ocdid": "x", "updated_at": "a", "m": {"updated_at": 1}},
     )
     act = _write(
         tmp_path / "a.yaml",
-        {"ocdid": "x", "last_updated": "b", "m": {"last_updated": 2}},
+        {"ocdid": "x", "updated_at": "b", "m": {"updated_at": 2}},
     )
-    diffs = compare_records(exp, act, label="e.yaml", ignore_fields=("last_updated",))
+    diffs = compare_records(exp, act, label="e.yaml", ignore_fields=("updated_at",))
     assert [(d.field_path, d.expected, d.actual) for d in diffs] == [
-        ("m.last_updated", 1, 2)
+        ("m.updated_at", 1, 2)
     ]
 
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from src.models.division import Division, sort_geometries
+from src.models.division import Division
 from tests.integration.golden.harness import (
     dump_golden_record,
     load_division_fixtures,
@@ -56,8 +56,6 @@ def test_geometry_serializes_with_validity_window_and_provenance(
     tmp_path, ocdid, identifier, valid_from, source, url_host
 ):
     division = next(d for d in load_division_fixtures() if d.ocdid == ocdid)
-    assert sort_geometries(division.geometries) == division.geometries
-
     data = yaml.safe_load(dump_golden_record(division, tmp_path).read_text())
 
     assert len(data["geometries"]) == 1
@@ -66,16 +64,10 @@ def test_geometry_serializes_with_validity_window_and_provenance(
     assert geometry["valid_to"] is None
     assert geometry["url"].startswith(url_host)
     assert f"%27{identifier[2]}%27" in geometry["url"]
-    assert (geometry["source"]["source_name"], geometry["source"]["release"]) == source
+    [geometry_source] = division.sourcing.sources_for("geometries")
+    assert (geometry_source.source_name, geometry_source.release) == source
     authority, id_type, value = identifier
-    assert geometry["identifiers"] == [
-        {
-            "authority": authority,
-            "id_type": id_type,
-            "value": value,
-            "source": geometry["source"],
-        }
-    ]
+    assert division.government_identifiers.get(id_type, authority).value == value
 
     # Reading the dump back reproduces the geometry, so nothing is lost on disk.
     assert Division(**data).geometries == division.geometries

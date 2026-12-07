@@ -31,7 +31,7 @@ from src.init_migration.pipeline_models import (
     OCDidIngestResp,
     Status,
 )
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 from src.utils.deterministic_id import generate_id
 
 # Controlled inputs: the three tabs of the civicdata.tech validation sheet.
