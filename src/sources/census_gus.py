@@ -47,7 +47,7 @@ logger = getLogger(__name__)
 
 SOURCE = "census_gus"
 SOURCE_NAME = "U.S. Census Bureau"
-DATASET = "Governments Master Address File, Government Units listing"
+DATASET = "Government Units Survey"
 URL_TEMPLATE = (
     "https://www2.census.gov/programs-surveys/gus/datasets/{year}/gov_units_{year}.zip"
 )

@@ -12,7 +12,7 @@ import openpyxl
 import pytest
 
 from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from src.models.shared.source import SourceType
 from src.sources.census_gus import (
     EXPORT_COLUMNS,
     LAYOUT,
@@ -32,7 +32,7 @@ from src.sources.snapshot import (
     SnapshotStore,
     load_snapshot,
     read_metadata,
-    source_obj_from_snapshot,
+    source_from_snapshot,
 )
 
 FIXTURES = Path("tests/fixtures/census_gus")
@@ -73,7 +73,7 @@ class TestSpec:
             spec.url
             == "https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip"
         )
-        assert spec.dataset.startswith("Governments Master Address File")
+        assert spec.dataset.startswith("Government Units Survey")
 
     @pytest.mark.parametrize("year", [2022, 2027, 2023])
     def test_non_annual_years_rejected(self, year):
@@ -173,7 +173,7 @@ class TestFixtures:
 
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT, PENSION])
     def test_provenance(self, path):
-        source = source_obj_from_snapshot(load_snapshot(path).metadata, field=["name"])
+        source = source_from_snapshot(load_snapshot(path).metadata)
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2026"
@@ -184,7 +184,7 @@ class TestFixtures:
         assert source.retrieval_date == datetime(
             2026, 9, 23, 17, 17, 58, tzinfo=UTC
         )
-        assert source.dataset.startswith("Governments Master Address File")
+        assert source.dataset.startswith("Government Units Survey")
 
 
 class TestPensionExport:
