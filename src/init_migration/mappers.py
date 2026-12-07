@@ -14,12 +14,12 @@ ocdid_master_mapper = {
     "name": "display_name",
     "sameAs": "other_names",
     "sameAsNote": "metadata.other_names_note",
-    "validThrough": "valid_asof",
+    "validThrough": "valid_to",
     "openstates_district": "metadata.openstates_district",
     "placeholder_id": "metadata.placeholder_id",  # Only 5284 values
     "sch_dist_stateid": "metadata.sch_dist_stateid",  # 15438 values
-    "state_id": "geometries.government_identifiers.stusps",  # IS IT STATE CODE?
-    "validFrom": "valid_thru",
+    "state_id": "identifiers.stusps",  # IS IT STATE CODE?
+    "validFrom": "valid_from",
 }
 
 
