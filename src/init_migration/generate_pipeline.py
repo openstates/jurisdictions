@@ -31,8 +31,9 @@ from src.init_migration.pipeline_models import (
     GeneratorStatus,
     Status,
 )
-from src.models.division import Division, find_identifier
+from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
+from src.models.shared.identifiers import find_identifier
 from src.utils.ocdid import ocdid_parser
 from src.utils.place_name import namelsad_to_display_name
 
@@ -499,7 +500,7 @@ class GeneratePipeline:
                 seed = infer_jurisdiction_seed(
                     ocdid=self.division.ocdid,
                     lsad_code=find_identifier(
-                        self.division.government_identifiers, "lsad"
+                        self.division.identifiers, "lsad"
                     ),
                 )
                 if seed.has_jurisdiction:
@@ -507,6 +508,15 @@ class GeneratePipeline:
                     jurisdiction_ocdid = derive_jurisdiction_ocdid(
                         self.division.ocdid, classification
                     )
+                    if self.division.jurisdiction_id != jurisdiction_ocdid:
+                        logger.warning(
+                            "Division jurisdiction_id differs from the seeded jurisdiction",
+                            extra={
+                                "division_ocdid": self.division.ocdid,
+                                "jurisdiction_id": self.division.jurisdiction_id,
+                                "seeded_jurisdiction": jurisdiction_ocdid,
+                            },
+                        )
                     if not self.jurisdiction_exists(jurisdiction_ocdid):
                         jur_gen = JurGenerator(
                             self.req,
