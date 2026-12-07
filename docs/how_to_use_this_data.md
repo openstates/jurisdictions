@@ -75,8 +75,8 @@ publication time — so unofficial and certified results coexist.
 
 The pipeline populates Organizations and their Posts from each government's
 charter or statute, alongside term rules. Until a charter source is
-connected, Jurisdictions are published with no organizations and no term
-rules (`organizations: []`).
+connected, Jurisdictions are published with no Organizations and no term
+rules.
 
 Each model's docstring states, directly under its one-line summary, whether
 this pipeline populates it.
@@ -109,10 +109,10 @@ arrow points the way the reference is stored.
 | Division | parent, derived from its `ocdid` | Division |
 | Division | `jurisdiction_id` | Jurisdiction |
 | Jurisdiction | its `ocdid` is built on a Division | Division |
-| Jurisdiction | `organizations` (nested; Organizations move to their own files under #222) | Organization |
 | Jurisdiction | `relationships[]` | Jurisdiction, Organization, or Person |
+| Organization | `jurisdiction_id` | Jurisdiction |
 | Organization | `parent_id` | Organization |
-| Organization | `posts` (nested) | Post |
+| Post | `organization_id` | Organization |
 | Organization | `relationships[]` | Jurisdiction, Organization, or Person |
 | Post | `division_id` | Division |
 

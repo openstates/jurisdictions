@@ -2,9 +2,7 @@
 
 How this repository's models map to [schema.org](https://schema.org/) types,
 and what each side has that the other does not. Record schemas are described
-in [SCHEMAS.md](../../SCHEMAS.md). This document describes the models as
-planned; where the code does not match yet, see
-[Planned Changes](../../SCHEMAS.md#planned-changes).
+in [SCHEMAS.md](../../SCHEMAS.md).
 
 ## Summary
 

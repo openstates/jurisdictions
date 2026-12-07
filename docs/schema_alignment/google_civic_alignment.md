@@ -3,9 +3,7 @@
 How this repository's models map to the
 [Google Civic Information API](https://developers.google.com/civic-information),
 and what each side has that the other does not. Record schemas are described
-in [SCHEMAS.md](../../SCHEMAS.md). This document describes the models as
-planned; where the code does not match yet, see
-[Planned Changes](../../SCHEMAS.md#planned-changes).
+in [SCHEMAS.md](../../SCHEMAS.md).
 
 Compared against the API's v2 discovery document
 (`https://civicinfo.googleapis.com/$discovery/rest?version=v2`). The

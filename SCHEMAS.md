@@ -63,7 +63,7 @@ lists.
 |---|---|---|---|
 | **Record** | `src/models/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`accurate_asof`, `created_at`, `updated_at`, `deleted_at`), validity dates (`valid_from`, `valid_to`), provenance (`sourcing`), review notes (`reviews`), and open-ended `metadata`. |
 | **ValidityWindow** | `src/models/shared/validity.py` | Project-defined | Optional `valid_from` / `valid_to` datetimes: when the thing began and ended in the real world. Checks that `valid_to` is not before `valid_from`. Base of `Record`, `Geometry`, and `Relationship`. |
-| **Metadata** | `src/models/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. |
+| **Metadata** | `src/models/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. On Divisions, Jurisdictions, Organizations, and People, `wiki_url` is a standard key: the record's Wikipedia page, filled by an AI-assisted web search and cited as `ai_generated`. |
 | **Image** | `src/models/shared/image.py` | [schema.org ImageObject](docs/schema_alignment/schemaorg_alignment.md#shared-building-blocks) | An image a record references (a Person's photo, an Organization's logo or seal): `url`, `hosted_url` (a hosted copy, e.g. on a CDN), `license` (required; SPDX identifier, `public-domain`, `all-rights-reserved`, or `unknown`), `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. Every image field uses it; none is a bare URL. |
 | **Review** | `src/models/shared/review.py` | Project-defined; [CivicPatch review fields](docs/schema_alignment/civicpatch_alignment.md#jurisdiction--jurisdiction-jurisdictionsyml) | An issue, warning, or comment on a record, with who gave it (`reviewer`) and how it was produced (`reviewer_type`: human, AI, or program). |
 | **Source** / **Sourcing** | `src/models/shared/source.py` | Project-defined | Where a cited dataset or document came from and when it was observed, indexed by field path. |
@@ -73,45 +73,6 @@ lists.
 | **AdministrativeLevel** | `src/models/shared/administrative_level.py` | [Google Civic Information API levels](docs/schema_alignment/google_civic_alignment.md#administrative-levels) | Administrative levels of government, ordered by depth (`country`, `administrativeArea1`, `locality`, ...). |
 | **DivisionClassificationEnum** | `src/models/shared/administrative_level.py` | [OCD Division ID master list](docs/schema_alignment/ocd_alignment.md#identifiers) | OCD Division segment types (`county`, `place`, `council_district`, ...). |
 | **OCDIdParsed** | `src/models/shared/ocdid.py` | [OCDEP 2](docs/schema_alignment/ocd_alignment.md#identifiers) | Parses a Division OCD ID into its parts: state, county, place, and so on. |
-
----
-
-## Planned Changes
-
-This document describes the models as they will be once the open tickets
-below are done. Where the code does not match yet, the ticket that closes the
-gap is listed here. The alignment documents in
-[docs/schema_alignment/](docs/schema_alignment/) follow the same convention.
-
-### Described here, not yet in code
-
-| Described in this document | Code today | Ticket |
-|---|---|---|
-| `Record` holds `accurate_asof`, `valid_from`, and `valid_to`, via the shared `ValidityWindow` model (`src/models/shared/validity.py`), which `Geometry` and `Relationship` also inherit | Each model declares its own `accurate_asof` and validity dates; `validity.py` does not exist | #226 |
-| `created_at` is carried forward on every regeneration, and `updated_at` changes only when the content changes; a separate timestamp records when an unchanged record was last checked | Jurisdiction building carries `created_at` forward; the Division builder sets new timestamps on every run | #226 |
-| Each record type is stored in its own top-level folder, one record per file, named as in [Record IDs and Filenames](#record-ids-and-filenames); Organizations are their own files | Divisions and Jurisdictions are written to `divisions/<state>/local/` and `jurisdictions/<state>/local/`; Organizations are nested in `Jurisdiction.organizations` | #222, #202 |
-| Event id from the normalized name, start date and time, and normalized location | Event id from the organizer, start date, and name | #228 |
-| Deterministic ids for Motion, VoteEvent, Vote, Speech, and ContestResult; duplicate Person ids fail a CI check | Motion and VoteEvent ids are random UUID4; no cross-file duplicate check | #227 |
-| A census-designated place uses a state-level `cdp:` segment | Not generated yet | #232, #233 |
-| A Division records every county it intersects as a `census.countyfp` identifier | One `countyfp`, from the Census record | #231 |
-| Division OCD IDs are generated with Open Civic Data's rules, including repeated names | Partly implemented | #234 |
-| Jurisdiction `administrative_levels` is a list, for a government at more than one level (e.g. a consolidated city-county) | A single `administrative_level` | #236 |
-
-### Planned, not yet described as fields
-
-| Change | Ticket |
-|---|---|
-| Time zone on Divisions, from the centroid | #153 |
-| Capital (seat of government) on Jurisdictions | #244 |
-| `metadata.wiki_url` (Wikipedia page) on Divisions, Jurisdictions, Organizations, and People, filled by AI-assisted web search | #247 |
-| Open Civic Data `sameAs` and corrected Division IDs on Divisions | #240 |
-| Administrative levels for Posts | #236 |
-| Records ordered from broadest to narrowest government | #238 |
-| Alignment documents for Wikidata, VIP, Legistar, W3C ORG, DCAT, Open Referral HSDS, and identifier schemes (GNIS, FEC, ISO 3166-2) | #213 |
-| Mapping utilities between these models and each standard in [docs/schema_alignment/](docs/schema_alignment/) | #248 |
-| schema.org JSON-LD export | #229 |
-| Models moved to a separate `schemas` source and published as a package | #246, #156 |
-| Under consideration: renaming Division to Area (Popolo) | #245 |
 
 ---
 

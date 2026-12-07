@@ -3,9 +3,7 @@
 How this repository's models map to the records
 [CivicPatch](https://civicpatch.org/) publishes, and what each side has that
 the other does not. Record schemas are described in
-[SCHEMAS.md](../../SCHEMAS.md). This document describes the models as
-planned; where the code does not match yet, see
-[Planned Changes](../../SCHEMAS.md#planned-changes).
+[SCHEMAS.md](../../SCHEMAS.md).
 
 CivicPatch publishes scraped records of local elected officials as YAML in
 [CivicPatch/open-data](https://github.com/CivicPatch/open-data), under
@@ -74,7 +72,7 @@ and carries a few Census facts on its jurisdiction records.
 | Same idea | `id` = `ocdid`; `url` |
 | Name | CivicPatch `name` is the Census name with its LSAD suffix (`Newark city`). Here that is a Division `other_names` entry (Census NAMELSAD); Jurisdiction `name` is the government's official name from the Census Government Units Survey (`City of Newark`). |
 | Review notes | `reviews` (shared Review model, on every record). `issues` (e.g. `ocdid_collision`, `no_wiki_match`, `geoid_mismatch`) → Reviews of kind `issue` with that `code`; `comments` → kind `comment`; `generated_comments` → kind `comment` with `reviewer_type` `ai_generated` or `programmatically_generated`; file-level `warnings` → kind `warning` on each record in the file. `reviewer` records who gave each note (e.g. `civicpatch`). |
-| Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person that the pipeline fills by AI-assisted web search (#247) |
+| Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person that the pipeline fills by AI-assisted web search |
 | Only here | Every other kind of government (school systems, special districts, transit authorities), `classification`, `administrative_levels`, `organizations`, `contact_details`, `identifiers` (Census GUS ID), `governing_charter`, `relationships`, `feature_flags`, validity dates |
 
 ### Organization ↔ none
@@ -96,7 +94,7 @@ a Post.
 
 | | |
 |---|---|
-| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image` → `image.url`; `cdn_image` (CivicPatch's hosted copy) → `image.hosted_url`; `updated_at`. `metadata.wiki_url` (#247) has no CivicPatch counterpart on officials. |
+| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image` → `image.url`; `cdn_image` (CivicPatch's hosted copy) → `image.hosted_url`; `updated_at`. `metadata.wiki_url` has no CivicPatch counterpart on officials. |
 | ID | CivicPatch `id` (random UUID) → `identifiers` (authority `civicpatch`, id_type `person`). Person `id` here is UUID5 from the legal name, so the CivicPatch ID is kept as an external identifier. |
 | Contact | `phones` → `contact_details` of type `voice`; `emails` → type `email`; `urls` → `links` |
 | Provenance | `source_urls` → `sourcing`, one source per URL. CivicPatch cites sources for the whole record; here each field cites its own sources. |
@@ -139,5 +137,4 @@ election models, proceedings, Relationship, and per-field sourcing.
 
 ## Not modeled here
 
-Nothing beyond what is listed above. `wiki_url` is planned as
-`metadata.wiki_url` (#247).
+Nothing beyond what is listed above.

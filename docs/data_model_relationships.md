@@ -1,14 +1,5 @@
 # Data Model Relationship Map
 
-> **Out of date.** This map predates the current models: it shows
-> `SourceObj`, `last_updated`, `government_identifiers`, and Jurisdiction
-> `legislative_sessions`, which are now `Source` / `Sourcing`, `created_at` /
-> `updated_at`, `identifiers`, and `Organization.legislative_sessions`. It is
-> redrawn as part of the final documentation (#149, #114). Until then, use
-> [SCHEMAS.md](../SCHEMAS.md) for fields and
-> [How to Use This Data](how_to_use_this_data.md#records-and-how-they-connect)
-> for how records connect.
-
 ## High-Level Overview
 
 ```

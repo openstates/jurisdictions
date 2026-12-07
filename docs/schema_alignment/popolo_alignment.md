@@ -4,9 +4,7 @@ How this repository's models map to the [Popolo specification](https://www.popol
 and what each side has that the other does not. Open Civic Data uses Popolo
 for people and organizations, so these models also match Open States (see
 [openstates_alignment.md](openstates_alignment.md)). Record schemas are
-described in [SCHEMAS.md](../../SCHEMAS.md). This document describes the
-models as planned; where the code does not match yet, see
-[Planned Changes](../../SCHEMAS.md#planned-changes).
+described in [SCHEMAS.md](../../SCHEMAS.md).
 
 ## Summary
 

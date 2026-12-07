@@ -2,9 +2,7 @@
 
 How this repository's models map to the NIST **Election Results Common Data
 Format** (SP 1500-100, version 2), and what each side has that the other does
-not. Record schemas are described in [SCHEMAS.md](../../SCHEMAS.md). This
-document describes the models as planned; where the code does not match yet,
-see [Planned Changes](../../SCHEMAS.md#planned-changes).
+not. Record schemas are described in [SCHEMAS.md](../../SCHEMAS.md).
 
 Compared against the version 2 JSON schema:
 [NIST_V2_election_results_reporting.json](https://raw.githubusercontent.com/usnistgov/ElectionResultsReporting/version2/NIST_V2_election_results_reporting.json).
