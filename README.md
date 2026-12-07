@@ -21,7 +21,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 | Purpose | Start Here |
 |---------|-----------|
 | 🚀 **Getting Started** | [Quickstart](#quickstart-new-contributor) • [Requirements](#requirements) • [Installation](#installation) |
-| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Data Models](MODELS.md) • [Model Relationships](docs/data_model_relationships.md) |
+| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Schemas](SCHEMAS.md) • [Model Relationships](docs/data_model_relationships.md) |
 | 🤝 **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) • [Ways to Contribute](#ways-to-contribute) • [Making Code Changes](#making-code-changes) |
 | 🔧 **Advanced Topics** | [Using DuckDB](#using-duckdb) • [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
 
@@ -33,7 +33,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 
 For complete conceptual explanations and FAQ, see **[FAQ.md](FAQ.md)**.
 
-For technical details on data models and fields, see **[MODELS.md](MODELS.md)** and **[docs/data_model_relationships.md](docs/data_model_relationships.md)** for a visual overview.
+For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)** and **[docs/data_model_relationships.md](docs/data_model_relationships.md)** for a visual overview.
 
 ## What This Repo Contains
 - Source models and pipeline code under `src/`
@@ -371,7 +371,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 ## Contributing Guidance
 - **Getting started:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to contribute code, data, and improvements
 - **Conceptual Q&A:** [`FAQ.md`](FAQ.md) - Understanding [divisions](FAQ.md#what-is-a-division), [jurisdictions](FAQ.md#what-is-a-jurisdiction), [places](FAQ.md#what-is-a-place), and governance
-- **Model definitions:** [`MODELS.md`](MODELS.md) - Technical details on [Division](MODELS.md#division-model), [Jurisdiction](MODELS.md#jurisdiction-model), [OCDID](MODELS.md#ocdidparsed-model), and data structures
+- **Schemas:** [`SCHEMAS.md`](SCHEMAS.md) - Technical details on [Division](SCHEMAS.md#division-model), [Jurisdiction](SCHEMAS.md#jurisdiction-model), [OCDID](SCHEMAS.md#ocdidparsed-model), and data structures
 - **Model relationships:** [`docs/data_model_relationships.md`](docs/data_model_relationships.md) - Visual map and detailed connections
 - Agent and semi-autonomous workflow rules: `AGENTS.md`
 - Pre-commit checklist: `ai_tools/system/pre-commit-checks.instruction.md`
@@ -380,7 +380,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 ## Questions?
 
 - **"How do I...?"** Check the [FAQ](FAQ.md) for common questions
-- **"What's the data model?"** See [MODELS.md](MODELS.md) for technical details
+- **"What's the data model?"** See [SCHEMAS.md](SCHEMAS.md) for technical details
 - **"How do I contribute?"** Read [CONTRIBUTING.md](CONTRIBUTING.md)
 - **"Something's broken"** Check `docs/setup_uv.md` for troubleshooting, or open an [issue](https://github.com/openstates/jurisdictions/issues)
 

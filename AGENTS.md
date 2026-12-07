@@ -33,7 +33,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - If a request maps to prompt-driven planning/review, load the relevant prompt from `ai_tools/prompts/`.
 
 ## Repository Scope
-- Data contracts: `src/models/division.py`, `src/models/jurisdiction.py`, `src/models/ocdid.py`, `src/models/source.py`
+- Data contracts: `src/models/division.py`, `src/models/jurisdiction.py`, `src/models/shared/ocdid.py`, `src/models/shared/source.py`
 - Output directories: `divisions/<state>/local/`, `jurisdictions/<state>/local/`
 
 ## Documentation Rules
@@ -86,6 +86,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 
 ## Data and Model Rules
 - Do not modify core Pydantic model contracts in `src/models/` without explicit maintainer approval.
+- Models use one name per field. Do not add field aliases for other standards' names (for example `founding_date` / `dissolution_date` or `start_date` / `end_date` for `valid_from` / `valid_to`). Build schema mapping utilities that translate our fields to and from each standard (Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, schema.org), following the mappings in `docs/schema_alignment/`.
 - Division OCD IDs must align with official OCD sources.
 - Jurisdiction OCD ID format must remain:
   - `ocd-jurisdiction/<division_id_without_prefix>/<classification>`
@@ -94,7 +95,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 ## OCD ID Parsing Rules
 - Always use `OCDIdParsed.parse_ocdid()` to parse raw OCDID strings:
   ```python
-  from src.models.ocdid import OCDIdParsed
+  from src.models.shared.ocdid import OCDIdParsed
   
   parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:ca/county:los_angeles")
   # Access components: parsed.state, parsed.county, parsed.place, parsed.type, etc.
@@ -102,7 +103,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - `OCDIdParsed` provides structured access to OCD ID components (type, country, state, county, place, subdivision)
 - Never parse OCD IDs with string splits or regex—use the parser for consistency and validation
 - The parser validates format and populates the `type` field automatically
-- Reference: `src/models/ocdid.py` and `MODELS.md` for field documentation
+- Reference: `src/models/shared/ocdid.py` and `SCHEMAS.md` for field documentation
 
 ## Logging Rules
 - Use standard Python logging.

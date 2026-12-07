@@ -1,0 +1,177 @@
+# Modeling Conventions
+
+The rules used to decide what goes into each field of the stable records:
+Divisions, Jurisdictions, Organizations, and Posts. They apply to the
+pipeline's output and to the hand-checked sample files in
+`tests/sample_output/`. Field definitions live in the model docstrings; this
+page records the choices the models leave open.
+
+## Pipeline Scope
+
+The pipeline fills only structural data: the areas, governments, bodies, and
+seats that change rarely. It defines models for dynamic data but never fills
+them. Applications built on this data populate those records.
+
+| Populated by the pipeline | Not populated by the pipeline |
+|---|---|
+| Division | Person |
+| Jurisdiction | Membership |
+| Organization | LegislativeSession |
+| Post | Elections: Election, CandidateContest, BallotMeasureContest, RetentionContest, PartyContest, Candidacy, ContestResult |
+| | Proceedings: Event, Motion, VoteEvent, Vote, Speech |
+
+The shared building blocks (`Sourcing`, `Identifiers`, `Relationship`,
+`ContactDetail`, `Metadata`) are filled wherever the record holding them is.
+See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
+
+## General
+
+- **Every stable field is filled.** Research the value from an authoritative
+  source. If none can be found, use the last known valid-as-of value and say
+  so in the source's description. A field is left empty only when the fact
+  does not exist (for example, no term limit).
+- **Prefer government sources.** Use the government's own site, its statute
+  or charter, the Census Bureau, or an oversight body (for example, a Local
+  Agency Formation Commission). Use other sources only when no government
+  source exists. When an official site blocks automated access, an archived
+  or mirrored copy may be cited; its source description names the copy used.
+- **Contact details live only in `contact_details`.** Phone numbers, emails,
+  and addresses are never stored in another field, in `metadata`, or in a
+  source's description.
+- **Do not invent labels or names.** If an official source does not name
+  something (for example, numbered seats), do not create a name for it.
+
+## Provenance
+
+- Every populated stable field is cited in its record's `sourcing`. A
+  citation's `source_description` quotes or summarizes what the source says.
+- Each record carries its own `sourcing`. An Organization cites its own fields,
+  its Posts (`posts.<post id>`), and its sessions
+  (`legislative_sessions.<session id>`). A Jurisdiction cites only its own
+  fields.
+
+## Divisions
+
+- **`display_name`**: the Open Civic Data name when OCD has one, otherwise the
+  Census legal name (`NAMELSAD`). Notes in parentheses in OCD names, such as
+  "(effective Jan 2015)", are removed.
+- **`other_names`**: other names from official sources that differ from
+  `display_name`, such as the Census short name ("Tacoma" for "Tacoma city")
+  or a government's own label ("SMD 1A01").
+- **`valid_from`**: the date the division came into existence, such as an
+  incorporation date, a charter or charter-amendment date, or the date a
+  district plan was adopted.
+- **Geometry**: one Census or government series per file. A geometry's
+  `valid_from` is the series' as-of date; `valid_to` stays empty while the
+  boundary is current.
+- **Census identifiers**:
+  - `namelsad` (the Census legal name) is recorded only for areas the Census
+    defines, such as incorporated places and census-designated places. It is
+    not recorded for council districts or single-member districts.
+  - `countyfp` and `county_names` are recorded for every division. A place
+    takes the county containing its internal point. A district takes every
+    county whose area overlaps its boundary.
+  - State legislative districts (`sldust`, `sldlst`) include every district
+    whose area overlaps the division's boundary. No minimum overlap is
+    applied.
+- **Population**:
+  - Places: the Census Government Units listing's population and its source
+    year.
+  - Census-designated places: the 2020 Census count.
+  - Council districts: the government's published figure for the current
+    district. Otherwise, the sum of the 2020 Census block counts for blocks
+    whose internal point lies inside the current district boundary.
+
+## Jurisdictions
+
+- **`name`**: the official legal name, for example "City of Sausalito".
+- **`display_name`**: the name the government uses for itself.
+- **`other_names`**: abbreviations and variant spellings found in official
+  sources, including the Census Government Units spelling when it differs.
+- **`valid_from`**: the date the government was established: incorporation,
+  formation, or charter ratification. For a charter city, use the date
+  voters ratified the current charter.
+- **`contact_details`**: the government's main office (address, main phone,
+  general email).
+- **`governing_charter`**: the legal document that sets how the governing
+  body is composed and how its members and presiding officer are chosen.
+  - A charter city or county: its charter.
+  - A general law city: the state code division covering city officers (in
+    California, Government Code Title 4, Division 3).
+  - A special district: its principal act (for example, California's
+    Community Services District Law).
+  - The District of Columbia: the Home Rule Act.
+- **Bodies that are not separate legal entities**: a body set up by statute
+  inside a larger government, without its own corporate status, is an
+  Organization of that government, not a Jurisdiction. For example, a District
+  of Columbia Advisory Neighborhood Commission is an Organization of the
+  District of Columbia government.
+- **Governments that share a Division**: a separate government covering the
+  same area as another one uses the same Division with its own
+  classification. A California local agency formation commission covers its
+  county, so Marin's is
+  `ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority`,
+  beside the county's own `…/county:marin/government`. The Division's
+  `jurisdiction_id` still names only the general-purpose government.
+- **File name**: a slug of `name`, followed by the record's `id`.
+
+## Relationships
+
+- **`relationships`** on a Jurisdiction or an Organization record another
+  government or body that legislates for it, funds it, sets its boundaries, or
+  appoints its members. Each entry names one target, by Jurisdiction OCD ID or
+  Organization id.
+- **Direction**: record the relationship only on the record it describes. The
+  `relationship_type` names the target's role: the council that sets a
+  commission's powers is the commission's `legislative_authority`, recorded on
+  the commission. The council's record does not list it back.
+- **One entry per role**: a council that both legislates for and funds a
+  commission is two entries, each cited and dated on its own.
+- **Not for nesting**: a committee inside its council, or a department inside
+  a body, uses `parent_id`. A person's seat uses Membership.
+- **Citations**: cite each entry under `relationships.<relationship id>`.
+- **Targets outside the dataset** are allowed; the graph integrity check
+  reports them so the target can be added later.
+
+## Organizations
+
+- **`name`**: the full official name of the body, including whose body it is,
+  for example "Marin City Community Services District Board of Directors".
+  The kind of body (board, council, commission) is its `classification`.
+- **`description`**: how the body's seats are made up (district and at-large
+  seats, how many are elected at each election) and how its presiding officer
+  is chosen.
+- **`contact_details`**: the body's own contact, usually its clerk. If the
+  body has none of its own, use the office phone of the government it
+  belongs to.
+- **`term_rules`**: plain text describing how terms work for the body, from
+  the charter or statute. Each Post's `term` carries the structured
+  definition.
+- **`total_seats`**: the number of members. It equals the sum of the Posts'
+  `maximum_memberships`, not counting concurrent Posts.
+- **`legislative_sessions`**: on the body that holds the sessions. For a
+  bicameral legislature, sessions are listed on the parent legislature, not on
+  either chamber.
+
+## Posts
+
+- **`classification`**: `district` when the seat represents a district (the
+  Post's `division_id` names it), `at_large` when it represents the whole
+  jurisdiction (no `division_id`).
+- **Interchangeable at-large seats** are one Post with `maximum_memberships`
+  set to the number of seats, for example one "At-Large" Post with
+  `maximum_memberships: 5`. They are split into separate Posts only when the
+  government itself numbers or names them.
+- **District seats** are one Post per district, labelled as the government
+  labels them.
+- **Presiding and vice-presiding officers** that a body chooses from its own
+  members (Mayor and Vice Mayor, Chair and Vice Chair) are Posts with
+  `concurrent: true` and `selection: appointed`. Other officers chosen from
+  the members, such as a secretary or treasurer, are mentioned only in the
+  Organization's `description`.
+- **`is_partisan`**: `false` when a constitution, charter, or statute makes the
+  office nonpartisan, cited in `sourcing`.
+- **`term`**: the structured definition of the seat's term (length,
+  staggering, limits), from the charter or statute, or from the government's
+  own description when no statute states them.
+  `term.last_known_term_end_date` is a placeholder for applications to fill.
