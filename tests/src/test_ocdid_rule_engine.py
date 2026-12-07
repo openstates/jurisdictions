@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import Source, SourceType
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import (
     ExceptionCategory,
@@ -14,9 +14,8 @@ from src.ocdid_rule_engine import (
 from src.resolve_government import CensusDivisionRecord
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["government"],
+def _source() -> Source:
+    return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         source_url="https://www.census.gov/",

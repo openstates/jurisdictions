@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from src.models.source import SourceObj
+from src.models.shared.source import Source, SourceType
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import (
@@ -151,13 +151,12 @@ def test_verified_candidate_needs_no_review_suggestions(canonical_index):
 
 def _source(
     *,
-    field: list[str],
     dataset: str,
     release: str,
-) -> SourceObj:
-    return SourceObj(
-        field=field,
+) -> Source:
+    return Source(
         source_name="U.S. Census Bureau",
+        source_type=SourceType.SCRAPED,
         source_url="https://www.census.gov/",
         source_description="Controlled Phase 8 fixture",
         dataset=dataset,
@@ -180,7 +179,6 @@ def _government() -> GovernmentRecord:
         website=None,
         is_active=True,
         source=_source(
-            field=["name", "government_type"],
             dataset="Government Units Survey",
             release="2026",
         ),
@@ -197,7 +195,6 @@ def _division() -> CensusDivisionRecord:
         county_fips="053",
         place_fips="99999",
         geometry_source=_source(
-            field=["geometry"],
             dataset="TIGERweb",
             release="2026",
         ),

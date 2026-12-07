@@ -12,7 +12,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.resolve_government import CensusDivisionRecord
 
