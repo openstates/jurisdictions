@@ -98,7 +98,7 @@ def test_timestamps_follow_accurate_asof(model) -> None:
 def test_timestamps_precede_shared_fields_without_accurate_asof() -> None:
     order = Organization.field_order()
 
-    assert order[-5:] == [
+    assert order[-(3 + len(SHARED_FIELDS)) :] == [
         "created_at",
         "updated_at",
         "deleted_at",

@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from src.models.shared.metadata import Metadata
+from src.models.shared.review import Review
 from src.models.shared.source import Sourcing
 
 #: Timestamps this base adds, written after ``TIMESTAMP_ANCHOR`` when the
@@ -20,16 +21,16 @@ TIMESTAMP_FIELDS = ("created_at", "updated_at", "deleted_at")
 TIMESTAMP_ANCHOR = "accurate_asof"
 
 #: Fields this base adds, written after a record's own fields.
-SHARED_FIELDS = ("sourcing", "metadata")
+SHARED_FIELDS = ("sourcing", "reviews", "metadata")
 
 
 class Record(BaseModel):
-    """Base for top-level business records: timestamps, provenance, and metadata.
+    """Base for top-level business records: timestamps, provenance, reviews, and metadata.
 
     Pydantic places inherited fields first; serialization moves
     ``TIMESTAMP_FIELDS`` after ``accurate_asof`` and ``SHARED_FIELDS`` after
-    the record's own fields, so every record ends with its provenance and
-    metadata.
+    the record's own fields, so every record ends with its provenance,
+    reviews, and metadata.
     """
 
     created_at: datetime = Field(
@@ -46,6 +47,10 @@ class Record(BaseModel):
     sourcing: Sourcing = Field(
         default_factory=Sourcing,
         description="Provenance for this record, indexed by dotted field path.",
+    )
+    reviews: list[Review] = Field(
+        default_factory=list,
+        description="Issues, warnings, and comments on this record, each with who gave it.",
     )
     metadata: Metadata | None = Field(
         default=None,

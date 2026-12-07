@@ -147,7 +147,7 @@ def test_organization_field_order() -> None:
     fields = list(Organization(created_at=CREATED_AT, name="Sausalito City Council").model_dump())
     assert fields == Organization.field_order()
     assert fields.index("description") == fields.index("other_names") + 1
-    assert fields[-2:] == ["sourcing", "metadata"]
+    assert fields[-3:] == ["sourcing", "reviews", "metadata"]
 
 
 @pytest.mark.parametrize(
