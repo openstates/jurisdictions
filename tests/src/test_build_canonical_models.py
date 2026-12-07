@@ -8,11 +8,9 @@ from src.build_canonical_models import (
     build_division,
     validate_canonical_models,
 )
-from src.models.jurisdiction import (
-    ClassificationEnum,
-    DivisionRelationshipType,
-)
-from src.models.source import SourceObj, SourceType
+from src.models.jurisdiction import ClassificationEnum
+from src.models.shared.administrative_level import AdministrativeLevel
+from src.models.shared.source import Source, SourceType
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import (
@@ -23,10 +21,11 @@ from src.resolve_government import CensusDivisionRecord
 from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import missing_flagged_fields
 
+CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
-def _source(*, field: list[str], dataset: str) -> SourceObj:
-    return SourceObj(
-        field=field,
+
+def _source(*, dataset: str) -> Source:
+    return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         source_url="https://www.census.gov/",
@@ -51,7 +50,7 @@ def _government(**overrides) -> GovernmentRecord:
         "county_name": "MARIN",
         "website": "https://www.sausalito.gov/",
         "is_active": True,
-        "source": _source(field=["government"], dataset="Government Units Survey"),
+        "source": _source(dataset="Government Units Survey"),
     }
     values.update(overrides)
     return GovernmentRecord(**values)
@@ -70,7 +69,11 @@ def _division(**overrides) -> CensusDivisionRecord:
         "place_fips": "70364",
         "cousub_fips": None,
         "lea": None,
-        "geometry_source": _source(field=["geometry"], dataset="TIGER/Line"),
+        "lsad": "25",
+        "classfp": "C1",
+        "mtfcc": "G4110",
+        "funcstat": "A",
+        "geometry_source": _source(dataset="TIGER/Line"),
         "geometry_url": (
             "https://tigerweb.geo.census.gov/example?where=GEOID%3D'0670364'&f=geojson"
         ),
@@ -121,13 +124,17 @@ def test_build_division_carries_external_identifiers_and_geometry() -> None:
 
     identifiers = {
         (identifier.authority, identifier.id_type): identifier.value
-        for identifier in division.government_identifiers or []
+        for identifier in division.identifiers or []
     }
     assert identifiers == {
         ("census", "geoid"): "0670364",
         ("census", "geoidfq"): "1600000US0670364",
         ("census", "statefp"): "06",
         ("census", "placefp"): "70364",
+        ("census", "lsad"): "25",
+        ("census", "classfp"): "C1",
+        ("census", "mtfcc"): "G4110",
+        ("census", "funcstat"): "A",
     }
 
     assert len(division.geometries or []) == 1
@@ -135,12 +142,15 @@ def test_build_division_carries_external_identifiers_and_geometry() -> None:
     assert str(geometry.url).endswith("where=GEOID%3D%270670364%27&f=geojson")
     assert geometry.valid_from == datetime(2026, 1, 1, tzinfo=UTC)
     assert geometry.valid_to is None
-    assert geometry.source is not None
-    assert geometry.source.dataset == "TIGER/Line"
+
+    [geometry_source] = division.sourcing.sources_for("geometries")
+    assert geometry_source.dataset == "TIGER/Line"
+    [geoid_source] = division.sourcing.sources_for("identifiers.census.geoid")
+    assert geoid_source == geometry_source
 
 
 def test_build_division_leaves_geometry_undated_without_release() -> None:
-    source = _source(field=["geometry"], dataset="TIGER/Line").model_copy(
+    source = _source(dataset="TIGER/Line").model_copy(
         update={"release": None}
     )
 
@@ -180,6 +190,7 @@ def test_canonical_construction_rejects_quarantined_identity() -> None:
 
 
 def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> None:
+    """The governs edge is stored once, on the Division."""
     models = build_canonical_models(
         government=_government(),
         resolved_division=_division(),
@@ -193,16 +204,14 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
     assert jurisdiction.id == generate_id(jurisdiction.ocdid)
     assert jurisdiction.name == "CITY OF SAUSALITO"
     assert jurisdiction.classification is ClassificationEnum.GOVERNMENT
-    assert jurisdiction.census_government_id == "161205"
+    assert jurisdiction.administrative_level is AdministrativeLevel.LOCALITY
+    assert jurisdiction.identifiers.get("gus_pid").value == "161205"
     assert str(jurisdiction.url) == "https://www.sausalito.gov/"
-    assert len(jurisdiction.division_relationships) == 1
-    assert jurisdiction.division_relationships[0].division_id == (
-        "ocd-division/country:us/state:ca/place:sausalito"
-    )
-    assert (
-        jurisdiction.division_relationships[0].relationship
-        is DivisionRelationshipType.GOVERNS
-    )
+    assert "division_relationships" not in jurisdiction.model_dump()
+
+    assert models.division.jurisdiction_id == jurisdiction.ocdid
+    [edge_source] = models.division.sourcing.sources_for("jurisdiction_id")
+    assert edge_source.dataset == "Government Units Survey"
 
 
 def test_school_government_uses_school_system_jurisdiction_classification() -> None:
@@ -302,9 +311,46 @@ def test_canonical_models_use_snapshot_observation_time() -> None:
     )
 
     assert (
-        models.division.last_updated == resolved_division.geometry_source.retrieval_date
+        models.division.updated_at == resolved_division.geometry_source.retrieval_date
     )
-    assert models.jurisdiction.last_updated == government.source.retrieval_date
+    assert models.jurisdiction.updated_at == government.source.retrieval_date
+
+
+def test_new_records_are_created_when_observed_and_not_deleted() -> None:
+    government = _government()
+    resolved_division = _division()
+
+    models = build_canonical_models(
+        government=government,
+        resolved_division=resolved_division,
+        validation=_verified(),
+    )
+
+    assert (
+        models.division.created_at == resolved_division.geometry_source.retrieval_date
+    )
+    assert models.jurisdiction.created_at == government.source.retrieval_date
+    assert models.division.deleted_at is None
+    assert models.jurisdiction.deleted_at is None
+
+
+def test_build_jurisdiction_carries_prior_created_at_forward() -> None:
+    first_written = datetime(2025, 3, 1, tzinfo=UTC)
+    prior = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    ).jurisdiction.model_copy(update={"created_at": first_written})
+
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        prior_jurisdiction=prior,
+    )
+
+    assert models.jurisdiction.created_at == first_written
+    assert models.jurisdiction.updated_at == _government().source.retrieval_date
 
 
 def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> None:
@@ -315,8 +361,7 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
     )
 
     assert models.jurisdiction.feature_flags == [
-        "census_government_id",
-        "division_relationships",
+        "identifiers",
         "sourcing",
         "url",
     ]
@@ -339,7 +384,7 @@ def test_build_jurisdiction_carries_prior_flags_forward_and_keeps_dropped_ones()
         government=_government(),
         resolved_division=_division(),
         validation=_verified(),
-    ).jurisdiction.model_copy(update={"feature_flags": ["term", "url"]})
+    ).jurisdiction.model_copy(update={"feature_flags": ["governing_charter", "url"]})
 
     models = build_canonical_models(
         government=_government(website=None),
@@ -350,10 +395,10 @@ def test_build_jurisdiction_carries_prior_flags_forward_and_keeps_dropped_ones()
 
     flags = models.jurisdiction.feature_flags
     assert flags == sorted(flags)
-    assert "term" in flags  # carried forward though the record has no term
+    assert "governing_charter" in flags  # carried forward though the record has none
     assert "url" in flags  # kept though the website is now missing
     assert models.jurisdiction.url is None
-    assert missing_flagged_fields(models.jurisdiction) == ["term", "url"]
+    assert missing_flagged_fields(models.jurisdiction) == ["governing_charter", "url"]
 
 
 def test_build_jurisdiction_flags_are_identical_across_builds() -> None:
@@ -370,3 +415,56 @@ def test_build_jurisdiction_flags_are_identical_across_builds() -> None:
     )
 
     assert second.jurisdiction.feature_flags == first.jurisdiction.feature_flags
+
+
+def test_build_division_classification_is_the_ocd_type_not_the_tiger_layer() -> None:
+    """A TIGER county subdivision is filed under its OCD type, not 'county_subdivision'."""
+    value = "ocd-division/country:us/state:ma/place:amherst"
+    validation = OCDIDValidationResult(
+        status=OCDIDValidationStatus.VERIFIED,
+        candidate=_candidate(value),
+        canonical_ocdid=value,
+        canonical_name="Amherst",
+    )
+    division = build_division(
+        division=_division(
+            layer="county_subdivision",
+            geography_type="county_subdivision",
+            geoid="2501501325",
+            name="Amherst",
+            state_fips="25",
+            cousub_fips="01325",
+            place_fips=None,
+        ),
+        validation=validation,
+    )
+    assert division.classification == "place"
+
+
+def test_build_jurisdiction_takes_its_organizations_from_the_resolver(monkeypatch) -> None:
+    import src.build_canonical_models as builder
+    from src.models.organization import Organization
+
+    seen: list[str] = []
+
+    def fake_resolver(jurisdiction_ocdid: str) -> list[Organization]:
+        seen.append(jurisdiction_ocdid)
+        return [
+            Organization(created_at=CREATED_AT, 
+                name="Sausalito City Council",
+                classification="legislature",
+                posts=[{"label": "Seat 1", "classification": "at_large"}],
+            )
+        ]
+
+    monkeypatch.setattr(builder, "resolve_organizations", fake_resolver)
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    )
+    jurisdiction = models.jurisdiction
+    assert seen == [jurisdiction.ocdid]
+    [council] = jurisdiction.organizations
+    assert council.jurisdiction_id == jurisdiction.ocdid
+    assert council.posts[0].organization_id == council.id

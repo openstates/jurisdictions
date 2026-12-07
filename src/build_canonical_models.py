@@ -9,27 +9,26 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from src.admin_levels import governing_level
 from src.models.division import (
     Boundary,
     Division,
     Geometry,
-    Identifier,
-    Identifiers,
 )
 from src.models.jurisdiction import (
     ClassificationEnum,
-    DivisionRelationship,
-    DivisionRelationshipType,
     Jurisdiction,
 )
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj
+from src.models.shared.identifiers import Identifier
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import Source, Sourcing
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import derive_jurisdiction_candidate
 from src.ocdid_validation import (
     OCDIDValidationResult,
     OCDIDValidationStatus,
 )
+from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import series_as_of
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
@@ -66,12 +65,15 @@ def _require_verified_ocdid(validation: OCDIDValidationResult) -> str:
     return validation.canonical_ocdid
 
 
-def _retarget_source(source: SourceObj, fields: list[str]) -> SourceObj:
-    """Preserve provenance while retargeting field paths to canonical output."""
-    return source.model_copy(update={"field": fields})
+def _cite(source: Source, paths: list[str]) -> Sourcing:
+    """Cite one source for each of ``paths``."""
+    sourcing = Sourcing()
+    for path in paths:
+        sourcing.add(path, source)
+    return sourcing
 
 
-def _source_observation_time(source: SourceObj, *, label: str):
+def _source_observation_time(source: Source, *, label: str):
     """Return a stable timestamp carried by the source snapshot."""
     observed_at = source.retrieval_date or source.publication_date
     if observed_at is None:
@@ -83,12 +85,7 @@ def _source_observation_time(source: SourceObj, *, label: str):
 
 def _division_identifiers(
     division: CensusDivisionRecord,
-) -> Identifiers:
-    source = _retarget_source(
-        division.geometry_source,
-        ["government_identifiers", "geometries.identifiers"],
-    )
-
+) -> list[Identifier]:
     values: list[tuple[str, str, str | None]] = [
         ("census", "geoid", division.geoid),
         ("census", "geoidfq", division.geoidfq),
@@ -97,6 +94,10 @@ def _division_identifiers(
         ("census", "placefp", division.place_fips),
         ("census", "cousubfp", division.cousub_fips),
         ("nces", "lea", division.lea),
+        ("census", "lsad", division.lsad),
+        ("census", "classfp", division.classfp),
+        ("census", "mtfcc", division.mtfcc),
+        ("census", "funcstat", division.funcstat),
     ]
 
     return [
@@ -104,7 +105,6 @@ def _division_identifiers(
             authority=authority,
             id_type=id_type,
             value=value,
-            source=source,
         )
         for authority, id_type, value in values
         if value is not None
@@ -139,34 +139,39 @@ def build_division(
         valid_from=series_as_of(release) if release else None,
         boundary=Boundary(),
         url=division.geometry_url,
-        identifiers=identifiers,
-        source=_retarget_source(division.geometry_source, ["geometries"]),
     )
 
     return Division(
         ocdid=canonical_ocdid,
         country=parsed.country,
         display_name=display_name,
-        classification=division.geography_type,
         other_names=_other_division_names(
             division,
             display_name=display_name,
         ),
         geometries=[geometry],
-        sourcing=[
-            _retarget_source(
-                division.geometry_source,
-                [
-                    "display_name",
-                    "classification",
-                    "government_identifiers",
-                    "geometries",
-                ],
-            )
-        ],
-        government_identifiers=identifiers,
+        sourcing=_cite(
+            division.geometry_source,
+            [
+                "display_name",
+                *(
+                    f"identifiers.{identifier.authority}.{identifier.id_type}"
+                    for identifier in identifiers
+                ),
+                "geometries",
+            ],
+        ),
+        identifiers=identifiers,
         jurisdiction_id=None,
-        last_updated=_source_observation_time(
+        accurate_asof=_source_observation_time(
+            division.geometry_source,
+            label="division geometry source",
+        ),
+        created_at=_source_observation_time(
+            division.geometry_source,
+            label="division geometry source",
+        ),
+        updated_at=_source_observation_time(
             division.geometry_source,
             label="division geometry source",
         ),
@@ -194,42 +199,47 @@ def build_jurisdiction(
     """Build a canonical Jurisdiction governing one verified canonical Division.
 
     ``prior`` is the record already on disk for the same OCD ID, if any; its
-    ``feature_flags`` carry forward so a regeneration never drops a flag.
+    ``feature_flags`` carry forward so a regeneration never drops a flag, and
+    its ``created_at`` carries forward unchanged.
     """
+    observed_at = _source_observation_time(
+        government.source,
+        label="government source",
+    )
     classification = _jurisdiction_classification(government)
     jurisdiction_candidate = derive_jurisdiction_candidate(
         division.ocdid,
         classification=classification.value,
     )
+    jurisdiction_ocdid = jurisdiction_candidate.value
 
     jurisdiction = Jurisdiction(
-        ocdid=jurisdiction_candidate.value,
+        ocdid=jurisdiction_ocdid,
+        administrative_level=governing_level(jurisdiction_ocdid),
+        organizations=resolve_organizations(jurisdiction_ocdid),
         name=government.name,
         url=government.website,
         classification=classification,
-        census_government_id=government.census_government_id,
-        division_relationships=[
-            DivisionRelationship(
-                division_id=division.ocdid,
-                relationship=DivisionRelationshipType.GOVERNS,
+        identifiers=[
+            Identifier(
+                authority="census",
+                id_type="gus_pid",
+                value=government.census_government_id,
             )
         ],
-        sourcing=[
-            _retarget_source(
-                government.source,
-                [
-                    "name",
-                    "classification",
-                    "census_government_id",
-                    "url",
-                    "division_relationships",
-                ],
-            )
-        ],
-        last_updated=_source_observation_time(
+        sourcing=_cite(
             government.source,
-            label="government source",
+            [
+                "administrative_level",
+                "name",
+                "classification",
+                "identifiers.census.gus_pid",
+                "url",
+            ],
         ),
+        accurate_asof=observed_at,
+        created_at=prior.created_at if prior is not None else observed_at,
+        updated_at=observed_at,
     )
     jurisdiction.feature_flags = merge_feature_flags(
         prior.feature_flags if prior is not None else None,
@@ -254,6 +264,11 @@ def build_canonical_models(
         government=government,
         division=division,
         prior=prior_jurisdiction,
+    )
+    sourcing = division.sourcing.model_copy(deep=True)
+    sourcing.merge(_cite(government.source, ["jurisdiction_id"]))
+    division = division.model_copy(
+        update={"jurisdiction_id": jurisdiction.ocdid, "sourcing": sourcing}
     )
     return CanonicalModels(
         division=division,
