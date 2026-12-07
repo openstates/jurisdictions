@@ -30,7 +30,7 @@ from pathlib import Path
 
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
 from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceObj, SourceType
+from src.models.shared.source import Source, SourceType
 
 logger = getLogger(__name__)
 
@@ -69,7 +69,7 @@ class SnapshotSpec:
 
     ``source`` is the cache directory key (``census_governments``, ``tiger``,
     ``ocd_master``). ``source_name`` and ``dataset`` are the provider and
-    product names carried into ``SourceObj``. ``release`` is the provider's
+    product names carried into ``Source``. ``release`` is the provider's
     own release, vintage, or version label. ``expected_sha256`` pins the
     content when the caller already knows what it should receive.
     """
@@ -226,21 +226,20 @@ def load_snapshot(path: Path, *, verify: bool = True) -> Snapshot:
     return snapshot
 
 
-def source_obj_from_snapshot(
+def source_from_snapshot(
     metadata: SnapshotMetadata,
     *,
-    field: list[str],
     source_type: SourceType = SourceType.SCRAPED,
     source_description: str | None = None,
-) -> SourceObj:
+) -> Source:
     """Build the provenance record for data taken from a snapshot.
 
     ``release`` is the provider's release label, ``publication_date`` is
     when the provider published it, and ``retrieval_date`` is when this
-    pipeline fetched it. None of these describes real-world validity.
+    pipeline fetched it. None of these describes real-world validity. The
+    fields it supports are cited where the Source is added to a ``Sourcing``.
     """
-    return SourceObj(
-        field=list(field),
+    return Source(
         source_name=metadata.source_name,
         source_type=source_type,
         source_url=metadata.url,

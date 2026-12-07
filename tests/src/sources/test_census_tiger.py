@@ -29,7 +29,7 @@ from src.sources.census_tiger import (
     tigerweb_query_url,
     tigerweb_service_url,
 )
-from src.sources.snapshot import SnapshotStore, load_snapshot, source_obj_from_snapshot
+from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 
 FIXTURES = Path("tests/fixtures/tiger")
 RETRIEVED_AT = datetime(2026, 9, 19, tzinfo=UTC)
@@ -298,7 +298,7 @@ class TestFixtures:
 
     def test_fixture_provenance(self, config):
         snapshot = load_snapshot(FIXTURES / "tl_2025_place.csv")
-        source = source_obj_from_snapshot(snapshot.metadata, field=["geometries"])
+        source = source_from_snapshot(snapshot.metadata)
         assert source.source_name == "Census TIGER/Line"
         assert source.release == "2025"
         assert (

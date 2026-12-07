@@ -10,7 +10,7 @@ import openpyxl
 import pytest
 
 from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from src.models.shared.source import SourceType
 from src.sources.census_governments import (
     LAYOUT,
     census_of_governments_spec,
@@ -21,7 +21,7 @@ from src.sources.census_governments import (
     parse_snapshot,
 )
 from src.sources.government_units import GovernmentKind
-from src.sources.snapshot import SnapshotStore, load_snapshot, source_obj_from_snapshot
+from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 
 FIXTURES = Path("tests/fixtures/census_governments")
 GENERAL = FIXTURES / "govt_units_2022_general_purpose.csv"
@@ -140,9 +140,9 @@ class TestOtherSheets:
 
 class TestFixtureProvenance:
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT])
-    def test_source_obj_from_fixture_snapshot(self, path):
+    def test_source_from_fixture_snapshot(self, path):
         snapshot = load_snapshot(path)
-        source = source_obj_from_snapshot(snapshot.metadata, field=["name"])
+        source = source_from_snapshot(snapshot.metadata)
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2022"
@@ -258,5 +258,5 @@ class TestFetch:
         assert result.records[0].legacy_id == "05402150200000"
         assert result.metadata.release == "2022"
         assert result.metadata.retrieved_at == RETRIEVED_AT
-        source = source_obj_from_snapshot(result.metadata, field=["name"])
+        source = source_from_snapshot(result.metadata)
         assert str(source.source_url) == census_of_governments_url(2022)

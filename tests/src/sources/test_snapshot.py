@@ -8,7 +8,7 @@ import pytest
 
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
 from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from src.models.shared.source import SourceType
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
@@ -19,7 +19,7 @@ from src.sources.snapshot import (
     sha256_of_bytes,
     sha256_of_file,
     sidecar_path,
-    source_obj_from_snapshot,
+    source_from_snapshot,
     verify_snapshot,
     write_metadata,
 )
@@ -173,12 +173,9 @@ class TestLoadAndVerify:
             )
 
 
-class TestSourceObj:
-    def test_fields_map_onto_source_obj(self):
-        source = source_obj_from_snapshot(
-            make_metadata(), field=["government_identifiers"]
-        )
-        assert source.field == ["government_identifiers"]
+class TestSource:
+    def test_fields_map_onto_source(self):
+        source = source_from_snapshot(make_metadata())
         assert source.source_name == "Example Provider"
         assert source.source_type == SourceType.SCRAPED
         assert str(source.source_url) == URL
@@ -189,9 +186,8 @@ class TestSourceObj:
         assert source.retrieval_date == RETRIEVED_AT
 
     def test_unknown_publication_date_stays_none(self):
-        source = source_obj_from_snapshot(
+        source = source_from_snapshot(
             make_metadata(publication_date=None),
-            field=["geometries"],
             source_type=SourceType.HUMAN,
             source_description="curated",
         )
