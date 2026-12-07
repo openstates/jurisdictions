@@ -1,8 +1,6 @@
 import logging
-from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Any
 from uuid import UUID
 
 import yaml
@@ -11,14 +9,15 @@ from pydantic import (
     ConfigDict,
     Field,
     HttpUrl,
-    RootModel,
-    model_serializer,
     model_validator,
 )
 
-from src.models.administrative_level import DivisionClassificationEnum
-from src.models.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
-from src.models.source import Sourcing
+from src.models.shared.administrative_level import DivisionClassificationEnum
+from src.models.shared.identifiers import Identifiers, find_identifier
+from src.models.shared.metadata import Metadata
+from src.models.shared.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
+from src.models.shared.record import Record
+from src.models.shared.source import missing_item_citations
 from src.utils.deterministic_id import generate_id
 
 logger = logging.getLogger(__name__)
@@ -63,123 +62,12 @@ class Population(BaseModel):
     )
 
 
-class DivisionMetadata(BaseModel):
-    """Optional, typed facts about a Division.
+class DivisionMetadata(Metadata):
+    """Optional, typed facts about a Division, plus any extra keys."""
 
-    Extra keys are allowed so third parties can attach their own lookups and
-    comments.
-    """
-
-    model_config = ConfigDict(extra="allow")
     population: Population | None = Field(
         default=None, description="Population of the division."
     )
-
-
-class Identifier(BaseModel):
-    """A single external identifier from a specific authority.
-
-    ``value`` is always a string so leading-zero identifiers (Census FIPS,
-    GEOIDs, LEA IDs) are not mutated. Provenance is cited in the owning
-    record's sourcing under ``<field>.<authority>.<id_type>``.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    authority: str = Field(
-        description="Authority/provider slug (e.g. 'census', 'nces', 'dcgis')."
-    )
-    id_type: str = Field(
-        description="Identifier type within the authority (e.g. 'geoid', 'statefp', 'placefp', 'lea')."
-    )
-    value: str = Field(
-        description="Identifier value as a string; leading zeros preserved."
-    )
-
-
-IdentifierKey = tuple[str, str]
-
-
-class Identifiers(RootModel[dict[IdentifierKey, list[Identifier]]]):
-    """External identifiers indexed by ``(authority, id_type)``.
-
-    Validates from and serializes to a flat list of ``Identifier`` so the
-    YAML shape is a list. A key may hold several entries (e.g. a division
-    carrying two ``sldlst`` codes); entries sharing a key serialize
-    together, in first-seen key order.
-    """
-
-    root: dict[IdentifierKey, list[Identifier]] = Field(default_factory=dict)
-
-    @model_validator(mode="before")
-    @classmethod
-    def index_by_key(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            return data
-        indexed: dict[IdentifierKey, list[Identifier]] = {}
-        for item in data:
-            identifier = Identifier.model_validate(item)
-            key = (identifier.authority, identifier.id_type)
-            indexed.setdefault(key, []).append(identifier)
-        return indexed
-
-    @model_serializer
-    def serialize_as_list(self) -> list[Identifier]:
-        return list(self)
-
-    def __iter__(self) -> Iterator[Identifier]:  # type: ignore[override]
-        for entries in self.root.values():
-            yield from entries
-
-    def __len__(self) -> int:
-        return sum(len(entries) for entries in self.root.values())
-
-    def __getitem__(self, key: IdentifierKey) -> list[Identifier]:
-        return self.root[key]
-
-    def __contains__(self, key: object) -> bool:
-        return key in self.root
-
-    def get(self, id_type: str, authority: str = "census") -> Identifier | None:
-        """Return the first entry for ``(authority, id_type)``, or None."""
-        entries = self.root.get((authority, id_type))
-        return entries[0] if entries else None
-
-
-def find_identifier(
-    identifiers: Identifiers | list[Identifier] | None,
-    id_type: str,
-    authority: str = "census",
-) -> str | None:
-    """Return the matching identifier value, or None."""
-    if not identifiers:
-        return None
-    indexed = (
-        identifiers
-        if isinstance(identifiers, Identifiers)
-        else Identifiers.model_validate(identifiers)
-    )
-    identifier = indexed.get(id_type, authority)
-    return identifier.value if identifier else None
-
-
-def missing_item_citations(
-    sourcing: Sourcing, field: str, keys: set[tuple[str, ...]]
-) -> list[str]:
-    """Sourcing paths under ``field`` that name an item the record does not have.
-
-    An item is addressed by the path segments after ``field``, e.g.
-    ``identifiers.census.geoid`` → ``("census", "geoid")``. A
-    shorter path cites every item it prefixes (``identifiers.census``).
-    """
-    missing = []
-    for path in sourcing.fields:
-        if not path.startswith(f"{field}."):
-            continue
-        item = tuple(path.split(".")[1:])
-        if not any(key[: len(item)] == item[: len(key)] for key in keys):
-            missing.append(path)
-    return missing
 
 
 class Geometry(BaseModel):
@@ -221,7 +109,7 @@ class Geometry(BaseModel):
         return self
 
 
-class Division(BaseModel):
+class Division(Record):
     """A geo-political division: an area identified by an OCD Division id.
 
     Populated by: this pipeline.
@@ -263,19 +151,11 @@ class Division(BaseModel):
         description="Date the division was, or will be, retired. None while active.",
     )
     accurate_asof: datetime = Field(
-        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same data as the 'last_updated' date below.",
-    )
-    last_updated: datetime = Field(
-        default_factory=lambda: datetime.now(UTC),
-        description="The datetime that the data in the record was last updated by the researcher (or it's agent).",
+        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same date as 'updated_at'.",
     )
     identifiers: Identifiers | None = Field(
         None,
         description="Provider-neutral list of external identifiers (Census FIPS/GEOIDs, LEA IDs, DCGIS ANC IDs, etc.). A Census GEOID is unique only within its layer; join on census.geoidfq. See docs/census_identifiers.md.",
-    )
-    sourcing: Sourcing = Field(
-        default_factory=Sourcing,
-        description="Provenance for this record, indexed by dotted field path. Used to identify AI generated data.",
     )
     metadata: DivisionMetadata | None = Field(
         None,

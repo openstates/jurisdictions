@@ -7,7 +7,7 @@ import re
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
 
-from src.models.dates import PartialDate
+from src.models.shared.dates import PartialDate
 
 _HTTP_URL = TypeAdapter(HttpUrl)
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")

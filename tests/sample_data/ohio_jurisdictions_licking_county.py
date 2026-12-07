@@ -7,7 +7,7 @@ from src.models.jurisdiction import (
     session_calendar_year,
     session_span,
 )
-from src.models.source import SourceObj
+from src.models.shared.source import SourceObj
 from src.utils.datetime import ymd
 
 if __name__ == "__main__":
@@ -43,8 +43,8 @@ if __name__ == "__main__":
             source_url="https://codes.ohio.gov/ohio-revised-code/section-305.01",
             last_known_start_date=None,
         ),
-        accurate_asof=now,
-        last_updated=now,
+        accurate_asof=now, created_at=now,
+        updated_at=now,
         sourcing=[
             SourceObj(
                 name="Licking County – Board of Elections: Elected Officials",
@@ -136,8 +136,8 @@ if __name__ == "__main__":
             source_url="https://codes.ohio.gov/ohio-revised-code/section-731.03",
             last_known_start_date=None,
         ),
-        accurate_asof=now,
-        last_updated=now,
+        accurate_asof=now, created_at=now,
+        updated_at=now,
         sourcing=[
             SourceObj(
                 name="City of Parma – City Council",
@@ -190,8 +190,8 @@ if __name__ == "__main__":
             source_url="https://cityofparma-oh.gov/222/Mayors-Office",
             last_known_start_date=None,
         ),
-        accurate_asof=now,
-        last_updated=now,
+        accurate_asof=now, created_at=now,
+        updated_at=now,
         sourcing=[
             SourceObj(
                 name="City of Parma – Mayor's Office",
@@ -234,8 +234,8 @@ if __name__ == "__main__":
             source_url="https://codes.ohio.gov/ohio-revised-code/section-731.09",
             last_known_start_date=None,
         ),
-        accurate_asof=now,
-        last_updated=now,
+        accurate_asof=now, created_at=now,
+        updated_at=now,
         sourcing=[
             SourceObj(
                 name="Village of Valleyview – Official Site",
@@ -288,8 +288,8 @@ if __name__ == "__main__":
             source_url="https://codes.ohio.gov/ohio-revised-code/section-733.24",
             last_known_start_date=None,
         ),
-        accurate_asof=now,
-        last_updated=now,
+        accurate_asof=now, created_at=now,
+        updated_at=now,
         sourcing=[
             SourceObj(
                 name="Village of Valleyview – Official Site",

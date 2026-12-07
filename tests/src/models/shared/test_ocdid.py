@@ -1,7 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
-from src.models.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type, validate_ocdid
+from src.models.shared.ocdid import (
+    OCDIdParsed,
+    OCDIdStr,
+    get_ocdid_type,
+    validate_ocdid,
+)
 
 
 def test_validate_ocdid_accepts_division_prefix() -> None:
@@ -155,3 +160,32 @@ def test_build_ancestor_ocdids_returns_intermediate_divisions() -> None:
         "ocd-division/country:us/state:wa/county:king",
     ]
     assert all(ancestor.type == "ocd-division" for ancestor in ancestors)
+
+
+@pytest.mark.parametrize(
+    ("raw_ocdid", "expected"),
+    [
+        ("ocd-division/country:us", [("country", "us")]),
+        (
+            "ocd-division/country:us/district:dc/anc:1a/council_district:1",
+            [
+                ("country", "us"),
+                ("district", "dc"),
+                ("anc", "1a"),
+                ("council_district", "1"),
+            ],
+        ),
+        (
+            "ocd-division/country:us/state:tx/regional:houston_metro",
+            [("country", "us"), ("state", "tx"), ("regional", "houston_metro")],
+        ),
+        (
+            "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+            [("country", "us"), ("state", "wa"), ("place", "seattle")],
+        ),
+        ("ocd-jurisdiction/country:us/government", [("country", "us")]),
+    ],
+)
+def test_get_segments_returns_ordered_key_value_pairs(raw_ocdid, expected) -> None:
+    """Every keyed segment is returned in order; a jurisdiction classification is not."""
+    assert OCDIdParsed.parse_ocdid(raw_ocdid).get_segments() == expected

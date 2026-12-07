@@ -8,14 +8,14 @@ States role, so records exchange with those projects.
 Reference: https://www.popoloproject.com/specs/membership.html
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
-from src.models.contact import ContactDetail, Link
-from src.models.dates import PartialDate
-from src.models.source import Sourcing
+from src.models.shared.contact import ContactDetail, Link
+from src.models.shared.dates import PartialDate
+from src.models.shared.record import Record
 from src.utils.deterministic_id import generate_id
 
 
@@ -32,7 +32,7 @@ def membership_id(
     )
 
 
-class Membership(BaseModel):
+class Membership(Record):
     """A Person's membership in an Organization, usually holding one of its Posts.
 
     Populated by: applications. Dynamic data this pipeline never fills.
@@ -80,11 +80,6 @@ class Membership(BaseModel):
     accurate_asof: datetime | None = Field(
         default=None, description="When the record was known to be accurate."
     )
-    last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    sourcing: Sourcing = Field(
-        default_factory=Sourcing,
-        description="Provenance for this record, indexed by dotted field path.",
-    )
 
     @model_validator(mode="after")
     def check_membership(self) -> "Membership":
@@ -100,5 +95,4 @@ class Membership(BaseModel):
             self.id = membership_id(
                 self.person_id, self.organization_id, self.post_id, self.valid_from
             )
-        self.sourcing.check_paths(type(self))
         return self

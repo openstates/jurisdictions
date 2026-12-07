@@ -1,7 +1,6 @@
 """Administrative level definitions.
 
-Levels follow the Google Civic Information API ``levels`` vocabulary so the
-classification is portable rather than invented here. The members are ordered
+Levels follow the Google Civic Information API ``levels`` vocabulary. The members are ordered
 by depth, with ``country`` at 1, so two levels can be compared directly.
 
 US OCD ID segment keys map onto that vocabulary in ``US_SEGMENT_LEVELS``.

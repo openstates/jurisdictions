@@ -24,9 +24,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from src.models.division import Identifiers
-from src.models.ocdid import OCDIdStr, get_ocdid_type
-from src.models.source import Sourcing
+from src.models.shared.identifiers import Identifiers
+from src.models.shared.ocdid import OCDIdStr, get_ocdid_type
+from src.models.shared.record import Record
 from src.utils.deterministic_id import generate_id
 
 
@@ -36,7 +36,7 @@ def _division_ocdid(value: str) -> str:
     return value
 
 
-class _ElectionRecord(BaseModel):
+class _ElectionRecord(Record):
     """Fields shared by election records."""
 
     model_config = ConfigDict(extra="forbid")
@@ -47,16 +47,6 @@ class _ElectionRecord(BaseModel):
     accurate_asof: dt.datetime | None = Field(
         default=None, description="When the record was known to be accurate."
     )
-    last_updated: dt.datetime = Field(default_factory=lambda: dt.datetime.now(dt.UTC))
-    sourcing: Sourcing = Field(
-        default_factory=Sourcing,
-        description="Provenance for this record, indexed by dotted field path.",
-    )
-
-    @model_validator(mode="after")
-    def check_sourcing_paths(self):
-        self.sourcing.check_paths(type(self))
-        return self
 
 
 class ElectionType(str, Enum):

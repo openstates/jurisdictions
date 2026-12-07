@@ -6,9 +6,17 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from src.models.jurisdiction import ClassificationEnum, Jurisdiction, TermDetail
-from src.models.source import SourceObj, SourceType
+from src.models.jurisdiction import (
+    ClassificationEnum,
+    Jurisdiction,
+    JurisdictionMetadata,
+)
+from src.models.organization import organization_id
+from src.models.shared.source import Source, SourceType, Sourcing
 from src.utils.deterministic_id import generate_id
+
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
+CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 classification_strategy = st.sampled_from(list(ClassificationEnum))
 
@@ -26,8 +34,15 @@ def jurisdiction_input_strategy(draw) -> tuple[str, ClassificationEnum]:
     )
 
 
+def _cited(path: str, source: Source) -> Sourcing:
+    sourcing = Sourcing()
+    sourcing.add(path, source)
+    return sourcing
+
+
 def _build_jurisdiction(ocdid: str, id_value=None) -> Jurisdiction:
     kwargs = {
+        "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
         "ocdid": ocdid,
         "name": "Sample Jurisdiction",
         "url": "https://example.gov",
@@ -46,12 +61,13 @@ def test_jurisdiction_id_defaults_to_uuid5_of_ocdid(
     """Identity is the UUID5 of the ocdid alone; the timestamp plays no part."""
     ocdid, classification = jurisdiction_input
     jurisdiction = Jurisdiction(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         ocdid=ocdid,
         name="Sample Jurisdiction",
         url="https://example.gov",
         classification=classification,
         metadata={"urls": []},
-        last_updated=datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
+        updated_at=datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
     )
 
     assert jurisdiction.id == uuid5(NAMESPACE_URL, ocdid)
@@ -59,7 +75,7 @@ def test_jurisdiction_id_defaults_to_uuid5_of_ocdid(
 
 
 def test_jurisdiction_mutable_facts_do_not_change_uuid() -> None:
-    """Timestamps, website, term, provenance and metadata are not identity.
+    """Timestamps, website, names, provenance and metadata are not identity.
 
     Regenerating the same Jurisdiction on another day, with a website
     resolved, a new source release, or a new retrieval date, yields the
@@ -67,46 +83,32 @@ def test_jurisdiction_mutable_facts_do_not_change_uuid() -> None:
     """
     ocdid = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
     base = {
+        "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
         "ocdid": ocdid,
         "name": "Seattle City Government",
         "classification": ClassificationEnum.GOVERNMENT,
         "metadata": {"urls": []},
-        "last_updated": datetime(2026, 3, 7, tzinfo=UTC),
+        "updated_at": datetime(2026, 3, 7, tzinfo=UTC),
     }
-    source = SourceObj(
-        field=["url"],
+    source = Source(
         source_name="Seattle Official Site",
         source_url="https://www.seattle.gov/",
         source_type=SourceType.HUMAN,
-        source_description=None,
     )
-    later_release = SourceObj(
-        field=["url"],
-        source_name="Seattle Official Site",
-        source_url="https://www.seattle.gov/",
-        source_type=SourceType.HUMAN,
-        source_description=None,
-        release="2026-09",
-        retrieval_date=datetime(2026, 9, 14, tzinfo=UTC),
+    later_release = source.model_copy(
+        update={
+            "release": "2026-09",
+            "retrieval_date": datetime(2026, 9, 14, tzinfo=UTC),
+        }
     )
     variants = [
         Jurisdiction(**base),
-        Jurisdiction(
-            **{**base, "last_updated": datetime(2026, 9, 14, tzinfo=UTC)}
-        ),
-        Jurisdiction(**base, accurate_asof=datetime(2026, 1, 1, tzinfo=UTC)),
+        Jurisdiction(**{**base, "updated_at": datetime(2026, 9, 14, tzinfo=UTC)}),
+        Jurisdiction(**{**base, "accurate_asof": datetime(2026, 2, 1, tzinfo=UTC)}),
         Jurisdiction(**base, url="https://www.seattle.gov/"),
-        Jurisdiction(**base, sourcing=[source]),
-        Jurisdiction(**base, sourcing=[later_release]),
-        Jurisdiction(
-            **base,
-            term=TermDetail(
-                duration=4,
-                term_description="Four-year terms.",
-                number_of_positions=9,
-                source_url="https://www.seattle.gov/cityclerk",
-            ),
-        ),
+        Jurisdiction(**base, sourcing=_cited("url", source)),
+        Jurisdiction(**base, sourcing=_cited("url", later_release)),
+        Jurisdiction(**base, other_names=["City of Seattle"]),
         Jurisdiction(
             **{
                 **base,
@@ -144,6 +146,7 @@ def test_jurisdiction_rejects_mismatched_classification_suffix() -> None:
         ValidationError, match="suffix must match the classification value"
     ):
         Jurisdiction(
+            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
             ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/legislature",
             name="Sample Jurisdiction",
             url="https://example.gov",
@@ -168,6 +171,7 @@ def test_jurisdiction_url_round_trips_exact_string() -> None:
         "https://oanc.dc.gov/anc-profile/anc-1a",
     ]:
         jurisdiction = Jurisdiction(
+            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
             ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
             name="Sample Jurisdiction",
             url=url,
@@ -192,6 +196,7 @@ def test_jurisdiction_url_rejects_non_http_values() -> None:
     ]:
         with pytest.raises(ValidationError):
             Jurisdiction(
+                accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
                 ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
                 name="Sample Jurisdiction",
                 url=bad_url,
@@ -207,6 +212,7 @@ def test_jurisdiction_valid_without_url() -> None:
     Jurisdiction. Website resolution is a separate enrichment concern.
     """
     jurisdiction = Jurisdiction(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         classification=ClassificationEnum.GOVERNMENT,
@@ -220,6 +226,7 @@ def test_jurisdiction_valid_without_url() -> None:
 def test_jurisdiction_without_url_round_trips() -> None:
     """A url-less Jurisdiction survives a JSON round-trip with url still None."""
     jurisdiction = Jurisdiction(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         classification=ClassificationEnum.GOVERNMENT,
@@ -239,11 +246,12 @@ def test_jurisdiction_url_absence_does_not_change_uuid() -> None:
     removing a website must not produce a different UUID.
     """
     common = {
+        "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
         "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         "name": "Seattle City Government",
         "classification": ClassificationEnum.GOVERNMENT,
         "metadata": {"urls": []},
-        "last_updated": datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
+        "updated_at": datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
     }
 
     without_url = Jurisdiction(**common)
@@ -258,9 +266,237 @@ def test_jurisdiction_empty_url_is_rejected_not_coerced_to_none() -> None:
     """An empty string is invalid input, not a synonym for "no website"."""
     with pytest.raises(ValidationError):
         Jurisdiction(
+            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
             ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
             name="Seattle City Government",
             url="",
             classification=ClassificationEnum.GOVERNMENT,
             metadata={"urls": []},
         )
+
+
+def test_jurisdiction_metadata_fields_are_optional():
+    assert JurisdictionMetadata().urls == []
+
+
+def test_jurisdiction_metadata_keeps_third_party_keys():
+    metadata = JurisdictionMetadata.model_validate(
+        {"partner_note": "verified by phone", "lookup": {"fec": "C001"}}
+    )
+    dumped = metadata.model_dump(mode="json")
+    assert dumped["partner_note"] == "verified by phone"
+    assert dumped["lookup"] == {"fec": "C001"}
+
+
+# --- Graph-readiness contracts ---
+
+_SEATTLE_JUR = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
+_SOURCE = Source(
+    source_name="Government Units Survey",
+    source_type=SourceType.SCRAPED,
+    source_url="https://www.census.gov/",
+)
+
+
+def _jurisdiction_data(**overrides) -> dict:
+    return {
+        "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
+        "ocdid": _SEATTLE_JUR,
+        "name": "Seattle City Government",
+        "classification": "government",
+        **overrides,
+    }
+
+
+def test_jurisdiction_has_a_validity_window() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _jurisdiction_data(valid_to="2030-01-01T00:00:00Z")
+    )
+    assert jurisdiction.valid_from is None
+    assert jurisdiction.valid_to == datetime(2030, 1, 1, tzinfo=UTC)
+
+
+def test_boundary_authority_shares_the_county_division() -> None:
+    lafco = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            ocdid="ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority",
+            name="Marin Local Agency Formation Commission",
+            classification="boundary_authority",
+        )
+    )
+    assert lafco.classification.value == "boundary_authority"
+
+
+_LAFCO = organization_id(
+    "ocd-jurisdiction/country:us/state:wa/government", "Example Boundary Commission"
+)
+
+
+def test_jurisdiction_relationship_ids_derive_from_the_jurisdiction() -> None:
+    from src.models.shared.relationship import relationship_id
+
+    link = relationship_id(
+        generate_id(_SEATTLE_JUR), "boundary_authority", str(_LAFCO)
+    )
+    jurisdiction = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            relationships=[
+                {
+                    "relationship_type": "boundary_authority",
+                    "target_organization_id": str(_LAFCO),
+                }
+            ],
+            sourcing=_cited(f"relationships.{link}", _SOURCE).model_dump(),
+        )
+    )
+    assert jurisdiction.relationships[0].id == link
+    restored = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
+    assert restored == jurisdiction
+
+
+def test_jurisdiction_rejects_a_citation_for_a_missing_relationship() -> None:
+    with pytest.raises(ValidationError, match="relationships.not-a-link"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(
+                sourcing=_cited("relationships.not-a-link", _SOURCE).model_dump()
+            )
+        )
+
+
+def test_jurisdiction_cannot_relate_to_itself() -> None:
+    with pytest.raises(ValidationError, match="itself"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(
+                relationships=[
+                    {"relationship_type": "funder", "target_jurisdiction_id": _SEATTLE_JUR}
+                ]
+            )
+        )
+
+
+def test_organizations_get_ids_and_their_jurisdiction() -> None:
+    council = organization_id(_SEATTLE_JUR, "Seattle City Council")
+    jurisdiction = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            organizations=[
+                {"created_at": CREATED_AT, "name": "Seattle City Council", "classification": "legislature"},
+                {
+                    "created_at": CREATED_AT, "name": "Finance Committee",
+                    "classification": "committee",
+                    "parent_id": str(council),
+                },
+            ]
+        )
+    )
+    council_org, committee = jurisdiction.organizations
+    assert council_org.id == council
+    assert council_org.jurisdiction_id == _SEATTLE_JUR
+    assert committee.parent_id == council
+    assert committee.id == organization_id(_SEATTLE_JUR, "Finance Committee", council)
+
+
+def test_organization_parent_must_belong_to_the_jurisdiction() -> None:
+    with pytest.raises(ValidationError, match="parent_id"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(
+                organizations=[{"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(uuid4())}]
+            )
+        )
+
+
+def test_organization_from_another_jurisdiction_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="belongs to"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(
+                organizations=[
+                    {
+                        "created_at": CREATED_AT, "name": "Tacoma City Council",
+                        "jurisdiction_id": "ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
+                    }
+                ]
+            )
+        )
+
+
+def test_jurisdiction_cites_identifiers_by_authority_and_type() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            identifiers=[{"authority": "census", "id_type": "gus_pid", "value": "481234"}],
+            sourcing=_cited("identifiers.census.gus_pid", _SOURCE),
+        )
+    )
+
+    assert jurisdiction.identifiers.get("gus_pid").value == "481234"
+    dumped = jurisdiction.model_dump(mode="json")
+    assert Jurisdiction.model_validate(dumped) == jurisdiction
+
+
+def test_jurisdiction_rejects_a_citation_for_an_organization() -> None:
+    """An organization is cited in its own sourcing, not the Jurisdiction's."""
+    council_id = organization_id(_SEATTLE_JUR, "Seattle City Council")
+    with pytest.raises(ValidationError, match="its own sourcing"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(
+                organizations=[{"created_at": CREATED_AT, "name": "Seattle City Council"}],
+                sourcing=_cited(f"organizations.{council_id}", _SOURCE),
+            )
+        )
+
+
+def test_organization_keeps_its_own_sourcing() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            organizations=[
+                {
+                    "created_at": CREATED_AT, "name": "Seattle City Council",
+                    "sourcing": _cited("name", _SOURCE).model_dump(mode="json"),
+                }
+            ]
+        )
+    )
+    [council] = jurisdiction.organizations
+    [source] = council.sourcing.sources_for("name")
+    assert source.source_name == "Government Units Survey"
+
+
+def test_jurisdiction_rejects_a_citation_for_a_missing_identifier() -> None:
+    with pytest.raises(ValidationError, match="identifiers.census.gus_pid"):
+        Jurisdiction.model_validate(
+            _jurisdiction_data(sourcing=_cited("identifiers.census.gus_pid", _SOURCE))
+        )
+
+
+# --- Organization identity ---
+
+
+def _with_orgs(organizations: list[dict]) -> Jurisdiction:
+    return Jurisdiction.model_validate(
+        _jurisdiction_data(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, organizations=organizations)
+    )
+
+
+def test_same_name_under_different_parents_are_different_organizations() -> None:
+    council = organization_id(_SEATTLE_JUR, "Seattle City Council")
+    board = organization_id(_SEATTLE_JUR, "Seattle Library Board")
+    jurisdiction = _with_orgs(
+        [
+            {"created_at": CREATED_AT, "name": "Seattle City Council"},
+            {"created_at": CREATED_AT, "name": "Seattle Library Board"},
+            {"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(council)},
+            {"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(board)},
+        ]
+    )
+    ids = [org.id for org in jurisdiction.organizations]
+    assert len(set(ids)) == 4
+    assert ids[2] == organization_id(_SEATTLE_JUR, "Finance Committee", council)
+
+
+def test_same_name_under_the_same_parent_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="Finance Committee"):
+        _with_orgs([{"created_at": CREATED_AT, "name": "Finance Committee"}, {"created_at": CREATED_AT, "name": "Finance Committee"}])
+
+
+def test_top_level_organization_ids_are_unchanged() -> None:
+    assert organization_id(_SEATTLE_JUR, "Seattle City Council") == generate_id(
+        f"{_SEATTLE_JUR}/organization:Seattle City Council"
+    )

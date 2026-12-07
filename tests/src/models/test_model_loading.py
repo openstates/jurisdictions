@@ -4,26 +4,34 @@
 path has to round-trip whatever ``dump_*`` produced.
 """
 
+from datetime import UTC, datetime
+
 import pytest
 
-from src.models.division import Division, Identifier
+from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.source import SourceObj, SourceType
+from src.models.shared.identifiers import Identifier
+from src.models.shared.source import Source, SourceType, Sourcing
+
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["government_identifiers"],
-        source_name="census",
-        source_type=SourceType.HUMAN,
-        source_url={"census": "https://www.census.gov/"},
-        source_description="Census TIGER/Line.",
+def _sourcing(path: str) -> Sourcing:
+    sourcing = Sourcing()
+    sourcing.add(
+        path,
+        Source(
+            source_name="census",
+            source_type=SourceType.HUMAN,
+            source_url="https://www.census.gov/",
+            source_description="Census TIGER/Line.",
+        ),
     )
+    return sourcing
 
 
 def _division() -> Division:
-    source = _source()
-    return Division(
+    return Division(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         ocdid="ocd-division/country:us/state:wa/place:seattle",
         country="us",
         display_name="Seattle",
@@ -31,22 +39,21 @@ def _division() -> Division:
         other_names=["Emerald City"],
         # dump_division keys the filename on the census geoid and refuses
         # to write without one.
-        government_identifiers=[
+        identifiers=[
             Identifier(
-                authority="census", id_type="geoid", value="5363000", source=source
+                authority="census", id_type="geoid", value="5363000"
             )
         ],
-        sourcing=[source],
+        sourcing=_sourcing("identifiers"),
     )
 
 
 def _jurisdiction() -> Jurisdiction:
-    return Jurisdiction(
+    return Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         url="https://www.seattle.gov/",
         classification="government",
-        legislative_sessions={},
         feature_flags=[],
     )
 

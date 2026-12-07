@@ -1,5 +1,5 @@
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from uuid import UUID
@@ -7,43 +7,27 @@ from uuid import UUID
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-from src.models.administrative_level import AdministrativeLevelName
-from src.models.contact import ContactDetail
-from src.models.division import (
-    Identifiers,
-    missing_item_citations,
+from src.models.shared.administrative_level import AdministrativeLevelName
+from src.models.shared.contact import ContactDetail
+from src.models.shared.identifiers import Identifiers
+from src.models.shared.metadata import Metadata
+from src.models.shared.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
+from src.models.shared.record import Record
+from src.models.shared.relationship import (
+    GOVERNMENT_ROLES,
+    Relationship,
+    link_relationships,
 )
-from src.models.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
-from src.utils.datetime import ymd
+from src.models.shared.source import missing_item_citations
 from src.utils.deterministic_id import generate_id
 
 from .organization import Organization, organization_id
 from .post import post_id
-from .source import Sourcing
 
 logger = logging.getLogger(__name__)
 
 
 PROJECT_PATH = "jurisdictions/"
-
-
-# Session factories with exact dates
-def session_calendar_year(year: int) -> "SessionDetail":
-    return SessionDetail(
-        name=str(year),
-        classification="primary",
-        start_date=ymd(year, 1, 1),
-        end_date=ymd(year, 12, 31),
-    )
-
-
-def session_span(name_slug: str, start: datetime, end: datetime) -> "SessionDetail":
-    return SessionDetail(
-        name=name_slug,
-        classification="primary",
-        start_date=start,
-        end_date=end,
-    )
 
 
 # United states only
@@ -64,6 +48,7 @@ class ClassificationEnum(str, Enum):
     )
     SPECIAL_PURPOSE_DISTRICT = "special_purpose_district"  # e.g. fire, water, or park districts with their own governing body
     ADVISORY_BOARD = "advisory_board"  # e.g. an elected advisory council for a county subdivision under county fiscal oversight
+    BOUNDARY_AUTHORITY = "boundary_authority"  # e.g. a local agency formation commission, which approves local government boundary changes across a county
 
 
 class URLEnum(str, Enum):
@@ -87,37 +72,16 @@ class URLObject(BaseModel):
     )
 
 
-class JurisdictionMetadata(BaseModel):
-    """Optional, typed facts about a Jurisdiction.
+class JurisdictionMetadata(Metadata):
+    """Optional, typed facts about a Jurisdiction, plus any extra keys."""
 
-    Extra keys are allowed so third parties can attach their own lookups and
-    comments.
-    """
-
-    model_config = ConfigDict(extra="allow")
     urls: list[URLObject] = Field(
         default_factory=list,
         description="List of URLs related to the jurisdiction.",
     )
 
 
-class SessionDetail(BaseModel):
-    """Appears in the 'legislative_sessions' as a value for each session key."""
-
-    name: str = Field(
-        ...,
-        description="Name of session, typically a year span like 2011-2012. **(required)**",
-    )
-    identifiers: Identifiers | None = Field(
-        default=None,
-        description="Ids for the session, e.g. authority 'openstates', id_type 'session'.",
-    )
-    classification: str = Field(..., description="Type of session: primary or special")
-    start_date: datetime = Field(..., description="Start date of session.")
-    end_date: datetime = Field(..., description="End date of session.")
-
-
-class Jurisdiction(BaseModel):
+class Jurisdiction(Record):
     """A government that governs a Division.
 
     Populated by: this pipeline.
@@ -125,9 +89,11 @@ class Jurisdiction(BaseModel):
     Reference: https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/data/datatypes.rst#id3
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including last_updated, affects it. Derived when omitted.",
+        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including updated_at, affects it. Derived when omitted.",
     )
     ocdid: OCDIdStr = Field(
         ...,
@@ -145,6 +111,10 @@ class Jurisdiction(BaseModel):
         default=None,
         description="Display name of the jurisdiction, which may differ from the official name.",
     )
+    other_names: list[str] = Field(
+        default_factory=list,
+        description="Other names in use for the jurisdiction, e.g. abbreviations and variant spellings in official sources.",
+    )
     contact_details: list[ContactDetail] = Field(
         default_factory=list,
         description="Contact details for the government itself, e.g. city hall's address and main phone.",
@@ -159,11 +129,7 @@ class Jurisdiction(BaseModel):
     )
     identifiers: Identifiers | None = Field(
         default=None,
-        description="External identifiers for the government entity, e.g. the Census government-unit ID (authority 'census', id_type 'gu_id').",
-    )
-    legislative_sessions: dict[str, SessionDetail] = Field(
-        default_factory=dict,
-        description="Dictionary describing sessions, each key is a session slug that must also appear in one ``sessions`` list in ``terms``.  Values consist of several fields giving more detail about the session. **(required)**",
+        description="External identifiers for the government entity, e.g. the Government Units Survey PID (authority 'census', id_type 'gus_pid').",
     )
     feature_flags: list[str] = Field(
         default_factory=list,
@@ -178,15 +144,7 @@ class Jurisdiction(BaseModel):
         description="Date the government was, or will be, dissolved or merged. None while active.",
     )
     accurate_asof: datetime = Field(
-        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same data as the 'last_updated' date below.",
-    )
-    last_updated: datetime = Field(
-        default_factory=lambda: datetime.now(UTC),
-        description="The datetime that the data in the record was last updated by the researcher (or it's agent).",
-    )
-    sourcing: Sourcing = Field(
-        default_factory=Sourcing,
-        description="Provenance for this record, indexed by dotted field path. Used to identify AI generated data.",
+        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same date as 'updated_at'.",
     )
     organizations: list[Organization] = Field(
         default_factory=list,
@@ -195,6 +153,10 @@ class Jurisdiction(BaseModel):
     governing_charter: HttpUrl | None = Field(
         default=None,
         description="The legal written policy document that clearly defines the respective roles, responsibilities and authorities of the jurisdiction. Example: City Charter, State Constitution, etc.",
+    )
+    relationships: list[Relationship] = Field(
+        default_factory=list,
+        description="Bodies or governments that legislate for, fund, or set the boundaries of this government, e.g. the commission that approves a district's boundary changes. Recorded here only, not on the target.",
     )
     metadata: JurisdictionMetadata | None = Field(
         default=None,
@@ -252,6 +214,8 @@ class Jurisdiction(BaseModel):
                     "same parent in one jurisdiction"
                 )
             seen[organization.id] = organization.name
+            organization.link_sessions()
+            organization.check_citations()
         ids = set(seen)
         for organization in self.organizations or []:
             if organization.parent_id is not None and organization.parent_id not in ids:
@@ -260,6 +224,16 @@ class Jurisdiction(BaseModel):
                     "not an organization of this jurisdiction"
                 )
         self.sourcing.check_paths(type(self))
+        organization_paths = [
+            path
+            for path in self.sourcing.fields
+            if path == "organizations" or path.startswith("organizations.")
+        ]
+        if organization_paths:
+            raise ValueError(
+                "Cite an organization in its own sourcing, not the Jurisdiction's: "
+                f"{', '.join(organization_paths)}"
+            )
         missing = missing_item_citations(
             self.sourcing,
             "identifiers",
@@ -267,9 +241,6 @@ class Jurisdiction(BaseModel):
                 (identifier.authority, identifier.id_type)
                 for identifier in self.identifiers or []
             },
-        )
-        missing += missing_item_citations(
-            self.sourcing, "organizations", {(str(org_id),) for org_id in ids}
         )
         if missing:
             raise ValueError(
@@ -301,6 +272,27 @@ class Jurisdiction(BaseModel):
     def ensure_uuid5_id(self):
         if self.id is None:
             self.id = generate_id(self.ocdid)
+        return self
+
+    @model_validator(mode="after")
+    def check_relationships(self) -> "Jurisdiction":
+        """Fill relationship ids from this jurisdiction's id and check their citations."""
+        link_relationships(
+            self.relationships,
+            self.id,
+            own_keys={self.ocdid, str(self.id)},
+            name=self.name,
+            allowed=GOVERNMENT_ROLES,
+        )
+        missing = missing_item_citations(
+            self.sourcing,
+            "relationships",
+            {(str(relationship.id),) for relationship in self.relationships},
+        )
+        if missing:
+            raise ValueError(
+                f"Sourcing cites items this Jurisdiction does not have: {', '.join(missing)}"
+            )
         return self
 
     @classmethod

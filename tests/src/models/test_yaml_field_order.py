@@ -15,25 +15,30 @@ from src.models.division import (
     Centroid,
     Division,
     Geometry,
-    Identifier,
 )
 from src.models.jurisdiction import Jurisdiction
-from src.models.source import SourceObj, SourceType
+from src.models.shared.identifiers import Identifier
+from src.models.shared.source import Source, SourceType, Sourcing
+
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["government_identifiers"],
-        source_name="census",
-        source_type=SourceType.HUMAN,
-        source_url={"census": "https://www.census.gov/"},
-        source_description="Census TIGER/Line.",
+def _sourcing(path: str) -> Sourcing:
+    sourcing = Sourcing()
+    sourcing.add(
+        path,
+        Source(
+            source_name="census",
+            source_type=SourceType.HUMAN,
+            source_url="https://www.census.gov/",
+            source_description="Census TIGER/Line.",
+        ),
     )
+    return sourcing
 
 
 def _division() -> Division:
-    source = _source()
-    return Division(
+    return Division(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         ocdid="ocd-division/country:us/state:wa/place:seattle",
         country="us",
         display_name="Seattle",
@@ -43,14 +48,14 @@ def _division() -> Division:
             Geometry(
                 boundary=Boundary(centroid=Centroid(coordinates=[-122.3, 47.6])),
                 valid_from=datetime(2020, 1, 1, tzinfo=UTC),
-                source=source,
             )
         ],
-        government_identifiers=[
+        identifiers=[
             Identifier(
-                authority="census", id_type="geoid", value="5363000", source=source
+                authority="census", id_type="geoid", value="5363000"
             )
         ],
+        sourcing=_sourcing("geometries"),
     )
 
 
@@ -65,25 +70,24 @@ def test_division_yaml_follows_model_field_order(tmp_path) -> None:
     written = division.dump_division(base_dir=tmp_path)
     keys = _keys_in_written_yaml(written)
 
-    assert keys == [name for name in Division.model_fields if name in keys]
+    assert keys == [name for name in Division.field_order() if name in keys]
     assert keys != sorted(keys), "keys came out alphabetical; sort_keys=False lost"
 
 
 def test_jurisdiction_yaml_follows_model_field_order(tmp_path) -> None:
     """A dumped Jurisdiction lists keys in declaration order."""
-    jurisdiction = Jurisdiction(
+    jurisdiction = Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         url="https://www.seattle.gov/",
         classification="government",
-        legislative_sessions={},
         feature_flags=[],
     )
 
     written = jurisdiction.dump_jurisdiction(base_dir=tmp_path)
     keys = _keys_in_written_yaml(written)
 
-    assert keys == [name for name in Jurisdiction.model_fields if name in keys]
+    assert keys == [name for name in Jurisdiction.field_order() if name in keys]
     assert keys != sorted(keys), "keys came out alphabetical; sort_keys=False lost"
 
 
@@ -101,12 +105,12 @@ def test_nested_geometry_follows_sub_model_field_order(tmp_path) -> None:
 
 
 def test_nested_identifier_follows_sub_model_field_order(tmp_path) -> None:
-    """Identifier entries keep declaration order, so provenance reads last."""
+    """Identifier entries keep declaration order."""
     division = _division()
 
     written = division.dump_division(base_dir=tmp_path)
     data = yaml.safe_load(written.read_text())
-    identifier_keys = list(data["government_identifiers"][0])
+    identifier_keys = list(data["identifiers"][0])
 
     assert identifier_keys == [
         name for name in Identifier.model_fields if name in identifier_keys

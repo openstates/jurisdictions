@@ -218,3 +218,22 @@ class Sourcing(BaseModel):
         for path, keys in other.fields.items():
             for key in keys:
                 self.add(path, other.sources[key])
+
+
+def missing_item_citations(
+    sourcing: Sourcing, field: str, keys: set[tuple[str, ...]]
+) -> list[str]:
+    """Sourcing paths under ``field`` that name an item the record does not have.
+
+    An item is addressed by the path segments after ``field``, e.g.
+    ``identifiers.census.geoid`` → ``("census", "geoid")``. A
+    shorter path cites every item it prefixes (``identifiers.census``).
+    """
+    missing = []
+    for path in sourcing.fields:
+        if not path.startswith(f"{field}."):
+            continue
+        item = tuple(path.split(".")[1:])
+        if not any(key[: len(item)] == item[: len(key)] for key in keys):
+            missing.append(path)
+    return missing

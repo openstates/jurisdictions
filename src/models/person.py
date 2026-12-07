@@ -9,8 +9,8 @@ References: https://www.popoloproject.com/specs/person.html,
 https://open-civic-data.readthedocs.io/en/latest/data/person.html
 """
 
-from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from datetime import datetime
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -20,10 +20,21 @@ from pydantic import (
     model_validator,
 )
 
-from src.models.contact import ContactDetail, Link
-from src.models.dates import PartialDate
-from src.models.division import Identifiers
-from src.models.source import Sourcing
+from src.models.shared.contact import ContactDetail, Link
+from src.models.shared.dates import PartialDate
+from src.models.shared.identifiers import Identifiers
+from src.models.shared.record import Record
+from src.utils.deterministic_id import generate_id
+
+
+def person_id(legal_name: str, id_state: str, id_disambiguator: int | None) -> UUID:
+    """UUID5 for a person, from their legal name, ID state, and disambiguator.
+
+    The legal name is lowercased with whitespace collapsed to single spaces.
+    """
+
+    normalized = " ".join(legal_name.lower().split())
+    return generate_id(f"person:{normalized}|{id_state}|{id_disambiguator or ''}")
 
 
 class OtherName(BaseModel):
@@ -39,20 +50,39 @@ class OtherName(BaseModel):
     )
 
 
-class Person(BaseModel):
+class Person(Record):
     """A person who holds or has held a seat (Post) in an Organization.
 
     Populated by: applications. Dynamic data this pipeline never fills.
 
     A Person stores no list of memberships: each Membership names its
     person_id, so the relationship is recorded once.
+
+    The id is computed once, when the record is created, and stored: a later
+    change to the legal name keeps it, and the old name moves to
+    ``other_names``. Two people with the same legal name and ``id_state`` are
+    told apart by ``id_disambiguator``; whether two records are the same
+    person is decided by a person, not by tooling.
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID = Field(
-        default_factory=uuid4,
-        description="Opaque UUID; a person's identity is not derived from their name. Ids from other systems (e.g. an Open States ocd-person id) go in identifiers.",
+    id: UUID | None = Field(
+        default=None,
+        description="UUID5 derived from legal_name, id_state, and id_disambiguator when omitted. Ids from other systems (e.g. an Open States ocd-person id) go in identifiers.",
+    )
+    legal_name: str = Field(
+        min_length=1,
+        description="Full legal name, as official sources (filings, oaths of office) give it, e.g. 'Jane Marie Doe'.",
+    )
+    id_state: str = Field(
+        pattern=r"^[a-z]{2}$",
+        description="Two-letter lowercase code of the state of the first seat the person held, e.g. 'wa'. Set once; not changed if the person moves.",
+    )
+    id_disambiguator: int | None = Field(
+        default=None,
+        ge=2,
+        description="None unless a different person already has the same legal_name and id_state; then the next number in that group (2, 3, ...).",
     )
     name: str = Field(description="Full name as commonly written.")
     sort_name: str | None = Field(default=None, description="e.g. 'Doe, Jane'.")
@@ -83,13 +113,9 @@ class Person(BaseModel):
         default=None,
         description="When the record was known to be accurate.",
     )
-    last_updated: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    sourcing: Sourcing = Field(
-        default_factory=Sourcing,
-        description="Provenance for this record, indexed by dotted field path.",
-    )
 
     @model_validator(mode="after")
-    def check_sourcing_paths(self) -> "Person":
-        self.sourcing.check_paths(type(self))
+    def derive_id(self) -> "Person":
+        if self.id is None:
+            self.id = person_id(self.legal_name, self.id_state, self.id_disambiguator)
         return self
