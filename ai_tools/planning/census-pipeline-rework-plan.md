@@ -3,7 +3,7 @@ id: census-pipeline-rework-plan
 type: planning
 owner: maintainers
 status: active
-last_updated: 2026-09-23
+last_updated: 2026-12-06
 tags: [planning, rework, census, pipeline]
 ---
 
@@ -101,6 +101,123 @@ Per-file observations, suspicious values, and coverage gaps against
 this contract are catalogued in
 `docs/rework/sample_output_inventory.md` §6.
 
+Additional golden-file rules:
+
+- The fixture objects in `tests/fixtures/*_sample.py` must generate the
+  approved golden YAML. That is their only contract: they follow the
+  approved files and are never a separate source of truth. Ordinary test
+  code under `tests/` (outside `tests/integration/`) may be changed freely.
+- When asking for approval, print the proposed file contents in the
+  request itself; reviewers do not see tool output.
+- No stable field in a golden record is left empty. Research the true
+  value from an authoritative source and cite it; only if research fails,
+  use the last known valid-as-of value and say so. Code cannot be tested
+  against an empty field.
+- Every fact in a new golden record is cited to a primary source
+  (constitution, statute, official `.gov` site, OCD master list, current
+  district maps), never to memory or AI output. Proposed records and their
+  citations are presented for approval before any golden file is written.
+
+## Standing Decisions
+
+Maintainer decisions that apply across every phase. Do not re-open them in
+proposals; raise a new issue if one needs to change.
+
+### Development posture
+
+- **Greenfield, no migrations.** While the initial pipeline is being built,
+  model changes need no backward compatibility. Do not add legacy loaders,
+  field aliases, or "older files still load" conversions. Change the model,
+  drop the generated data, and rebuild. Existing shims (list-style
+  sourcing, `census_government_id`, `valid_asof`/`valid_thru` aliases,
+  legacy population/identifier/geometry/organization source lifts) are
+  candidates for removal; ask before removing one. Golden-file and model
+  approval rules still apply.
+- **Model changes are approved one change at a time.** Approval of a goal
+  ("make the sourcing change") is not approval of every model edit that
+  follows. Any new or renamed field, new validator, or new model in
+  `src/models/` is proposed on its own with the tests that pin it, then
+  waits for an explicit OK. Tests may be written first.
+- **New record types are Pydantic.** Records, messages, configs, and results
+  under `src/` are Pydantic `BaseModel`s (frozen when immutable), serialized
+  with `model_dump`/`model_validate`. Do not add `@dataclass` types;
+  Phase 17 converts the remaining ones.
+
+### Data scope
+
+- **The pipeline fills stable structure only.** Stable means it changes with
+  charters, statutes, or redistricting, not with elections or sessions. The
+  pipeline fills Division (boundary, identifiers), Jurisdiction,
+  Organization (charter/statute bodies), Post (label, role, `division_id`,
+  `maximum_memberships`, validity window), and term rules (length, limits).
+- **Dynamic data gets placeholders, never pipeline values.** Memberships,
+  elections, meetings, sessions, and current-term dates keep their model
+  fields (for example `Jurisdiction.legislative_sessions`,
+  `TermDetail.last_known_term_end_date`) so others can populate them. Do not
+  propose removing these fields, and do not have the pipeline fill them.
+  Consumer-facing explanation lives in `docs/how_to_use_this_data.md`.
+
+### Model shape
+
+- **The governing link lives on the Division only.** `Jurisdiction` carries
+  no list of Divisions. "Which Divisions does X govern" is answered by
+  querying Divisions. Phase 15 `SERVES`/`OVERLAPS`/`CONTAINED_BY`
+  relationships must not become a Jurisdiction-side list either. Whether
+  the link stays a single `Division.jurisdiction_id` or becomes a list of
+  `governing_authority` relationships on the Division is open under #225.
+- **Divisions with no government are decided by `classification`.**
+  Divisions whose classification has no government (CBSAs) carry no
+  governing Jurisdiction, and validation fails one that names a
+  Jurisdiction. Every other Division requires one, including
+  census-designated places, which name the county or special district that
+  governs them. A Division never names itself as its government.
+- **One geometry per Division per run.** A run writes exactly one geometry
+  for each Division, from that run's Census/TIGER series. A boundary that
+  changes later (for example after redistricting) is captured by a later,
+  separately versioned run, never by adding a second entry to the same
+  record.
+- **Geometry validity window.** `Geometry.valid_from` is the series'
+  reference date (TIGER/Line 2025 → `2025-01-01`), with `source.release` set
+  to the series year. `valid_to` stays `null` while the boundary is active
+  and is set only when Census data says the area was redefined or
+  redistricted. A same-day `valid_from == valid_to` pair is a bug.
+- **No pipeline-internal markers on models.** Models carry data and plain
+  field descriptions only. Facts about the pipeline (such as whether it
+  populates a model) go in the class docstring and in
+  `docs/how_to_use_this_data.md`, never as a class attribute, a
+  `json_schema_extra` flag, or field-description text.
+
+### Writing code, docs, and issues
+
+- **No process references in code or new issues.** Code comments,
+  docstrings, `Field(description=...)` text, and new GitHub issues describe
+  behaviour for someone who has never seen this plan: no phase/task numbers,
+  plan section references, issue or PR numbers, commit SHAs, or "the change
+  from #N". Rationale and cross-references belong in this plan and in
+  `docs/rework/`. Commit messages and comments on existing issues are
+  exempt. Pipeline stage labels in `main.py` ("Phase 3 generating YAML")
+  and statute "§" citations in data are not process references.
+- **Commit with an explicit file list.** Never `git add -A`. Generated output
+  (`data/`, `divisions/<state>/`, `jurisdictions/<state>/` written by local
+  runs) never goes into a rework commit.
+
+### Model rework sequence
+
+Agreed order for the model rework (2026-11-14); do not start a step until
+the previous one is confirmed:
+
+1. **Re-approve every model**, one at a time (Person, Membership, election,
+   proceedings, Post, Division, Jurisdiction, Organization, Source, …). Only
+   model files change in this step.
+2. **Align existing sample output and tests (TDD):** regenerate
+   `tests/sample_output/` (with approval), then fix unit and integration
+   tests and pipeline code to match.
+3. **Add Texas state-level samples:** the `state:tx` government with the
+   Texas Legislature (Senate upper, House lower, one Austin `sldu` and one
+   `sldl` Post), the Railroad Commission of Texas, and the Supreme Court of
+   Texas; the Travis County government with the District Attorney. Sourced
+   per the golden-file citation rule above.
+
 ## Phase 0 — Establish Rework Environment
 
 ### Task 0.1 — Rework branch
@@ -179,7 +296,8 @@ does not change entity identity.
 
 ### Task 2.3 — Geometry representation
 Support `valid_from`, `valid_to`, Source, external identifier, geometry
-URL, provider neutrality. Multiple geometry versions coexist.
+URL, provider neutrality. One geometry per Division per run; a changed
+boundary is a later versioned run (see Standing Decisions).
 
 ### Task 2.4 — External identifiers
 Preserve GEOIDs/FIPS/LEA and leading zeros. Serialization round-trip exact.
@@ -230,14 +348,13 @@ Unknown OCD candidate deterministically quarantines.
 Mutable fact changes retain identity.
 
 ### Task 3.8 — Temporal geometry golden test
-Two geometry periods serialize correctly with source provenance.
+A Division's geometry serializes its validity window correctly with source
+provenance.
 
-Scope note: a Division file holds geometry from one Census series only;
-historical series are separate runs and separate files. The golden test
-therefore covers one geometry's validity window (`valid_from` = series
-as-of date, `valid_to` null while active) and source release. A record
-with more than one geometry (a genuinely multi-part special-district
-boundary) is a Phase 15 edge case, Task 15.1.
+Scope note: a run writes one geometry per Division, from that run's Census
+series; a changed boundary is a later, separately versioned run. The golden
+test therefore covers one geometry's validity window (`valid_from` = series
+as-of date, `valid_to` null while active) and source release.
 
 ## Phase 4 — Source Snapshot Layer
 
