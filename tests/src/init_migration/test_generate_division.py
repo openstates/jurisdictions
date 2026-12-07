@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -8,8 +9,11 @@ from src.init_migration.generate_division import (
     _leaf_segment_display_name,
 )
 from src.init_migration.pipeline_models import GeneratorReq, OCDidIngestResp
-from src.models.division import Division, Identifiers, find_identifier
-from src.models.ocdid import OCDIdParsed
+from src.models.division import Division
+from src.models.shared.identifiers import Identifiers, find_identifier
+from src.models.shared.ocdid import OCDIdParsed
+
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 def _identifier_values(
@@ -119,7 +123,7 @@ def test_generate_division_from_county_record():
 
     division = dg.generate_division(COUNTY_VAL_REC, dg.uuid)
 
-    identifiers = division.government_identifiers
+    identifiers = division.identifiers
 
     assert division.display_name == "Blount"
     assert find_identifier(identifiers, "geoid") == "47009"
@@ -182,6 +186,7 @@ def test_generate_division_reuses_existing_ocdid(tmp_path, monkeypatch):
     req = _req_for(ocdid)
 
     existing = Division(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         id=uuid5(NAMESPACE_URL, "existing-seattle"),
         ocdid=ocdid,
         country="us",
@@ -231,6 +236,7 @@ def test_generate_division_reuses_existing_dc_district_ocdid(tmp_path, monkeypat
 
     ocdid = "ocd-division/country:us/district:dc/anc:1a/council_district:1"
     existing = Division(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         id=uuid5(NAMESPACE_URL, "existing-dc-anc-1a-district-1"),
         ocdid=ocdid,
         country="us",
@@ -295,11 +301,11 @@ def test_dump_division_uses_dc_directory_for_district_ocdid(tmp_path, monkeypatc
     )
     output_path = dg.dump_division(output_dir=tmp_path)
 
-    assert output_path.parent.resolve() == (
-        tmp_path / "divisions" / "dc" / "local"
-    ).resolve()
+    assert (
+        output_path.parent.resolve()
+        == (tmp_path / "divisions" / "dc" / "local").resolve()
+    )
     assert output_path.exists()
-
 
 
 def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
@@ -308,46 +314,43 @@ def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
 
-    ocdid = (
-        "ocd-division/country:us/state:tx/place:mesquite/"
-        "council_district:1"
-    )
+    ocdid = "ocd-division/country:us/state:tx/place:mesquite/council_district:1"
     req = _req_for(ocdid)
 
     old_id = uuid5(NAMESPACE_URL, "existing-mesquite-stub")
 
     source = {
-        "field": ["ocdid"],
-        "source_name": "ocdid_ingest",
-        "source_type": "human_researched",
-        "source_url": {
-            "ocd_repo": (
-                "https://raw.githubusercontent.com/opencivicdata/"
-                "ocd-division-ids/master/identifiers/country-us.csv"
-            )
+        "sources": {
+            "ocdid_ingest": {
+                "source_name": "ocdid_ingest",
+                "source_type": "human_researched",
+                "source_url": (
+                    "https://raw.githubusercontent.com/opencivicdata/"
+                    "ocd-division-ids/master/identifiers/country-us.csv"
+                ),
+                "source_description": "Open Civic Data ingest stub",
+            }
         },
-        "source_description": "Open Civic Data ingest stub",
+        "fields": {"ocdid": ["ocdid_ingest"]},
     }
 
     stub = Division(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         id=old_id,
         ocdid=ocdid,
         country="us",
         display_name="Mesquite Council District 1",
         jurisdiction_id=(
-            "ocd-jurisdiction/country:us/state:tx/"
-            "place:mesquite/government"
+            "ocd-jurisdiction/country:us/state:tx/place:mesquite/government"
         ),
-        sourcing=[source],
+        sourcing=source,
     )
 
     div_dir = tmp_path / "divisions" / "tx" / "local"
     div_dir.mkdir(parents=True)
 
     stub_path = div_dir / f"unknown__{old_id}.yaml"
-    stub_path.write_text(
-        yaml.safe_dump(stub.model_dump(mode="json"), sort_keys=False)
-    )
+    stub_path.write_text(yaml.safe_dump(stub.model_dump(mode="json"), sort_keys=False))
 
     val_rec = {
         "GEOID_Census": "4847892",
@@ -373,7 +376,7 @@ def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
 
     data = yaml.safe_load(output_path.read_text())
     assert data["id"] == str(old_id)
-    assert find_identifier(promoted.government_identifiers, "geoid") == "4847892"
+    assert find_identifier(promoted.identifiers, "geoid") == "4847892"
 
     matching = []
     for path in div_dir.glob("*.yaml"):
@@ -417,6 +420,7 @@ def test_generate_division_reuses_existing_under_configured_output_root(
     ocdid = "ocd-division/country:us/state:wa/place:seattle"
 
     existing = Division(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         id=uuid5(NAMESPACE_URL, "existing-seattle"),
         ocdid=ocdid,
         country="us",
@@ -454,6 +458,7 @@ def test_generate_division_reuses_existing_outside_local_dir(tmp_path):
     ocdid = "ocd-division/country:us/state:wa/place:seattle"
 
     existing = Division(
+        accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
         id=uuid5(NAMESPACE_URL, "state-level-seattle"),
         ocdid=ocdid,
         country="us",
@@ -491,13 +496,13 @@ def test_duplicate_existing_division_ocdid_fails_closed(tmp_path, monkeypatch):
 
     for suffix in ("one", "two"):
         existing = Division(
+            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
             id=uuid5(NAMESPACE_URL, f"duplicate-{suffix}"),
             ocdid=ocdid,
             country="us",
             display_name=f"Seattle {suffix}",
             jurisdiction_id=(
-                "ocd-jurisdiction/country:us/state:wa/"
-                "place:seattle/government"
+                "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
             ),
         )
         (div_dir / f"{suffix}.yaml").write_text(
@@ -558,3 +563,35 @@ def test_unmatched_string_returns_none():
     parsed_ocdid = {"place": "seattle"}
 
     assert _leaf_segment_display_name(parsed_ocdid) is None
+
+
+def test_generated_division_points_at_its_seeded_jurisdiction():
+    """A school district's government is its school system, not a /government."""
+    ocdid = "ocd-division/country:us/state:tx/school_district:austin_isd"
+    dg = DivGenerator(req=_req_for(ocdid))
+    record = {
+        **COUNTY_VAL_REC,
+        "GEOID_Census": "4808940",
+        "STATEFP": "48",
+        "NAMELSAD": "Austin Independent School District",
+        "LSAD": "00",
+        "COUNTYFP_list": "",
+        "COUNTY_NAMES": "",
+    }
+
+    division = dg.generate_division(record, dg.uuid)
+
+    assert division.jurisdiction_id == (
+        "ocd-jurisdiction/country:us/state:tx/school_district:austin_isd/school_system"
+    )
+
+
+def test_generated_division_without_a_government_has_no_jurisdiction():
+    """A statistical CDP points at no jurisdiction rather than a missing one."""
+    ocdid = "ocd-division/country:us/state:tn/county:blount/cdp:walland"
+    dg = DivGenerator(req=_req_for(ocdid))
+    record = {**COUNTY_VAL_REC, "NAMELSAD": "Walland CDP", "LSAD": "57"}
+
+    division = dg.generate_division(record, dg.uuid)
+
+    assert division.jurisdiction_id is None

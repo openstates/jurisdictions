@@ -16,11 +16,12 @@ from uuid import UUID
 
 import yaml
 
-from src.init_migration.jurisdiction_seed import derive_jurisdiction_ocdid
+from src.admin_levels import resolve_area_root, resolve_output_dir
+from src.init_migration.jurisdiction_seed import division_jurisdiction_id
 from src.init_migration.pipeline_models import GeneratorReq
-from src.models.division import Division, Identifier, find_identifier
-from src.models.source import SourceObj, SourceType
-from src.utils.admin_levels import resolve_area_root, resolve_output_dir
+from src.models.division import Division
+from src.models.shared.identifiers import Identifier, find_identifier
+from src.models.shared.source import Source, SourceType, Sourcing
 from src.utils.ocdid import ocdid_parser
 from src.utils.place_name import coerce_lsad_code, namelsad_to_display_name
 from src.utils.state_lookup import load_state_code_lookup
@@ -36,7 +37,6 @@ def _build_census_identifiers(
     statefp: str,
     lsad: str,
     geoid: str,
-    source: SourceObj,
     sldust: list[str] | None = None,
     sldlst: list[str] | None = None,
     countyfp: list[str] | None = None,
@@ -54,9 +54,7 @@ def _build_census_identifiers(
     def _add(id_type: str, value: str) -> None:
         if value:
             identifiers.append(
-                Identifier(
-                    authority="census", id_type=id_type, value=value, source=source
-                )
+                Identifier(authority="census", id_type=id_type, value=value)
             )
 
     _add("namelsad", namelsad)
@@ -200,13 +198,13 @@ class DivGenerator:
             if existing_path is not None:
                 existing = self._load_existing_division(raw_ocdid)
                 existing_geoid = find_identifier(
-                    existing.government_identifiers, "geoid"
+                    existing.identifiers, "geoid"
                 )
                 is_ingest_stub = (
                     not existing_geoid
                     and any(
-                        getattr(source, "source_name", None) == "ocdid_ingest"
-                        for source in (existing.sourcing or [])
+                        source.source_name == "ocdid_ingest"
+                        for source in existing.sourcing.sources.values()
                     )
                 )
 
@@ -226,8 +224,7 @@ class DivGenerator:
                 self.promoted_stub_id = existing.id
                 self.existing_path = None
 
-            civicdata_source = SourceObj(
-                field=["government_identifiers"],
+            civicdata_source = Source(
                 source_name="civicdata.tech",
                 source_url="https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/",
                 dataset="civicdata.tech validation spreadsheet",
@@ -259,8 +256,10 @@ class DivGenerator:
                     for v in (val_rec.get("COUNTY_NAMES", "") or "").split("|")
                     if v.strip()
                 ],
-                source=civicdata_source,
             )
+
+            sourcing = Sourcing()
+            sourcing.add("identifiers", civicdata_source)
 
             now = datetime.now(UTC)
             self.division = Division(
@@ -270,11 +269,14 @@ class DivGenerator:
                 display_name=display_name,
                 geometries=[],
                 other_names=[],
-                jurisdiction_id=derive_jurisdiction_ocdid(raw_ocdid),
-                government_identifiers=identifiers,
-                sourcing=[civicdata_source],
+                jurisdiction_id=division_jurisdiction_id(
+                    raw_ocdid, lsad_code=lsad or None
+                ),
+                identifiers=identifiers,
+                sourcing=sourcing,
                 accurate_asof=self.req.asof_datetime,
-                last_updated=now,
+                created_at=now,
+                updated_at=now,
             )
 
             logger.info(f"Division generated for {raw_ocdid}")
@@ -317,8 +319,7 @@ class DivGenerator:
 
             place = parsed.get("place", "")
 
-            stub_source = SourceObj(
-                field=["ocdid"],
+            stub_source = Source(
                 source_name="ocdid_ingest",
                 source_url="https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv",
                 dataset="ocd-division-ids/identifiers/country-us.csv",
@@ -333,8 +334,10 @@ class DivGenerator:
                 statefp=state_fips,
                 lsad="",
                 geoid=stub_geoid,
-                source=stub_source,
             )
+
+            sourcing = Sourcing()
+            sourcing.add("ocdid", stub_source)
 
             now = datetime.now(UTC)
             self.division = Division(
@@ -343,11 +346,12 @@ class DivGenerator:
                 display_name=display_name,
                 geometries=[],
                 other_names=[],
-                jurisdiction_id=derive_jurisdiction_ocdid(raw_ocdid),
-                government_identifiers=identifiers,
-                sourcing=[stub_source],
+                jurisdiction_id=division_jurisdiction_id(raw_ocdid),
+                identifiers=identifiers,
+                sourcing=sourcing,
                 accurate_asof=self.req.asof_datetime,
-                last_updated=now,
+                created_at=now,
+                updated_at=now,
             )
 
             logger.info(f"Stub Division generated for {raw_ocdid}")
@@ -406,7 +410,7 @@ class DivGenerator:
         if self.existing_path is not None:
             return self.existing_path
 
-        geoid = find_identifier(self.division.government_identifiers, "geoid") or ""
+        geoid = find_identifier(self.division.identifiers, "geoid") or ""
 
         try:
             filename = get_division_filename(
