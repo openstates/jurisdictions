@@ -8,7 +8,7 @@ import pytest
 
 from src.init_migration.download_manager import DownloadManager
 from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from src.models.shared.source import SourceType
 from src.sources.ocd_master import (
     OCDMasterIndex,
     OCDRowError,
@@ -90,9 +90,8 @@ class TestFixtureIndex:
             "wa": {"seattle wa city council district 1", "tacoma city"},
         }
 
-    def test_source_obj_from_fixture_metadata(self, fixture_index):
-        source = fixture_index.source_obj(["ocdid"])
-        assert source.field == ["ocdid"]
+    def test_source_from_fixture_metadata(self, fixture_index):
+        source = fixture_index.source()
         assert source.source_name == "Open Civic Data"
         assert source.source_type == SourceType.SCRAPED
         assert source.dataset == "ocd-division-ids/identifiers/country-us.csv"

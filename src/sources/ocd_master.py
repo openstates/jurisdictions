@@ -25,14 +25,14 @@ from rapidfuzz import fuzz
 from src.errors import OCDIdParsingError
 from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
 from src.init_migration.downloader import AsyncDownloader
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import Source, SourceType
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
     SnapshotSpec,
     SnapshotStore,
-    source_obj_from_snapshot,
+    source_from_snapshot,
 )
 
 logger = getLogger(__name__)
@@ -316,17 +316,15 @@ class OCDMasterIndex:
         scored.sort(key=lambda suggestion: (-suggestion.score, suggestion.ocdid))
         return scored[:limit]
 
-    def source_obj(
+    def source(
         self,
-        field: list[str],
         *,
         source_type: SourceType = SourceType.SCRAPED,
         source_description: str | None = None,
-    ) -> SourceObj:
+    ) -> Source:
         """Provenance for values taken from this roster."""
-        return source_obj_from_snapshot(
+        return source_from_snapshot(
             self.metadata,
-            field=field,
             source_type=source_type,
             source_description=source_description,
         )
