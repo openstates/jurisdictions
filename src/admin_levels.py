@@ -1,11 +1,6 @@
-"""Administrative levels, and the output path each one maps to.
+"""Classify OCD IDs by administrative level and resolve their output paths.
 
-Levels follow the Google Civic Information API ``levels`` vocabulary so the
-classification is portable rather than invented here. The members are ordered
-by depth, with ``country`` at 1, so two levels can be compared directly.
-
-US OCD ID segments map onto that vocabulary in ``US_SEGMENT_LEVELS``. Division
-and Jurisdiction YAML is then filed by the deepest segment that names a
+Division and Jurisdiction YAML is filed by the deepest segment that names a
 governmental unit. Segments that merely subdivide a unit (``council_district``,
 ``ward``, ``board_of_education``) do not shift the level, so a county's council
 districts stay with the county and a city's stay with the city.
@@ -18,107 +13,22 @@ Every writer resolves its path through this module so that ancestor stub
 generation and the generators cannot disagree about where an OCD ID lives — a
 disagreement writes the same record to two paths.
 
-Reference: https://developers.google.com/civic-information
+Level definitions live in ``src.models.shared.administrative_level``.
 """
 
-from __future__ import annotations
-
-from enum import IntEnum
 from pathlib import Path
 
-__all__ = [
-    "UNIT_SEGMENTS",
-    "US_SEGMENT_LEVELS",
-    "AdministrativeLevel",
-    "classify_level",
-    "governing_level",
-    "resolve_area_root",
-    "resolve_output_dir",
-]
+from src.models.shared.administrative_level import (
+    REPRESENTATION_SUBDIVISIONS,
+    US_SEGMENT_LEVELS,
+    US_SEGMENT_PARENT_LEVELS,
+    AdministrativeLevel,
+)
+from src.models.shared.ocdid import OCDIdParsed
 
 KINDS = ("divisions", "jurisdictions")
 
-
-class AdministrativeLevel(IntEnum):
-    """Google Civic Information API administrative levels, ordered by depth.
-
-    ``SPECIAL`` is orthogonal to the hierarchy rather than below it; it sorts
-    last so that depth comparisons over the ordinary levels stay meaningful.
-    """
-
-    INTERNATIONAL = 0
-    COUNTRY = 1
-    ADMINISTRATIVE_AREA_1 = 2
-    REGIONAL = 3
-    ADMINISTRATIVE_AREA_2 = 4
-    LOCALITY = 5
-    SUB_LOCALITY_1 = 6
-    SUB_LOCALITY_2 = 7
-    SPECIAL = 8
-
-    @property
-    def civic_name(self) -> str:
-        """The token the Google Civic Information API uses for this level."""
-        return _CIVIC_NAMES[self]
-
-
-_CIVIC_NAMES: dict[AdministrativeLevel, str] = {
-    AdministrativeLevel.INTERNATIONAL: "international",
-    AdministrativeLevel.COUNTRY: "country",
-    AdministrativeLevel.ADMINISTRATIVE_AREA_1: "administrativeArea1",
-    AdministrativeLevel.REGIONAL: "regional",
-    AdministrativeLevel.ADMINISTRATIVE_AREA_2: "administrativeArea2",
-    AdministrativeLevel.LOCALITY: "locality",
-    AdministrativeLevel.SUB_LOCALITY_1: "subLocality1",
-    AdministrativeLevel.SUB_LOCALITY_2: "subLocality2",
-    AdministrativeLevel.SPECIAL: "special",
-}
-
-
-# US OCD ID segment keys, mapped onto the Civic vocabulary.
-US_SEGMENT_LEVELS: dict[str, AdministrativeLevel] = {
-    "country": AdministrativeLevel.COUNTRY,
-    # DC is a district and PR a territory, but both sit at the state level.
-    "state": AdministrativeLevel.ADMINISTRATIVE_AREA_1,
-    "district": AdministrativeLevel.ADMINISTRATIVE_AREA_1,
-    "territory": AdministrativeLevel.ADMINISTRATIVE_AREA_1,
-    "county": AdministrativeLevel.ADMINISTRATIVE_AREA_2,
-    # A regional authority may be county-level or span several counties, so
-    # it is a unit in its own right and files alongside counties.
-    "regional": AdministrativeLevel.REGIONAL,
-    "place": AdministrativeLevel.LOCALITY,
-    "cdp": AdministrativeLevel.LOCALITY,
-    "subdivision": AdministrativeLevel.LOCALITY,
-    # DC has no place layer, so the ANC is its most local governing body and
-    # carries a government of its own.
-    "anc": AdministrativeLevel.LOCALITY,
-    "ward": AdministrativeLevel.SUB_LOCALITY_1,
-    "council_district": AdministrativeLevel.SUB_LOCALITY_1,
-    "board_of_education": AdministrativeLevel.SPECIAL,
-    "school_board_district": AdministrativeLevel.SPECIAL,
-    "constable_district": AdministrativeLevel.SPECIAL,
-    "special_district": AdministrativeLevel.SPECIAL,
-    "special_purpose_district": AdministrativeLevel.SPECIAL,
-}
-
-# Levels that name a governmental unit, i.e. something that can carry its own
-# government. A segment below one of these subdivides it without moving it.
-_UNIT_LEVELS = frozenset(
-    {
-        AdministrativeLevel.COUNTRY,
-        AdministrativeLevel.ADMINISTRATIVE_AREA_1,
-        AdministrativeLevel.REGIONAL,
-        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
-        AdministrativeLevel.LOCALITY,
-    }
-)
-
-#: OCD ID segment keys that name a governmental unit rather than subdivide one.
-UNIT_SEGMENTS = frozenset(
-    key for key, level in US_SEGMENT_LEVELS.items() if level in _UNIT_LEVELS
-)
-
-# Directory each unit level is filed under, relative to the area directory.
+# Directory each governing level is filed under, relative to the area directory.
 #
 # Counties and regional authorities share ``regional/``. Google separates
 # them, but a regional authority is often county-level or spans several
@@ -132,39 +42,42 @@ _LEVEL_DIRS: dict[AdministrativeLevel, str | None] = {
     AdministrativeLevel.LOCALITY: "local",
 }
 
-# Segments naming the area directory: the state code, or the country code for
-# a federal division.
-_AREA_KEYS = ("state", "district", "territory")
 
-_PREFIXES = ("ocd-division/", "ocd-jurisdiction/")
+def segment_level(segment: str, parent: str | None) -> AdministrativeLevel | None:
+    """The level of a ``segment`` type whose parent segment type is ``parent``.
+
+    None for a type with no defined level.
+    """
+    if parent is not None and (parent, segment) in US_SEGMENT_PARENT_LEVELS:
+        return US_SEGMENT_PARENT_LEVELS[(parent, segment)]
+    return US_SEGMENT_LEVELS.get(segment)  # type: ignore[call-overload]
 
 
 def _segments(ocdid: str) -> list[tuple[str, str]]:
-    """The ID's ``key:value`` segments, with prefix and bare segments dropped.
+    """The ID's ordered ``key:value`` segments.
 
-    A Jurisdiction ID ends in an unkeyed classification (``/government``),
-    which names no unit and is skipped.
+    A Jurisdiction ID's trailing classification (``/government``) names no
+    unit and is excluded.
     """
-    body = ocdid
-    for prefix in _PREFIXES:
-        if body.startswith(prefix):
-            body = body[len(prefix) :]
-            break
+    return OCDIdParsed.parse_ocdid(ocdid).get_segments()
 
-    parsed: list[tuple[str, str]] = []
-    for segment in body.split("/"):
-        key, sep, value = segment.partition(":")
-        if sep:
-            parsed.append((key, value))
-    return parsed
+
+def _segment_levels(ocdid: str) -> list[tuple[str, AdministrativeLevel | None]]:
+    """Each segment's value with its level, read in the context of its parent."""
+    levels: list[tuple[str, AdministrativeLevel | None]] = []
+    parent: str | None = None
+    for key, value in _segments(ocdid):
+        levels.append((value, segment_level(key, parent)))
+        parent = key
+    return levels
 
 
 def classify_level(ocdid: str) -> AdministrativeLevel:
     """Return the administrative level of `ocdid`'s most specific segment."""
     level = AdministrativeLevel.COUNTRY
-    for key, _value in _segments(ocdid):
-        if key in US_SEGMENT_LEVELS:
-            level = US_SEGMENT_LEVELS[key]
+    for _value, candidate in _segment_levels(ocdid):
+        if candidate is not None:
+            level = candidate
     return level
 
 
@@ -176,20 +89,55 @@ def governing_level(ocdid: str) -> AdministrativeLevel:
     ``LOCALITY``.
     """
     level = AdministrativeLevel.COUNTRY
-    for key, _value in _segments(ocdid):
-        candidate = US_SEGMENT_LEVELS.get(key)
-        if candidate in _UNIT_LEVELS:
+    for _value, candidate in _segment_levels(ocdid):
+        if candidate is not None and candidate.is_governing_unit:
             level = candidate
     return level
 
 
 def _area_code(ocdid: str) -> str:
-    """The directory an OCD ID's area lives under: state code, else country."""
-    segments = dict(_segments(ocdid))
-    for key in _AREA_KEYS:
-        if segments.get(key):
-            return segments[key].lower()
-    return (segments.get("country") or "").lower()
+    """The directory an OCD ID's area lives under: its state equivalent, else country."""
+    levels = _segment_levels(ocdid)
+    for value, level in levels:
+        if level is AdministrativeLevel.ADMINISTRATIVE_AREA_1:
+            return value.lower()
+    return levels[0][0].lower() if levels else ""
+
+
+def _division_ocdid(segments: list[tuple[str, str]]) -> str:
+    return "ocd-division/" + "/".join(f"{key}:{value}" for key, value in segments)
+
+
+def governing_division_ocdid(division_ocdid: str) -> str:
+    """The division whose government governs ``division_ocdid``.
+
+    Trailing representation subdivisions (wards, council districts, precincts,
+    legislative districts) are removed; a division with a government of its
+    own, including a school or special district, is returned unchanged.
+    """
+    segments = _segments(division_ocdid)
+    while len(segments) > 1 and segments[-1][0] in REPRESENTATION_SUBDIVISIONS:
+        segments.pop()
+    return _division_ocdid(segments)
+
+
+def jurisdiction_division_ocdid(jurisdiction_ocdid: str) -> str:
+    """The division a Jurisdiction OCD ID is built on, without its classification."""
+    return _division_ocdid(_segments(jurisdiction_ocdid))
+
+
+def jurisdiction_governs_division(jurisdiction_ocdid: str, division_ocdid: str) -> bool:
+    """Whether ``jurisdiction_ocdid`` can be the government of ``division_ocdid``.
+
+    The jurisdiction's division and the division's governing division must
+    lie on one branch of the hierarchy: equal (a city and its council
+    district), above (a county governing a CDP), or below (a special district
+    serving a CDP).
+    """
+    governed = _segments(governing_division_ocdid(division_ocdid))
+    jurisdiction = _segments(jurisdiction_ocdid)
+    shorter = min(len(governed), len(jurisdiction))
+    return governed[:shorter] == jurisdiction[:shorter]
 
 
 def resolve_area_root(ocdid: str, kind: str, root: Path | str = Path(".")) -> Path:

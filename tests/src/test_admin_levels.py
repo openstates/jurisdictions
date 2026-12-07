@@ -4,43 +4,15 @@ from pathlib import Path
 
 import pytest
 
-from src.utils.admin_levels import (
-    AdministrativeLevel,
+from src.admin_levels import (
     classify_level,
+    governing_division_ocdid,
     governing_level,
+    jurisdiction_division_ocdid,
+    jurisdiction_governs_division,
     resolve_output_dir,
 )
-
-# --- The level vocabulary ---
-
-
-def test_levels_follow_the_civic_api_vocabulary():
-    """The members and their tokens come from the Google Civic API."""
-    assert [level.civic_name for level in AdministrativeLevel] == [
-        "international",
-        "country",
-        "administrativeArea1",
-        "regional",
-        "administrativeArea2",
-        "locality",
-        "subLocality1",
-        "subLocality2",
-        "special",
-    ]
-
-
-def test_levels_are_ordered_by_depth():
-    """Country is level 1, state 2, and deeper levels compare as greater."""
-    assert AdministrativeLevel.COUNTRY == 1
-    assert AdministrativeLevel.ADMINISTRATIVE_AREA_1 == 2
-    assert (
-        AdministrativeLevel.COUNTRY
-        < AdministrativeLevel.ADMINISTRATIVE_AREA_1
-        < AdministrativeLevel.ADMINISTRATIVE_AREA_2
-        < AdministrativeLevel.LOCALITY
-        < AdministrativeLevel.SUB_LOCALITY_1
-    )
-
+from src.models.shared.administrative_level import AdministrativeLevel
 
 # --- Classification of the most specific segment ---
 
@@ -257,3 +229,103 @@ def test_regional_authorities_file_with_counties():
         county, "divisions"
     )
     assert resolve_output_dir(regional, "divisions") == Path("divisions/tx/regional")
+
+
+@pytest.mark.parametrize(
+    ("ocdid", "expected"),
+    [
+        # Parishes, boroughs and census areas are county-equivalents.
+        (
+            "ocd-division/country:us/state:la/parish:orleans/council_district:a",
+            "divisions/la/regional",
+        ),
+        ("ocd-division/country:us/state:ak/borough:juneau", "divisions/ak/regional"),
+        # A district under a transit authority is not DC.
+        ("ocd-division/country:us/state:ca/transit:bart/district:1", "divisions/ca"),
+        # A precinct files with the unit that governs it.
+        (
+            "ocd-division/country:us/state:tx/county:harris/precinct:101",
+            "divisions/tx/regional",
+        ),
+    ],
+)
+def test_resolve_output_dir_for_county_equivalents_and_contextual_districts(
+    ocdid, expected
+):
+    assert resolve_output_dir(ocdid, "divisions") == Path(expected)
+
+
+def test_dc_still_files_under_its_own_area():
+    assert resolve_output_dir(
+        "ocd-division/country:us/district:dc/anc:1a", "divisions"
+    ) == Path("divisions/dc/local")
+
+
+# --- The division a government belongs to ---
+
+
+@pytest.mark.parametrize(
+    ("ocdid", "expected"),
+    [
+        (
+            "ocd-division/country:us/state:tx/place:austin/council_district:8",
+            "ocd-division/country:us/state:tx/place:austin",
+        ),
+        (
+            "ocd-division/country:us/state:oh/place:cincinnati/ward:4/precinct:2",
+            "ocd-division/country:us/state:oh/place:cincinnati",
+        ),
+        ("ocd-division/country:us/state:wa/cd:7", "ocd-division/country:us/state:wa"),
+        # School and special districts carry their own government.
+        (
+            "ocd-division/country:us/state:tx/school_district:austin_isd",
+            "ocd-division/country:us/state:tx/school_district:austin_isd",
+        ),
+        (
+            "ocd-division/country:us/state:ca/place:sausalito",
+            "ocd-division/country:us/state:ca/place:sausalito",
+        ),
+    ],
+)
+def test_governing_division_ocdid(ocdid, expected):
+    assert governing_division_ocdid(ocdid) == expected
+
+
+def test_jurisdiction_division_ocdid_drops_the_classification():
+    assert jurisdiction_division_ocdid(
+        "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
+    ) == "ocd-division/country:us/state:wa/place:seattle"
+
+
+@pytest.mark.parametrize(
+    ("division", "jurisdiction", "expected"),
+    [
+        (
+            "ocd-division/country:us/state:tx/place:austin/council_district:8",
+            "ocd-jurisdiction/country:us/state:tx/place:austin/government",
+            True,
+        ),
+        # A special district serving a CDP sits below it.
+        (
+            "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+            (
+                "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city/"
+                "special_district:marin_city_csd/governing_board"
+            ),
+            True,
+        ),
+        # A CDP governed by its county sits above it.
+        (
+            "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+            "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+            True,
+        ),
+        (
+            "ocd-division/country:us/state:wa/place:seattle/council_district:1",
+            "ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
+            False,
+        ),
+    ],
+)
+def test_jurisdiction_governs_division(division, jurisdiction, expected):
+    assert jurisdiction_governs_division(jurisdiction, division) is expected
