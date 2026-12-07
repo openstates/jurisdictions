@@ -73,8 +73,8 @@ and carries a few Census facts on its jurisdiction records.
 |---|---|
 | Same idea | `id` = `ocdid`; `url` |
 | Name | CivicPatch `name` is the Census name with its LSAD suffix (`Newark city`). Here that is a Division `other_names` entry (Census NAMELSAD); Jurisdiction `name` is the government's official name from the Census Government Units Survey (`City of Newark`). |
-| Workflow notes | `issues` (e.g. `ocdid_collision`, `no_wiki_match`, `geoid_mismatch`), `generated_comments`, `comments`, and file-level `warnings` record the state of CivicPatch's own pipeline. Here provenance goes in `sourcing`; there is no equivalent for review notes. |
-| Only in CivicPatch | `wiki_url` (the Wikipedia page; could be carried as a `metadata` key) |
+| Review notes | `reviews` (shared Review model, on every record). `issues` (e.g. `ocdid_collision`, `no_wiki_match`, `geoid_mismatch`) → Reviews of kind `issue` with that `code`; `comments` → kind `comment`; `generated_comments` → kind `comment` with `reviewer_type` `ai_generated` or `programmatically_generated`; file-level `warnings` → kind `warning` on each record in the file. `reviewer` records who gave each note (e.g. `civicpatch`). |
+| Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person that the pipeline fills by AI-assisted web search (#247) |
 | Only here | Every other kind of government (school systems, special districts, transit authorities), `classification`, `administrative_levels`, `organizations`, `contact_details`, `identifiers` (Census GUS ID), `governing_charter`, `relationships`, `feature_flags`, validity dates |
 
 ### Organization ↔ none
@@ -96,7 +96,7 @@ a Post.
 
 | | |
 |---|---|
-| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image`; `updated_at` |
+| Same idea | `name`; `other_names` (strings there, `OtherName` objects here); `image`; `updated_at`. `metadata.wiki_url` (#247) has no CivicPatch counterpart on officials. |
 | ID | CivicPatch `id` (random UUID) → `identifiers` (authority `civicpatch`, id_type `person`). Person `id` here is UUID5 from the legal name, so the CivicPatch ID is kept as an external identifier. |
 | Contact | `phones` → `contact_details` of type `voice`; `emails` → type `email`; `urls` → `links` |
 | Provenance | `source_urls` → `sourcing`, one source per URL. CivicPatch cites sources for the whole record; here each field cites its own sources. |
@@ -129,6 +129,7 @@ CivicPatch publishes no meetings or votes.
 | Identifier | Jurisdiction `geoid`; official `id` |
 | Source / Sourcing | `source_urls` on an official; a jurisdiction file's header comments name its Census and Wikipedia sources |
 | Record timestamps | Official `updated_at` = `updated_at`. CivicPatch has no `created_at`, `accurate_asof`, or `deleted_at`. |
+| Review | Jurisdiction `issues`, `generated_comments`, `comments`; file-level `warnings` |
 
 ## No CivicPatch equivalent
 
@@ -138,5 +139,5 @@ election models, proceedings, Relationship, and per-field sourcing.
 
 ## Not modeled here
 
-`wiki_url`, `cdn_image`, and CivicPatch's pipeline review fields (`issues`,
-`generated_comments`, `comments`, `warnings`).
+`cdn_image` (CivicPatch's hosted copy of an image). `wiki_url` is planned
+as `metadata.wiki_url` (#247).

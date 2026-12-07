@@ -61,9 +61,10 @@ lists.
 
 | Model | File | Specification | Description |
 |---|---|---|---|
-| **Record** | `src/models/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`accurate_asof`, `created_at`, `updated_at`, `deleted_at`), validity dates (`valid_from`, `valid_to`), provenance (`sourcing`), and open-ended `metadata`. |
+| **Record** | `src/models/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`accurate_asof`, `created_at`, `updated_at`, `deleted_at`), validity dates (`valid_from`, `valid_to`), provenance (`sourcing`), review notes (`reviews`), and open-ended `metadata`. |
 | **ValidityWindow** | `src/models/shared/validity.py` | Project-defined | Optional `valid_from` / `valid_to` datetimes: when the thing began and ended in the real world. Checks that `valid_to` is not before `valid_from`. Base of `Record`, `Geometry`, and `Relationship`. |
 | **Metadata** | `src/models/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. |
+| **Review** | `src/models/shared/review.py` | Project-defined; [CivicPatch review fields](docs/schema_alignment/civicpatch_alignment.md#jurisdiction--jurisdiction-jurisdictionsyml) | An issue, warning, or comment on a record, with who gave it (`reviewer`) and how it was produced (`reviewer_type`: human, AI, or program). |
 | **Source** / **Sourcing** | `src/models/shared/source.py` | Project-defined | Where a cited dataset or document came from and when it was observed, indexed by field path. |
 | **Identifier** / **Identifiers** | `src/models/shared/identifiers.py` | Project-defined | External IDs (e.g. Census FIPS) indexed by authority and ID type. |
 | **Relationship** | `src/models/shared/relationship.py` | Project-defined | A link from a record to a Jurisdiction, Organization, or Person, naming the target's role: a government or body that governs, funds, or shapes this one, or a sponsor, speaker, or attendee of an Event. |
@@ -101,6 +102,7 @@ gap is listed here. The alignment documents in
 |---|---|
 | Time zone on Divisions, from the centroid | #153 |
 | Capital (seat of government) on Jurisdictions | #244 |
+| `metadata.wiki_url` (Wikipedia page) on Divisions, Jurisdictions, Organizations, and People, filled by AI-assisted web search | #247 |
 | Open Civic Data `sameAs` and corrected Division IDs on Divisions | #240 |
 | Administrative levels for Posts | #236 |
 | Records ordered from broadest to narrowest government | #238 |
@@ -126,6 +128,7 @@ class Record(BaseModel):
     valid_from: datetime | None    # When the thing began, or will begin; None for an open-ended start
     valid_to: datetime | None      # When it ended, or will end; None while active
     sourcing: Sourcing             # Provenance, indexed by field path
+    reviews: list[Review]          # Issues, warnings, and comments, each with its reviewer
     metadata: Metadata | None      # Other facts a researcher wants to keep
 ```
 
@@ -905,7 +908,7 @@ yaml.safe_dump(data, f, sort_keys=False)   # sort_keys defaults to True
 
 `sort_keys=False` is required on every dump path that writes a model to disk. To change the order of a YAML file, change the field order in the model — the serializer follows.
 
-Top-level records inherit `sourcing` and `metadata` from `Record` (`src/models/shared/record.py`). Pydantic places inherited fields first, so `Record` moves those two keys to the end when a record is serialized: every record file ends with `sourcing`, then `metadata`. `Record.field_order()` returns the serialized order.
+Top-level records inherit `sourcing`, `reviews`, and `metadata` from `Record` (`src/models/shared/record.py`). Pydantic places inherited fields first, so `Record` moves those keys to the end when a record is serialized: every record file ends with `sourcing`, then `reviews`, then `metadata`. `Record.field_order()` returns the serialized order.
 
 ---
 
@@ -928,6 +931,7 @@ Top-level records inherit `sourcing` and `metadata` from `Record` (`src/models/s
 | Identifier, Identifiers | `src/models/shared/identifiers.py` | `from src.models.shared.identifiers import Identifier, Identifiers` |
 | Metadata | `src/models/shared/metadata.py` | `from src.models.shared.metadata import Metadata` |
 | Record | `src/models/shared/record.py` | `from src.models.shared.record import Record` |
+| Review | `src/models/shared/review.py` | `from src.models.shared.review import Review, ReviewKind` |
 | ValidityWindow | `src/models/shared/validity.py` | `from src.models.shared.validity import ValidityWindow` |
 | Relationship | `src/models/shared/relationship.py` | `from src.models.shared.relationship import Relationship, RelationshipType` |
 
