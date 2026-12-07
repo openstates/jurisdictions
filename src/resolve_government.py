@@ -11,7 +11,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.source import SourceObj
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.sources.census_tiger import (
     TigerConfig,
@@ -50,7 +50,12 @@ class CensusDivisionRecord(BaseModel):
     cousub_fips: str | None = None
     lea: str | None = None
 
-    geometry_source: SourceObj
+    lsad: str | None = None
+    classfp: str | None = None
+    mtfcc: str | None = None
+    funcstat: str | None = None
+
+    geometry_source: Source
     geometry_url: str
 
 
@@ -188,7 +193,7 @@ def _division(
     record: TigerRecord,
     *,
     config: TigerConfig,
-    tiger_source: SourceObj,
+    tiger_source: Source,
 ) -> CensusDivisionRecord:
     return CensusDivisionRecord(
         layer=record.layer,
@@ -202,6 +207,10 @@ def _division(
         place_fips=record.placefp,
         cousub_fips=record.cousubfp,
         lea=record.lea,
+        lsad=record.lsad,
+        classfp=record.classfp,
+        mtfcc=record.mtfcc,
+        funcstat=record.funcstat,
         geometry_source=tiger_source,
         geometry_url=tiger_geometry_url(config, record),
     )
@@ -212,7 +221,7 @@ def resolve_government(
     records: Iterable[TigerRecord],
     *,
     config: TigerConfig,
-    tiger_source: SourceObj,
+    tiger_source: Source,
     school_nces_ids: Mapping[str, str] | None = None,
 ) -> ResolutionResult:
     """Resolve one government to TIGER geography without fuzzy matching."""

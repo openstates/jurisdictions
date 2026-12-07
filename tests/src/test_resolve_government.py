@@ -1,7 +1,7 @@
 import csv
 from pathlib import Path
 
-from src.models.source import SourceObj, SourceType
+from src.models.shared.source import Source, SourceType
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
@@ -15,12 +15,11 @@ from src.sources.census_tiger import (
     parse_csv_snapshot,
 )
 from src.sources.government_units import GovernmentKind
-from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
+from src.sources.snapshot import load_snapshot, source_from_snapshot
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["geometry"],
+def _source() -> Source:
+    return Source(
         source_name="Census TIGER/Line",
         source_type=SourceType.SCRAPED,
         source_url="https://www2.census.gov/geo/tiger/TIGER2025/",
@@ -338,9 +337,8 @@ def _fixture_governments() -> list[GovernmentRecord]:
     )
     assert parsed.metadata is not None
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["government"],
         source_description="Census government resolver input",
     )
     normalized = normalize_records(
@@ -361,9 +359,8 @@ def _fixture_tiger(layer_key: str, filename: str):
     assert parsed.metadata is not None
     assert parsed.errors == []
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["geometry"],
         source_description="TIGER geography resolver input",
     )
     return config, parsed.records, source
@@ -587,9 +584,8 @@ def _fixture_school_governments() -> list[GovernmentRecord]:
     )
     assert parsed.metadata is not None
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["government"],
         source_description="Census school-government resolver input",
     )
     normalized = normalize_records(
@@ -824,3 +820,19 @@ def test_all_state_fixtures_resolve_by_state_fips():
         assert result.division.geoid == state_fips
         assert result.division.state_fips == state_fips
         assert result.division.geography_type == "state"
+
+
+def test_resolved_division_carries_census_classification_codes():
+    """LSAD, CLASSFP, MTFCC and FUNCSTAT pass through so they can become identifiers."""
+    result = resolve_government(
+        _government(),
+        [_tiger()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.division is not None
+    assert result.division.lsad == "25"
+    assert result.division.classfp == "C1"
+    assert result.division.mtfcc == "G4110"
+    assert result.division.funcstat == "A"
