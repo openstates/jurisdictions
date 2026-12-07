@@ -475,8 +475,13 @@ Requires maintainer approval per root `AGENTS.md`.
 #226 (record timestamps and shared validity model), #227 (deterministic
 UUID5 ids for every record type) are decided, and #231 (every county a
 Division intersects as `countyfp` identifiers), #232 (state-level `cdp:`
-OCD IDs for census-designated places), #210 (Jurisdiction `feature_flags`
-baseline) and #215 (Division population) are done. Each changes the
+OCD IDs for census-designated places), #234 (Division OCD IDs follow Open
+Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #238 (ordering from
+broadest to narrowest government), #240 (Open Civic Data `sameAs` and
+corrected Division IDs), #244 (capital, the seat of government, on
+Jurisdictions), #153 (Division time zone from the centroid),
+#210 (Jurisdiction `feature_flags` baseline) and #215
+(Division population) are done. Each changes the
 models, the Division identifiers or the populated fields, and so the
 golden files.
 

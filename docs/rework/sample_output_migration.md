@@ -148,10 +148,10 @@ need to reconcile:
    Division whose boundary came from Census TIGER in one period and from
    a municipal portal in another attributes each version correctly.
 
-6. **New helper `sort_geometries(geometries)`** orders versions
-   oldest-first by `valid_from`, with `None` (unbounded start) first and
-   a stable sort for ties, so multi-version serialization stays
-   deterministic (rework §32).
+6. **Removed: `sort_geometries(geometries)`.** A Division holds geometry
+   from one series only; all its geometries share one validity window, and
+   boundary history is kept by versioning files across runs. Geometry
+   provenance is cited once, under `geometries`, in the Division's sourcing.
 
 ### Changes deferred to Phase 11 (#142)
 
@@ -331,7 +331,7 @@ reason this pass contributes zero drift.
 ### Caller changes
 
 - `src/init_migration/generate_jurisdiction.py` — no change needed. The
-  fabricated fallback `https://opencivicdata.org/division/{division.ocdid}`
+  fabricated fallback `<external-domain>/division/{division.ocdid}`
   passes `HttpUrl` unchanged despite the colons in the embedded OCDID.
   (Whether that fabrication should exist at all is still a Task 2.6
   question — rework §23 argues it should not.)
@@ -343,7 +343,7 @@ reason this pass contributes zero drift.
   knowing if a new dump path is ever added.
 - `tests/src/init_migration/test_generate_jurisdiction.py` —
   `test_generated_jurisdiction_fallback_url` used
-  `"opencivicdata.org" in jurisdiction.url`. `HttpUrl` is not a `str`
+  a substring check against `jurisdiction.url`. `HttpUrl` is not a `str`
   subclass in Pydantic v2, so both assertions now compare against
   `str(jurisdiction.url)`. This is the only production-code-adjacent
   breakage the change caused.
@@ -407,7 +407,7 @@ Jurisdictions. Website resolution is a separate enrichment concern."
 
    | Site | Was | Now |
    | --- | --- | --- |
-   | `generate_jurisdiction.py:141` | `fallback_url = f"https://opencivicdata.org/division/{division.ocdid}"`, used whenever `_ai_lookup` returned `None` | `url = (ai or {}).get("url")` — `None` when unresolved |
+   | `generate_jurisdiction.py:141` | `fallback_url = f"<external-domain>/division/{division.ocdid}"`, used whenever `_ai_lookup` returned `None` | `url = (ai or {}).get("url")` — `None` when unresolved |
    | `generate_recursive.py:191` | same synthetic address on every ancestor stub Jurisdiction | `url=None` |
 
    The second site was not listed in `model_inventory.md` §6.2 and is easy
