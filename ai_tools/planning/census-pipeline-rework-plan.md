@@ -186,20 +186,60 @@ proposals; raise a new issue if one needs to change.
   populates a model) go in the class docstring and in
   `docs/how_to_use_this_data.md`, never as a class attribute, a
   `json_schema_extra` flag, or field-description text.
+- **Every record shares one base.** Stored records subclass `Record`:
+  required `created_at`, `updated_at`, optional `deleted_at`, plus
+  `sourcing`, `reviews`, and `metadata`, which serialize last.
+- **Reviews record who reviewed.** Issues, warnings, and comments on a
+  record are `Review` entries with a `reviewer` and a `reviewer_type`
+  (human, AI, or programmatic). CivicPatch `issues`, `comments`,
+  `generated_comments`, and `warnings` map to them.
+- **Images use the shared `Image` model.** Every model field that holds an
+  image is an `Image`, never a bare URL. `Image` follows schema.org
+  `ImageObject`, has `hosted_url` for our hosted copy (CivicPatch
+  `cdn_image`), and requires a `license` (SPDX identifier, or
+  `public-domain`, `all-rights-reserved`, `unknown`), with
+  `copyright_holder` and `credit`.
+- **`wiki_url` is a standard metadata key** on Division, Jurisdiction,
+  Organization, and Person: the record's Wikipedia page, filled by an
+  AI-assisted web search and cited as `ai_generated` (#247).
+- **One name per field.** Models do not carry aliases for other standards'
+  names. Mappers translate to and from Open Civic Data, Popolo, Open States,
+  CivicPatch, NIST, Google Civic Information, and schema.org, following
+  `docs/schema_alignment/`.
+
+### Sequencing
+
+- **Schema alignment gates #142.** The alignment documents (#213) are
+  finished before the sample output is regenerated, so the regenerated
+  golden files reflect the agreed schema.
+- **Mappers and exports are not rework.** Mappers to other schemas (#248)
+  and the schema.org JSON-LD export (#229) are separate work outside this
+  plan.
 
 ### Writing code, docs, and issues
 
-- **No process references in code or new issues.** Code comments,
-  docstrings, `Field(description=...)` text, and new GitHub issues describe
-  behaviour for someone who has never seen this plan: no phase/task numbers,
-  plan section references, issue or PR numbers, commit SHAs, or "the change
-  from #N". Rationale and cross-references belong in this plan and in
-  `docs/rework/`. Commit messages and comments on existing issues are
-  exempt. Pipeline stage labels in `main.py` ("Phase 3 generating YAML")
-  and statute "§" citations in data are not process references.
+- **No process references in code, documentation, or new issues.** Code
+  comments, docstrings, `Field(description=...)` text, `/docs` (including
+  `docs/schema_alignment/`), `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`,
+  and new GitHub issues describe the repository as it is, for someone who
+  has never seen this plan: no phase/task numbers, plan section references,
+  issue or PR numbers, commit SHAs, "Planned Changes" sections, "ahead of
+  code" notes, or history of how something changed. Rationale and
+  cross-references belong in this plan, `docs/rework/`, issues, PR
+  descriptions, and commit messages. Pipeline stage labels in `main.py`
+  ("Phase 3 generating YAML") and statute "§" citations in data are not
+  process references. The rule is in root `AGENTS.md` §"Documentation
+  Rules".
+- **Agreed schema is documented as built.** While the schema is under
+  review, `SCHEMAS.md` and the alignment documents describe agreed but
+  unbuilt fields as current schema, with no "planned" markers, so the
+  documents can be reviewed and agreed as a whole. The issues track the
+  code that still has to catch up.
 - **Commit with an explicit file list.** Never `git add -A`. Generated output
   (`data/`, `divisions/<state>/`, `jurisdictions/<state>/` written by local
   runs) never goes into a rework commit.
+- **No attribution trailers.** Commits and PRs carry no `Co-Authored-By` or
+  other AI attribution lines.
 
 ### Model rework sequence
 
