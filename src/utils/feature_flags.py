@@ -21,14 +21,11 @@ logger = logging.getLogger(__name__)
 
 ELIGIBLE_FIELDS: tuple[str, ...] = (
     "url",
-    "term",
     "metadata",
     "sourcing",
-    "legislative_sessions",
     "organizations",
     "governing_charter",
-    "census_government_id",
-    "division_relationships",
+    "identifiers",
 )
 
 _PLACEHOLDER_HOST = "github.com"
@@ -50,10 +47,8 @@ def _is_populated(field: str, value: Any) -> bool:
         return not _is_placeholder_url(value)
     if field == "metadata":
         return bool(value.urls)
-    if field == "census_government_id":
-        return bool(str(value).strip())
-    if field == "term":
-        return True
+    if field == "sourcing":
+        return bool(value.fields)
     return bool(value)
 
 

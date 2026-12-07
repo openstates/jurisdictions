@@ -5,15 +5,13 @@ import pytest
 
 from src.models.jurisdiction import (
     ClassificationEnum,
-    DivisionRelationship,
     Jurisdiction,
     JurisdictionMetadata,
-    SessionDetail,
-    TermDetail,
     URLObject,
 )
 from src.models.organization import Organization
-from src.models.source import SourceObj, SourceType
+from src.models.shared.identifiers import Identifier
+from src.models.shared.source import Source, SourceType, Sourcing
 from src.render_yaml import write_yaml
 from src.utils.feature_flags import (
     ELIGIBLE_FIELDS,
@@ -23,29 +21,24 @@ from src.utils.feature_flags import (
     missing_flagged_fields,
 )
 
+CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 OCDID = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
-DIVISION = "ocd-division/country:us/state:ca/place:sausalito"
 STUB_URL = "https://github.com/openstates/jurisdictions/tree/main/jurisdictions"
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["name"],
-        source_name="U.S. Census Bureau",
-        source_type=SourceType.SCRAPED,
-        source_url="https://www.census.gov/",
-        source_description="Controlled fixture",
-        retrieval_date=datetime(2026, 9, 23, tzinfo=UTC),
+def _sourcing() -> Sourcing:
+    sourcing = Sourcing()
+    sourcing.add(
+        "name",
+        Source(
+            source_name="U.S. Census Bureau",
+            source_type=SourceType.SCRAPED,
+            source_url="https://www.census.gov/",
+            source_description="Controlled fixture",
+            retrieval_date=datetime(2026, 9, 23, tzinfo=UTC),
+        ),
     )
-
-
-def _term() -> TermDetail:
-    return TermDetail(
-        duration=4,
-        term_description="Four-year terms.",
-        number_of_positions=5,
-        source_url="https://www.sausalito.gov/charter",
-    )
+    return sourcing
 
 
 def _metadata() -> JurisdictionMetadata:
@@ -54,12 +47,18 @@ def _metadata() -> JurisdictionMetadata:
     )
 
 
+def _identifiers() -> list[Identifier]:
+    return [Identifier(authority="census", id_type="gus_pid", value="161205")]
+
+
 def _jurisdiction(**overrides) -> Jurisdiction:
     values = {
         "ocdid": OCDID,
         "name": "City of Sausalito",
         "classification": ClassificationEnum.GOVERNMENT,
-        "last_updated": datetime(2026, 9, 23, tzinfo=UTC),
+        "accurate_asof": datetime(2026, 9, 1, tzinfo=UTC),
+        "created_at": datetime(2026, 9, 1, tzinfo=UTC),
+        "updated_at": datetime(2026, 9, 23, tzinfo=UTC),
     }
     values.update(overrides)
     return Jurisdiction(**values)
@@ -68,42 +67,26 @@ def _jurisdiction(**overrides) -> Jurisdiction:
 def _full() -> Jurisdiction:
     return _jurisdiction(
         url="https://www.sausalito.gov/",
-        term=_term(),
         metadata=_metadata(),
-        sourcing=[_source()],
-        legislative_sessions={
-            "2026": SessionDetail(
-                name="2026",
-                identifiers="2026",
-                classification="primary",
-                start_date=datetime(2026, 1, 1),
-                end_date=datetime(2026, 12, 31),
-            )
-        },
-        organizations=[Organization(name="City Council")],
+        sourcing=_sourcing(),
+        organizations=[Organization(created_at=CREATED_AT, name="City Council", classification="legislature")],
         governing_charter="https://www.sausalito.gov/charter.pdf",
-        census_government_id="161205",
-        division_relationships=[DivisionRelationship(division_id=DIVISION)],
-        accurate_asof=datetime(2026, 9, 1, tzinfo=UTC),
+        identifiers=_identifiers(),
     )
 
 
 def test_populated_fields_are_flagged_sorted() -> None:
     jurisdiction = _jurisdiction(
         url="https://www.sausalito.gov/",
-        term=_term(),
         metadata=_metadata(),
-        sourcing=[_source()],
-        census_government_id="161205",
-        division_relationships=[DivisionRelationship(division_id=DIVISION)],
+        sourcing=_sourcing(),
+        identifiers=_identifiers(),
     )
 
     assert compute_feature_flags(jurisdiction) == [
-        "census_government_id",
-        "division_relationships",
+        "identifiers",
         "metadata",
         "sourcing",
-        "term",
         "url",
     ]
 
@@ -116,12 +99,10 @@ def test_empty_none_and_placeholder_fields_are_not_flagged() -> None:
     jurisdiction = _jurisdiction(
         url=STUB_URL,
         metadata=JurisdictionMetadata(urls=[]),
-        sourcing=[],
-        legislative_sessions={},
+        sourcing=Sourcing(),
         organizations=[],
         governing_charter=STUB_URL,
-        census_government_id="",
-        division_relationships=[],
+        identifiers=[],
     )
 
     assert compute_feature_flags(jurisdiction) == []
@@ -140,7 +121,9 @@ def test_excluded_fields_are_never_flagged() -> None:
         "name",
         "classification",
         "accurate_asof",
-        "last_updated",
+        "created_at",
+        "updated_at",
+        "deleted_at",
         "feature_flags",
     ):
         assert excluded not in flags
@@ -179,10 +162,10 @@ def test_compute_is_deterministic() -> None:
 def test_missing_flagged_fields_reports_exactly_the_dropped_fields() -> None:
     jurisdiction = _jurisdiction(
         url="https://www.sausalito.gov/",
-        feature_flags=["metadata", "term", "url"],
+        feature_flags=["governing_charter", "metadata", "url"],
     )
 
-    assert missing_flagged_fields(jurisdiction) == ["metadata", "term"]
+    assert missing_flagged_fields(jurisdiction) == ["governing_charter", "metadata"]
 
 
 def test_missing_flagged_fields_is_empty_when_all_flagged_fields_present() -> None:
