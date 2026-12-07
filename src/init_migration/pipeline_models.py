@@ -5,14 +5,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 
 # Master Validation Set for initial load
 DIVISIONS_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/export?format=csv&gid=1481694121"
 STATES_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT0q9msUiw5mGUu6PrZg3beDT38MpjOXrruhXqC8MwI9gPrD0vIQSbaKhuFfG_g8UnAJl5e860QTiyp/pub?gid=2024806624&single=true&output=csv"
 COUNTIES_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT0q9msUiw5mGUu6PrZg3beDT38MpjOXrruhXqC8MwI9gPrD0vIQSbaKhuFfG_g8UnAJl5e860QTiyp/pub?gid=1652436767&single=true&output=csv"
 
-# Used to source repo generated SourceObjs
+# Used to source repo generated Sources
 REPO_URL = "https://github.com/openstates/jurisdictions"
 
 

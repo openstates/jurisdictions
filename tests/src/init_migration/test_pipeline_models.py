@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from src.init_migration.pipeline_models import OCDidIngestResp
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 
 
 def test_ocdid_ingest_resp_accepts_ocdid_parsed():
