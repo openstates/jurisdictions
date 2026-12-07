@@ -19,13 +19,14 @@ from uuid import UUID
 
 import yaml
 
+from src.admin_levels import governing_level, resolve_area_root, resolve_output_dir
 from src.init_migration.jurisdiction_seed import derive_jurisdiction_ocdid
 from src.init_migration.pipeline_models import GeneratorReq
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
-from src.utils.admin_levels import resolve_area_root, resolve_output_dir
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import Source, SourceType, Sourcing
+from src.organizations import resolve_organizations
 from src.utils.yaml_manager import find_ocdid_paths
 
 logging.basicConfig()
@@ -87,7 +88,7 @@ class JurGenerator:
         This is a stub.  Full AI integration is tracked separately.  When
         enabled the implementation should:
           - Query the AI with division identifiers (ocdid, display_name,
-            government_identifiers.namelsad, state/county/place context).
+            identifiers.namelsad, state/county/place context).
           - Parse the structured response for the official governing body name
             and its primary website URL.
           - Return {'name': <str>, 'url': <str>} on success.
@@ -149,36 +150,38 @@ class JurGenerator:
                 fallback_name = f"{division.display_name} {classification.replace('_', ' ').title()}"
             # --- Name / URL ---
             # No website fabrication: an unresolved official site stays None
-            # rather than becoming a synthetic address.
+            # rather than becoming a synthetic placeholder address.
             # Website resolution is a separate enrichment concern.
             name = (ai or {}).get("name") or fallback_name
             url = (ai or {}).get("url")
 
-            # --- Term / Metadata ---
-            term = None
+            # --- Metadata ---
             metadata: dict = {"urls": []}
+
+            division_source = Source(
+                source_name="derived_from_division",
+                source_url=f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}",
+                source_type=SourceType.HUMAN,
+                source_description="Jurisdiction derived from Division object",
+            )
+            sourcing = Sourcing()
+            for path in ("ocdid", "administrative_level", "name", "classification"):
+                sourcing.add(path, division_source)
 
             now = datetime.now(UTC)
             self.jurisdiction = Jurisdiction(
                 ocdid=jurisdiction_ocdid,
+                administrative_level=governing_level(jurisdiction_ocdid),
                 name=name,
                 url=url,
                 classification=classification,
-                legislative_sessions={},
                 feature_flags=[],
-                term=term,
+                organizations=resolve_organizations(jurisdiction_ocdid),
                 metadata=metadata,
-                sourcing=[
-                    SourceObj(
-                        field=["ocdid", "name", "classification"],
-                        source_name="derived_from_division",
-                        source_url=f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}",
-                        source_type=SourceType.HUMAN,
-                        source_description="Jurisdiction derived from Division object",
-                    )
-                ],
+                sourcing=sourcing,
                 accurate_asof=self.req.asof_datetime,
-                last_updated=now,
+                created_at=now,
+                updated_at=now,
             )
 
             logger.info(f"Jurisdiction generated: {jurisdiction_ocdid}")

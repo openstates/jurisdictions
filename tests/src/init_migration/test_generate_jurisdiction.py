@@ -10,7 +10,7 @@ Tests cover:
 - AI lookup stub behavior
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
@@ -22,9 +22,12 @@ from src.init_migration.generate_jurisdiction import (
 from src.init_migration.pipeline_models import GeneratorReq, OCDidIngestResp
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceType
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import SourceType
 from src.utils.yaml_manager import YamlManager
+
+ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
+CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
 # ============================================================================
 # FIXTURES
@@ -67,15 +70,14 @@ def sample_generator_request(tmp_path) -> GeneratorReq:
 @pytest.fixture
 def sample_division(sample_generator_request) -> Division:
     """Create a sample Division object for testing."""
-    return Division(
+    return Division(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         ocdid="ocd-division/country:us/state:ca/place:seattle",
         country="us",
         display_name="Seattle",
         geometries=[],
         other_names=[],
-        sourcing=[],
         jurisdiction_id="ocd-jurisdiction/country:us/state:ca/place:seattle/government",
-        government_identifiers=None,
+        identifiers=None,
     )
 
 
@@ -217,11 +219,10 @@ class TestGenerateJurisdiction:
         assert jurisdiction.ocdid is not None
         assert jurisdiction.name is not None
         assert jurisdiction.classification is not None
-        assert jurisdiction.legislative_sessions is not None
         assert jurisdiction.feature_flags is not None
         assert jurisdiction.sourcing is not None
         assert jurisdiction.accurate_asof is not None
-        assert jurisdiction.last_updated is not None
+        assert jurisdiction.updated_at is not None
 
     def test_generated_jurisdiction_fallback_name(self, jur_generator, sample_division):
         """Generated Jurisdiction should use fallback name when AI lookup disabled."""
@@ -240,10 +241,9 @@ class TestGenerateJurisdiction:
     ):
         """No synthetic website is invented when AI lookup is disabled.
 
-        The generator previously fell back to
-        ``https://opencivicdata.org/division/{ocdid}``, which is not the
-        jurisdiction's website — it baked an OCDID into a synthetic address.
-        An unresolved site must stay None.
+        The generator previously fell back to a synthetic
+        ``/division/{ocdid}`` address on an external domain, which is not the
+        jurisdiction's website. An unresolved site must stay None.
         """
         jurisdiction = jur_generator.generate_jurisdiction(
             division=sample_division,
@@ -253,15 +253,21 @@ class TestGenerateJurisdiction:
 
         assert jurisdiction.url is None
 
-        # OCD provenance still belongs in sourcing, not in the url field.
-        sourcing_urls = [str(source.source_url) for source in jurisdiction.sourcing]
-        assert any("opencivicdata.org" in u for u in sourcing_urls)
+        # Division provenance still belongs in sourcing, not in the url field.
+        sourcing_urls = [
+            str(source.source_url) for source in jurisdiction.sourcing.sources.values()
+        ]
+        assert any(
+            u.startswith("https://github.com/openstates/jurisdictions/")
+            for u in sourcing_urls
+        )
+        assert not any("opencivicdata.org" in u for u in sourcing_urls)
 
     def test_generate_with_different_classifications(
         self, jur_generator, sample_division
     ):
         """Should generate jurisdictions with different classifications."""
-        for classification in ["government", "legislature", "school_system"]:
+        for classification in ["government", "transit_authority", "school_system"]:
             jurisdiction = jur_generator.generate_jurisdiction(
                 division=sample_division,
                 uuid=jur_generator.uuid,
@@ -276,12 +282,12 @@ class TestGenerateJurisdiction:
 
     def test_generate_requires_division_ocdid(self, jur_generator):
         """Should raise ValueError if Division OCD ID is missing."""
-        bad_division = Division(
+        bad_division = Division(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
             ocdid="ocd-division/country:us/state:ca/place:seattle",  # Provide valid ocdid first
             country="us",
             display_name="Test",
             geometries=[],
-            jurisdiction_id="test",
+            jurisdiction_id="ocd-jurisdiction/country:us/state:ca/place:seattle/government",
         )
         # Now set it to None to test the error condition
         bad_division.ocdid = None
@@ -296,10 +302,9 @@ class TestGenerateJurisdiction:
             division=sample_division, uuid=jur_generator.uuid
         )
 
-        assert len(jurisdiction.sourcing) > 0
-        source = jurisdiction.sourcing[0]
-        assert "ocdid" in source.field
-        assert "name" in source.field
+        [source] = jurisdiction.sourcing.sources_for("ocdid")
+        assert jurisdiction.sourcing.sources_for("name") == [source]
+        assert jurisdiction.sourcing.sources_for("administrative_level") == [source]
         assert source.source_type == SourceType.HUMAN
 
     def test_generated_jurisdiction_timestamps(self, jur_generator, sample_division):
@@ -309,9 +314,9 @@ class TestGenerateJurisdiction:
         )
 
         assert jurisdiction.accurate_asof is not None
-        assert jurisdiction.last_updated is not None
+        assert jurisdiction.updated_at is not None
         assert isinstance(jurisdiction.accurate_asof, datetime)
-        assert isinstance(jurisdiction.last_updated, datetime)
+        assert isinstance(jurisdiction.updated_at, datetime)
 
     def test_generated_jurisdiction_metadata_urls(self, jur_generator, sample_division):
         """Generated Jurisdiction metadata should have urls field."""
@@ -327,6 +332,26 @@ class TestGenerateJurisdiction:
 # ============================================================================
 # TEST: JURISDICTION EXISTENCE CHECKING
 # ============================================================================
+
+
+def test_generated_jurisdiction_takes_its_organizations_from_the_resolver(
+    monkeypatch, jur_generator, sample_division
+):
+    import src.init_migration.generate_jurisdiction as generator
+    from src.models.organization import Organization
+
+    seen: list[str] = []
+
+    def fake_resolver(jurisdiction_ocdid: str) -> list[Organization]:
+        seen.append(jurisdiction_ocdid)
+        return [Organization(created_at=CREATED_AT, name="Seattle City Council", classification="legislature")]
+
+    monkeypatch.setattr(generator, "resolve_organizations", fake_resolver)
+    jurisdiction = jur_generator.generate_jurisdiction(
+        division=sample_division, uuid=jur_generator.uuid
+    )
+    assert seen == [jurisdiction.ocdid]
+    assert [org.name for org in jurisdiction.organizations] == ["Seattle City Council"]
 
 
 class TestJurisdictionExistence:
@@ -433,7 +458,7 @@ class TestJurisdictionGenerationIntegration:
         self, sample_generator_request, sample_division, tmp_path
     ):
         """Should generate distinct jurisdictions for different classifications."""
-        classifications = ["government", "legislature", "school_system"]
+        classifications = ["government", "transit_authority", "school_system"]
         jurisdictions = []
 
         for classification in classifications:
@@ -469,7 +494,7 @@ def test_generate_jurisdiction_reuses_existing_ocdid(
         "ocd-jurisdiction/country:us/state:ca/place:seattle/government"
     )
 
-    existing = Jurisdiction(
+    existing = Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         id=uuid5(NAMESPACE_URL, "existing-seattle-jurisdiction"),
         ocdid=jurisdiction_ocdid,
         name="Existing Seattle Government",
@@ -526,7 +551,7 @@ def test_generate_jurisdiction_reuses_existing_under_configured_output_root(
         "ocd-jurisdiction/country:us/state:ca/place:seattle/government"
     )
 
-    existing = Jurisdiction(
+    existing = Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         id=uuid5(NAMESPACE_URL, "existing-seattle-jurisdiction"),
         ocdid=jurisdiction_ocdid,
         name="Existing Seattle Government",
@@ -577,7 +602,7 @@ def test_generate_jurisdiction_reuses_existing_outside_local_dir(
         "ocd-jurisdiction/country:us/state:ca/place:seattle/government"
     )
 
-    existing = Jurisdiction(
+    existing = Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
         id=uuid5(NAMESPACE_URL, "state-level-seattle-jurisdiction"),
         ocdid=jurisdiction_ocdid,
         name="Existing Seattle Government",
@@ -632,7 +657,7 @@ def test_duplicate_existing_jurisdiction_ocdid_fails_closed(
     jur_dir.mkdir(parents=True)
 
     for suffix in ("one", "two"):
-        existing = Jurisdiction(
+        existing = Jurisdiction(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, 
             id=uuid5(NAMESPACE_URL, f"duplicate-jurisdiction-{suffix}"),
             ocdid=jurisdiction_ocdid,
             name=f"Seattle {suffix}",
