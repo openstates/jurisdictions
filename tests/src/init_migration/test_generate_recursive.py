@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from src.init_migration.generate_recursive import ensure_ancestor_stubs, stub_exists
-from src.models.ocdid import OCDIdParsed
+from src.models.shared.ocdid import OCDIdParsed
 
 # ---------------------------------------------------------------------------
 # OCDidParsed.build_ancestors — pure, no I/O
@@ -178,9 +178,9 @@ def test_ensure_ancestor_stubs_division_uses_model_fields(tmp_path: Path):
     assert "display_name" in div_data
     assert "jurisdiction_id" in div_data
     assert div_data["jurisdiction_id"].startswith("ocd-jurisdiction/")
-    assert "government_identifiers" in div_data
+    assert "identifiers" in div_data
     assert "sourcing" in div_data
-    assert "last_updated" in div_data
+    assert "updated_at" in div_data
 
 
 def test_ensure_ancestor_stubs_jurisdiction_uses_model_fields(tmp_path: Path):
@@ -198,7 +198,7 @@ def test_ensure_ancestor_stubs_jurisdiction_uses_model_fields(tmp_path: Path):
     assert "url" not in jur_data
     assert "classification" in jur_data
     assert "sourcing" in jur_data
-    assert "last_updated" in jur_data
+    assert "updated_at" in jur_data
 
 
 def test_ensure_ancestor_stubs_idempotent(tmp_path: Path):
@@ -306,7 +306,7 @@ def test_place_ancestor_uses_local_layout_and_name(tmp_path: Path):
 
     ids = {
         item["id_type"]: item["value"]
-        for item in div["government_identifiers"]
+        for item in div["identifiers"]
     }
     assert ids["statefp"] == "48"
     assert "geoid" not in ids

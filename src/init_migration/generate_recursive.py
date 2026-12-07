@@ -18,19 +18,23 @@ from pathlib import Path
 
 import yaml
 
-from src.init_migration.pipeline_models import REPO_URL
-from src.models.division import Division, Identifier
-from src.models.jurisdiction import ClassificationEnum, Jurisdiction
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
-from src.utils.admin_levels import (
-    UNIT_SEGMENTS,
-    US_SEGMENT_LEVELS,
-    AdministrativeLevel,
+from src.admin_levels import (
     classify_level,
+    governing_level,
     resolve_area_root,
     resolve_output_dir,
 )
+from src.init_migration.pipeline_models import REPO_URL
+from src.models.division import Division
+from src.models.jurisdiction import ClassificationEnum, Jurisdiction
+from src.models.shared.administrative_level import (
+    UNIT_SEGMENTS,
+    AdministrativeLevel,
+)
+from src.models.shared.identifiers import Identifier
+from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.source import Source, SourceType, Sourcing
+from src.organizations import resolve_organizations
 from src.utils.state_lookup import load_state_code_lookup
 from src.utils.yaml_manager import find_ocdid_paths
 
@@ -112,8 +116,7 @@ def _write_stub_division(
     """Write a placeholder Division YAML and return the file path."""
     jur_part = ancestor.raw_ocdid.replace("ocd-division/", "")
     now = datetime.now(UTC)
-    stub_source = SourceObj(
-        field=["ocdid"],
+    stub_source = Source(
         source_name="ocdid_recursive_stub",
         source_url=_OCD_REPO_URL,
         source_type=SourceType.SCRAPED,
@@ -126,7 +129,6 @@ def _write_stub_division(
                 authority="census",
                 id_type="namelsad",
                 value=display_name,
-                source=stub_source,
             )
         )
     if state_fips:
@@ -135,7 +137,6 @@ def _write_stub_division(
                 authority="census",
                 id_type="statefp",
                 value=state_fips,
-                source=stub_source,
             )
         )
         # The state FIPS is the state's own GEOID, so it only belongs on a
@@ -149,9 +150,12 @@ def _write_stub_division(
                     authority="census",
                     id_type="geoid",
                     value=state_fips,
-                    source=stub_source,
                 )
             )
+    sourcing = Sourcing()
+    sourcing.add("ocdid", stub_source)
+    if identifiers:
+        sourcing.add("identifiers", stub_source)
     division = Division(
         ocdid=ancestor.raw_ocdid,
         country="us",
@@ -159,10 +163,11 @@ def _write_stub_division(
         geometries=[],
         other_names=[],
         jurisdiction_id=f"ocd-jurisdiction/{jur_part}/government",
-        government_identifiers=identifiers or None,
-        sourcing=[stub_source],
+        identifiers=identifiers or None,
+        sourcing=sourcing,
         accurate_asof=now,
-        last_updated=now,
+        created_at=now,
+        updated_at=now,
     )
     data = division.model_dump(exclude_none=False, mode="json")
     div_dir.mkdir(parents=True, exist_ok=True)
@@ -193,26 +198,30 @@ def _write_stub_jurisdiction(
     div_part = div_ocdid.replace("ocd-division/", "")
     jur_ocdid = f"ocd-jurisdiction/{div_part}/government"
 
-    jur_source = SourceObj(
-        field=["ocdid", "name", "classification"],
+    jur_source = Source(
         source_name="ocdid_recursive_stub",
         source_url=_OCD_REPO_URL,
         source_type=SourceType.HUMAN,
         source_description="Placeholder stub — created by recursive ancestor traversal",
     )
+    sourcing = Sourcing()
+    for path in ("ocdid", "administrative_level", "name", "classification"):
+        sourcing.add(path, jur_source)
 
     now = datetime.now(UTC)
     jurisdiction = Jurisdiction(
         ocdid=jur_ocdid,
+        administrative_level=governing_level(jur_ocdid),
+        organizations=resolve_organizations(jur_ocdid),
         name=f"{display_name} Government",
         url=None,
         classification=ClassificationEnum.GOVERNMENT,
-        legislative_sessions={},
         feature_flags=[],
         metadata={"urls": []},
-        sourcing=[jur_source],
+        sourcing=sourcing,
         accurate_asof=now,
-        last_updated=now,
+        created_at=now,
+        updated_at=now,
     )
 
     data = jurisdiction.model_dump(mode="json", exclude_none=True)
@@ -278,11 +287,15 @@ def ensure_ancestor_stubs(
         state_fips, state_full = _resolve_state_info(state_code, state_lookup)
         segment_value: str = getattr(ancestor, segment, "") or ""
 
-        level = US_SEGMENT_LEVELS[segment]
+        level = classify_level(ancestor_ocdid)
         if level == AdministrativeLevel.ADMINISTRATIVE_AREA_1:
             display_name = state_full
         elif level == AdministrativeLevel.ADMINISTRATIVE_AREA_2:
-            display_name = f"{segment_value.replace('_', ' ').title()} County"
+            # County equivalents carry their own suffix: County, Parish, Borough.
+            display_name = (
+                f"{segment_value.replace('_', ' ').title()} "
+                f"{segment.replace('_', ' ').title()}"
+            )
         else:
             display_name = segment_value.replace("_", " ").title()
 
