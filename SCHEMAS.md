@@ -93,6 +93,7 @@ gap is listed here. The alignment documents in
 | A census-designated place uses a state-level `cdp:` segment | Not generated yet | #232, #233 |
 | A Division records every county it intersects as a `census.countyfp` identifier | One `countyfp`, from the Census record | #231 |
 | Division OCD IDs are generated with Open Civic Data's rules, including repeated names | Partly implemented | #234 |
+| Jurisdiction `administrative_levels` is a list, for a government at more than one level (e.g. a consolidated city-county) | A single `administrative_level` | #236 |
 
 ### Planned, not yet described as fields
 
@@ -101,7 +102,7 @@ gap is listed here. The alignment documents in
 | Time zone on Divisions, from the centroid | #153 |
 | Capital (seat of government) on Jurisdictions | #244 |
 | Open Civic Data `sameAs` and corrected Division IDs on Divisions | #240 |
-| Administrative levels for Posts, and more than one level per Jurisdiction | #236 |
+| Administrative levels for Posts | #236 |
 | Records ordered from broadest to narrowest government | #238 |
 | License and credit for every image a record references | #242 |
 | Mapping utilities between these models and each standard in [docs/schema_alignment/](docs/schema_alignment/) | #213 |
