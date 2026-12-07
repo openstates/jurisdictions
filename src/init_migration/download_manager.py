@@ -29,6 +29,10 @@ MASTER_PATH = "country-us.csv"
 
 DEFAULT_DB_PATH = "data/ocdid_pipeline.duckdb"
 
+# Tables from the retired per-state local CSV pipeline. Nothing reads them now,
+# so they are dropped from existing local databases on the next load.
+LEGACY_TABLES = ("local_ocdids", "local_orphans", "master_orphans")
+
 
 class DownloadManager:
     """Fetches the master CSV via AsyncDownloader and loads it into DuckDB."""
@@ -74,6 +78,8 @@ class DownloadManager:
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
         conn = duckdb.connect(self.db_path)
         try:
+            for table in LEGACY_TABLES:
+                conn.execute(f"DROP TABLE IF EXISTS {table}")
             self._load_csv_bytes(
                 conn,
                 csv_bytes,
