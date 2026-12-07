@@ -25,7 +25,8 @@ AT_LARGE = {"label": "At-Large", "classification": "at_large", "maximum_membersh
 
 def test_organization_create_with_required_fields() -> None:
     """Test creating an Organization with only required fields."""
-    org = Organization(created_at=CREATED_AT, 
+    org = Organization(
+        created_at=CREATED_AT,
         name="Seattle City Council",
     )
 
@@ -35,7 +36,8 @@ def test_organization_create_with_required_fields() -> None:
 
 def test_organization_create_with_all_fields() -> None:
     """Test creating an Organization with all fields."""
-    org = Organization(created_at=CREATED_AT, 
+    org = Organization(
+        created_at=CREATED_AT,
         name="Seattle Parks Department",
         other_names=["Parks", "Parks Dept"],
         url="https://www.seattle.gov/parks",
@@ -51,21 +53,28 @@ def test_organization_create_with_all_fields() -> None:
 def test_organization_rejects_missing_name() -> None:
     """Test that Organization requires name field."""
     with pytest.raises(ValidationError):
-        Organization(created_at=CREATED_AT, 
+        Organization(
+            created_at=CREATED_AT,
             other_names=["Parks", "Parks Dept"],
         )
 
 
 def test_organization_accepts_classification_as_string() -> None:
     """Classification coerces from its string value so YAML loads directly."""
-    org = Organization(created_at=CREATED_AT, name="Seattle Parks Department", classification="department")
+    org = Organization(
+        created_at=CREATED_AT,
+        name="Seattle Parks Department",
+        classification="department",
+    )
 
     assert org.classification == OrganizationClassificationEnum.DEPARTMENT
 
 
 def test_organization_accepts_explicit_none_classification() -> None:
     """Test that classification may be set to None explicitly."""
-    org = Organization(created_at=CREATED_AT, name="Seattle Parks Department", classification=None)
+    org = Organization(
+        created_at=CREATED_AT, name="Seattle Parks Department", classification=None
+    )
 
     assert org.classification is None
 
@@ -73,23 +82,36 @@ def test_organization_accepts_explicit_none_classification() -> None:
 def test_organization_rejects_unknown_classification() -> None:
     """Test that classification is constrained to the defined enum values."""
     with pytest.raises(ValidationError):
-        Organization(created_at=CREATED_AT, name="Seattle Parks Department", classification="parks_thing")
+        Organization(
+            created_at=CREATED_AT,
+            name="Seattle Parks Department",
+            classification="parks_thing",
+        )
 
 
 def test_standalone_organization_with_a_jurisdiction_derives_its_id() -> None:
     jurisdiction = "ocd-jurisdiction/country:us/state:wa/government"
-    party = Organization(created_at=CREATED_AT, 
-        name="Example Party", classification="party", jurisdiction_id=jurisdiction
+    party = Organization(
+        created_at=CREATED_AT,
+        name="Example Party",
+        classification="party",
+        jurisdiction_id=jurisdiction,
     )
     assert party.id == organization_id(jurisdiction, "Example Party")
 
 
 def test_standalone_organization_without_a_jurisdiction_keeps_no_id() -> None:
-    assert Organization(created_at=CREATED_AT, name="Example Party", classification="party").id is None
+    assert (
+        Organization(
+            created_at=CREATED_AT, name="Example Party", classification="party"
+        ).id
+        is None
+    )
 
 
 def test_organization_description_and_metadata_round_trip() -> None:
-    org = Organization(created_at=CREATED_AT, 
+    org = Organization(
+        created_at=CREATED_AT,
         name="Sausalito City Council",
         description="Five members elected at large; the council elects a mayor yearly.",
         metadata={"meeting_schedule": "1st and 3rd Tuesday"},
@@ -99,24 +121,36 @@ def test_organization_description_and_metadata_round_trip() -> None:
     assert restored.metadata.model_extra == {"meeting_schedule": "1st and 3rd Tuesday"}
 
 
-def test_organization_image_is_an_optional_url() -> None:
-    assert Organization(created_at=CREATED_AT, name="Sausalito City Council").image is None
+def test_organization_image_is_an_optional_image() -> None:
+    assert (
+        Organization(created_at=CREATED_AT, name="Sausalito City Council").image is None
+    )
 
     org = Organization(
         created_at=CREATED_AT,
         name="Sausalito City Council",
-        image="https://www.sausalito.gov/seal.png",
+        image={
+            "url": "https://www.sausalito.gov/seal.png",
+            "license": "public-domain",
+            "copyright_holder": "City of Sausalito",
+        },
     )
-    assert str(org.image) == "https://www.sausalito.gov/seal.png"
+    assert str(org.image.url) == "https://www.sausalito.gov/seal.png"
     assert Organization.model_validate(org.model_dump(mode="json")) == org
 
     with pytest.raises(ValidationError):
-        Organization(created_at=CREATED_AT, name="Sausalito City Council", image="seal")
+        Organization(
+            created_at=CREATED_AT,
+            name="Sausalito City Council",
+            image="https://www.sausalito.gov/seal.png",
+        )
 
 
 def test_organization_number_of_employees_is_optional_and_not_negative() -> None:
     assert (
-        Organization(created_at=CREATED_AT, name="Seattle Parks Department").number_of_employees
+        Organization(
+            created_at=CREATED_AT, name="Seattle Parks Department"
+        ).number_of_employees
         is None
     )
     org = Organization(
@@ -144,7 +178,9 @@ def test_organization_cannot_record_an_event_role() -> None:
 
 
 def test_organization_field_order() -> None:
-    fields = list(Organization(created_at=CREATED_AT, name="Sausalito City Council").model_dump())
+    fields = list(
+        Organization(created_at=CREATED_AT, name="Sausalito City Council").model_dump()
+    )
     assert fields == Organization.field_order()
     assert fields.index("description") == fields.index("other_names") + 1
     assert fields[-3:] == ["sourcing", "reviews", "metadata"]
@@ -155,29 +191,53 @@ def test_organization_field_order() -> None:
 )
 def test_organization_seat_and_term_fields_moved_or_removed(field: str) -> None:
     with pytest.raises(ValidationError):
-        Organization(created_at=CREATED_AT, name="Sausalito City Council", **{field: None})
+        Organization(
+            created_at=CREATED_AT, name="Sausalito City Council", **{field: None}
+        )
 
 
 def test_organization_term_rules_is_text() -> None:
     text = "Members serve staggered four-year terms."
-    org = Organization(created_at=CREATED_AT, name="Sausalito City Council", term_rules=text)
+    org = Organization(
+        created_at=CREATED_AT, name="Sausalito City Council", term_rules=text
+    )
     assert Organization.model_validate(org.model_dump(mode="json")).term_rules == text
     with pytest.raises(ValidationError):
-        Organization(created_at=CREATED_AT, name="Sausalito City Council", term_rules={"length_years": 4})
+        Organization(
+            created_at=CREATED_AT,
+            name="Sausalito City Council",
+            term_rules={"length_years": 4},
+        )
 
 
 def test_total_seats_must_match_the_posts() -> None:
-    Organization(created_at=CREATED_AT, name="Sausalito City Council", total_seats=5, posts=[AT_LARGE])
+    Organization(
+        created_at=CREATED_AT,
+        name="Sausalito City Council",
+        total_seats=5,
+        posts=[AT_LARGE],
+    )
     with pytest.raises(ValidationError, match="total_seats"):
-        Organization(created_at=CREATED_AT, name="Sausalito City Council", total_seats=4, posts=[AT_LARGE])
+        Organization(
+            created_at=CREATED_AT,
+            name="Sausalito City Council",
+            total_seats=4,
+            posts=[AT_LARGE],
+        )
 
 
 def test_total_seats_without_posts_is_allowed() -> None:
-    assert Organization(created_at=CREATED_AT, name="Sausalito City Council", total_seats=5).total_seats == 5
+    assert (
+        Organization(
+            created_at=CREATED_AT, name="Sausalito City Council", total_seats=5
+        ).total_seats
+        == 5
+    )
 
 
 def test_organization_sourcing_cites_its_own_fields() -> None:
-    org = Organization(created_at=CREATED_AT, 
+    org = Organization(
+        created_at=CREATED_AT,
         name="Sausalito City Council",
         description="Five members.",
         sourcing={
@@ -190,7 +250,8 @@ def test_organization_sourcing_cites_its_own_fields() -> None:
 
 def test_organization_sourcing_rejects_unknown_paths() -> None:
     with pytest.raises(ValidationError, match="not_a_field"):
-        Organization(created_at=CREATED_AT, 
+        Organization(
+            created_at=CREATED_AT,
             name="Sausalito City Council",
             sourcing={
                 "sources": {"city_of_sausalito": CITY_SITE},
@@ -204,7 +265,8 @@ def _jurisdiction(organization: dict, sourcing: dict | None = None) -> Jurisdict
         "ocdid": SAUSALITO,
         "name": "City of Sausalito",
         "classification": "government",
-        "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
+        "accurate_asof": ACCURATE_ASOF,
+        "created_at": ACCURATE_ASOF,
         "organizations": [organization],
     }
     if sourcing is not None:
@@ -217,7 +279,8 @@ def test_organization_sourcing_cites_its_posts() -> None:
     seat = post_id(council, "At-Large")
     jurisdiction = _jurisdiction(
         {
-            "created_at": CREATED_AT, "name": "Sausalito City Council",
+            "created_at": CREATED_AT,
+            "name": "Sausalito City Council",
             "posts": [AT_LARGE],
             "sourcing": {
                 "sources": {"city_of_sausalito": CITY_SITE},
@@ -232,7 +295,8 @@ def test_organization_sourcing_rejects_a_missing_post() -> None:
     with pytest.raises(ValidationError, match="posts.not-a-post"):
         _jurisdiction(
             {
-                "created_at": CREATED_AT, "name": "Sausalito City Council",
+                "created_at": CREATED_AT,
+                "name": "Sausalito City Council",
                 "posts": [AT_LARGE],
                 "sourcing": {
                     "sources": {"city_of_sausalito": CITY_SITE},
@@ -264,13 +328,19 @@ MAYOR = {
 
 
 def test_concurrent_posts_do_not_count_toward_total_seats() -> None:
-    council = Organization(created_at=CREATED_AT, 
-        name="Sausalito City Council", total_seats=5, posts=[AT_LARGE, MAYOR]
+    council = Organization(
+        created_at=CREATED_AT,
+        name="Sausalito City Council",
+        total_seats=5,
+        posts=[AT_LARGE, MAYOR],
     )
     assert council.total_seats == 5
     with pytest.raises(ValidationError, match="total_seats"):
-        Organization(created_at=CREATED_AT, 
-            name="Sausalito City Council", total_seats=6, posts=[AT_LARGE, MAYOR]
+        Organization(
+            created_at=CREATED_AT,
+            name="Sausalito City Council",
+            total_seats=6,
+            posts=[AT_LARGE, MAYOR],
         )
 
 
@@ -287,7 +357,11 @@ def test_legislative_sessions_belong_to_the_organization() -> None:
     from src.models.organization import legislative_session_id
 
     jurisdiction = _jurisdiction(
-        {"created_at": CREATED_AT, "name": "Sausalito City Council", "legislative_sessions": [SESSION]}
+        {
+            "created_at": CREATED_AT,
+            "name": "Sausalito City Council",
+            "legislative_sessions": [SESSION],
+        }
     )
     council = jurisdiction.organizations[0]
     [session] = council.legislative_sessions
@@ -298,7 +372,8 @@ def test_legislative_sessions_belong_to_the_organization() -> None:
 
 
 def test_standalone_organization_derives_session_ids() -> None:
-    council = Organization(created_at=CREATED_AT, 
+    council = Organization(
+        created_at=CREATED_AT,
         name="Sausalito City Council",
         jurisdiction_id=SAUSALITO,
         legislative_sessions=[SESSION],
@@ -308,8 +383,10 @@ def test_standalone_organization_derives_session_ids() -> None:
 
 def test_legislative_session_identifiers_are_unique() -> None:
     with pytest.raises(ValidationError, match="2025-2026"):
-        Organization(created_at=CREATED_AT, 
-            name="Sausalito City Council", legislative_sessions=[SESSION, SESSION]
+        Organization(
+            created_at=CREATED_AT,
+            name="Sausalito City Council",
+            legislative_sessions=[SESSION, SESSION],
         )
 
 
@@ -335,7 +412,8 @@ def test_legislative_session_end_cannot_precede_start() -> None:
 def test_legislative_session_from_another_organization_is_rejected() -> None:
     other = organization_id(SAUSALITO, "Planning Commission")
     with pytest.raises(ValidationError, match="belongs to"):
-        Organization(created_at=CREATED_AT, 
+        Organization(
+            created_at=CREATED_AT,
             name="Sausalito City Council",
             jurisdiction_id=SAUSALITO,
             legislative_sessions=[{**SESSION, "organization_id": str(other)}],
@@ -353,13 +431,20 @@ def test_organization_sourcing_cites_its_sessions() -> None:
     }
     _jurisdiction(
         {
-            "created_at": CREATED_AT, "name": "Sausalito City Council",
+            "created_at": CREATED_AT,
+            "name": "Sausalito City Council",
             "legislative_sessions": [SESSION],
             "sourcing": sourcing,
         }
     )
     with pytest.raises(ValidationError, match="legislative_sessions"):
-        _jurisdiction({"created_at": CREATED_AT, "name": "Sausalito City Council", "sourcing": sourcing})
+        _jurisdiction(
+            {
+                "created_at": CREATED_AT,
+                "name": "Sausalito City Council",
+                "sourcing": sourcing,
+            }
+        )
 
 
 DC_GOV = "ocd-jurisdiction/country:us/district:dc/government"
@@ -376,7 +461,8 @@ def _dc(*organizations: dict) -> Jurisdiction:
             "ocdid": DC_GOV,
             "name": "District of Columbia",
             "classification": "government",
-            "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
+            "accurate_asof": ACCURATE_ASOF,
+            "created_at": ACCURATE_ASOF,
             "organizations": list(organizations),
         }
     )
@@ -391,7 +477,8 @@ def test_organization_relationships_point_at_a_peer() -> None:
     jurisdiction = _dc(
         {"created_at": CREATED_AT, "name": "Council of the District of Columbia"},
         {
-            "created_at": CREATED_AT, "name": "Advisory Neighborhood Commission 1A",
+            "created_at": CREATED_AT,
+            "name": "Advisory Neighborhood Commission 1A",
             "relationships": [
                 {
                     "relationship_type": "legislative_authority",
@@ -414,7 +501,8 @@ def test_organization_sourcing_rejects_a_missing_relationship() -> None:
     with pytest.raises(ValidationError, match="relationships.not-a-link"):
         _dc(
             {
-                "created_at": CREATED_AT, "name": "Advisory Neighborhood Commission 1A",
+                "created_at": CREATED_AT,
+                "name": "Advisory Neighborhood Commission 1A",
                 "sourcing": {
                     "sources": {"dc_law": DC_LAW},
                     "fields": {"relationships.not-a-link": ["dc_law"]},
@@ -428,7 +516,8 @@ def test_organization_cannot_relate_to_itself() -> None:
     with pytest.raises(ValidationError, match="itself"):
         _dc(
             {
-                "created_at": CREATED_AT, "name": "Advisory Neighborhood Commission 1A",
+                "created_at": CREATED_AT,
+                "name": "Advisory Neighborhood Commission 1A",
                 "relationships": [
                     {"relationship_type": "funder", "target_organization_id": str(anc)}
                 ],
@@ -437,10 +526,13 @@ def test_organization_cannot_relate_to_itself() -> None:
 
 
 def test_standalone_organization_derives_relationship_ids() -> None:
-    council = Organization(created_at=CREATED_AT, 
+    council = Organization(
+        created_at=CREATED_AT,
         name="Example Party",
         jurisdiction_id=DC_GOV,
-        relationships=[{"relationship_type": "funder", "target_jurisdiction_id": DC_GOV}],
+        relationships=[
+            {"relationship_type": "funder", "target_jurisdiction_id": DC_GOV}
+        ],
     )
     assert council.relationships[0].id is not None
 
@@ -451,6 +543,7 @@ def test_jurisdiction_has_no_legislative_sessions() -> None:
             ocdid=SAUSALITO,
             name="City of Sausalito",
             classification="government",
-            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
+            accurate_asof=ACCURATE_ASOF,
+            created_at=ACCURATE_ASOF,
             legislative_sessions=[],
         )

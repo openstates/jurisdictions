@@ -16,13 +16,13 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
-    HttpUrl,
     model_validator,
 )
 
 from src.models.shared.contact import ContactDetail, Link
 from src.models.shared.dates import PartialDate
 from src.models.shared.identifiers import Identifiers
+from src.models.shared.image import Image
 from src.models.shared.record import Record
 from src.utils.deterministic_id import generate_id
 
@@ -100,7 +100,9 @@ class Person(Record):
     pronouns: str | None = None
     birth_date: PartialDate | None = None
     death_date: PartialDate | None = None
-    image: HttpUrl | None = Field(default=None, description="URL of a photo.")
+    image: Image | None = Field(
+        default=None, description="A photo of the person, with its license."
+    )
     summary: str | None = Field(default=None, description="A one-line account.")
     biography: str | None = Field(default=None, description="An extended account.")
     contact_details: list[ContactDetail] = Field(default_factory=list)

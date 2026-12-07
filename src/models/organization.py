@@ -14,6 +14,7 @@ from pydantic import (
 from src.models.post import Post
 from src.models.shared.contact import ContactDetail
 from src.models.shared.identifiers import Identifiers
+from src.models.shared.image import Image
 from src.models.shared.ocdid import OCDIdStr, get_ocdid_type
 from src.models.shared.record import Record
 from src.models.shared.relationship import (
@@ -174,9 +175,9 @@ class Organization(Record):
         default=None,
         description="What the body is and how its seats are made up, e.g. the split between district and at-large seats or how a presiding officer is chosen.",
     )
-    image: HttpUrl | None = Field(
+    image: Image | None = Field(
         default=None,
-        description="URL of the organization's logo or seal.",
+        description="The organization's logo or seal, with its license.",
     )
     identifiers: Identifiers | None = Field(
         default=None,
