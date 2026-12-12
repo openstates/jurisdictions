@@ -8,9 +8,28 @@ ocd-division/country:us/state:wa/place:seattle
 ocd-jurisdiction/country:us/state:wa/place:seattle/government
 ```
 
+OCD IDs are a widely used, long-standing standard for naming civic areas.
+They were first defined in the
+[Open Civic Data](https://open-civic-data.readthedocs.io/) schema, an open
+standard for government data started by the Sunlight Foundation around 2013,
+and were formalized in 2014 as
+[OCDEP 2](https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/proposals/0002.rst).
+Civic data projects such as Open States, the Google Civic Information API,
+and Open Elections use them to identify areas, so an OCD ID lets your
+records line up with theirs.
+
 OCD Division IDs are published and maintained in the
 [ocd-division-ids](https://github.com/opencivicdata/ocd-division-ids)
 repository. Use an id from there rather than inventing one.
+
+OCD Jurisdiction IDs are published and maintained in
+[openstates/jurisdictions](https://github.com/openstates/jurisdictions). Use
+an id from there rather than inventing one.
+
+See [Where OCD IDs are published](#where-ocd-ids-are-published) below for how
+to find an id, and
+[What to do when you can't find a published OCD ID](#what-to-do-when-you-cant-find-a-published-ocd-id)
+for the options when there is none.
 
 ## Optional, and recommended
 
@@ -61,10 +80,6 @@ Give an OCD ID whenever you have one. It brings:
 | Jurisdiction | Its organizations name it by its `id`, and derive their ids from that `id`. An organization of a Jurisdiction that has an OCD ID must name it by that OCD ID. |
 | Post with `classification` `district` | `division_id` may be None. |
 | Records that link to it | Name it by its `id` in the same field that would hold its OCD ID. |
-
-The OpenStates Jurisdictions pipeline requires OCD IDs on every Division and
-Jurisdiction it writes, and every link it writes to a Division or
-Jurisdiction is an OCD ID, including a `division_id` on every district seat.
 
 ## Formats
 
@@ -226,7 +241,134 @@ lookup. Walk each Division up its ancestors, then follow each Division's
 - **Some governments live outside the path.** A Division may be governed by
   a Jurisdiction whose OCD ID it does not share, such as a census-designated
   place governed by a special district. Use `Division.jurisdiction_id` to
-  find the governing Jurisdiction, not the OCD ID path alone.
+  find the governing Jurisdiction, not the OCD ID path alone. Record the
+  rest of the connection with:
+  - **`identifiers`**, for the ids other sources use for each record, such
+    as the place's Census GEOID on the Division and the district's Census
+    government unit id on its Jurisdiction, so each can be matched to those
+    sources (see
+    [Identity: `identifiers`](how_to_use_this_package.md#identity-identifiers)).
+  - **`relationships`**, for how the records relate: on the Division, how
+    its area compares with the special district's Division (`within`,
+    `overlaps`); on the special district's Jurisdiction, the governments
+    that shape it, such as a county that is its `boundary_authority` (see
+    [Relationships](how_to_use_this_package.md#relationships-edges-between-governments)).
 - **Paths do not show oversight between governments.** Links such as
   legislative or funding authority live in `relationships` on the record
   they describe.
+
+## Where OCD IDs are published
+
+Division OCD IDs are published in
+[ocd-division-ids](https://github.com/opencivicdata/ocd-division-ids), and
+Jurisdiction OCD IDs in
+[openstates/jurisdictions](https://github.com/openstates/jurisdictions). If
+you cannot find the one you need, see
+[What to do when you can't find a published OCD ID](#what-to-do-when-you-cant-find-a-published-ocd-id).
+
+### Division OCD IDs
+
+The [ocd-division-ids](https://github.com/opencivicdata/ocd-division-ids)
+repository is the reference list, and
+[OCDEP 2](https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/proposals/0002.rst)
+defines the format. For the United States, use
+[`identifiers/country-us.csv`](https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us.csv);
+its URL is stable. Each row has an `id` and a `name`, and most rows for Census
+areas have a `census_geoid`, e.g. `place-5363000` for Seattle. Look an area up
+by its Census GEOID when you have one, since names vary. A row with a
+`validThrough` date is a Division that no longer exists, such as a district
+abolished by redistricting. When two rows name the same area, the `sameAs`
+column links them; prefer the row whose `sameAs` is empty.
+
+### Jurisdiction OCD IDs
+
+Jurisdiction OCD IDs are published in openstates/jurisdictions, not in
+ocd-division-ids. Use the id published there; see
+[OpenStates Jurisdictions](#openstates-jurisdictions).
+
+### OpenStates Jurisdictions
+
+The [openstates/jurisdictions](https://github.com/openstates/jurisdictions)
+repository, where `civic_schemas` is developed, publishes Division and
+Jurisdiction records for US local governments as YAML files that validate
+against these models. Open Civic Data does not maintain Jurisdiction OCD
+IDs, so they are published and maintained here, alongside Division OCD IDs
+taken from Open Civic Data:
+
+- **Division OCD IDs are imported from Open Civic Data.** It reads the
+  ocd-division-ids master list, `identifiers/country-us.csv`, and the
+  per-state `state-<st>-local_gov.csv` files, and gives each Division its OCD
+  ID from them rather than creating its own. Its Divisions therefore carry
+  the same OCD IDs as every other application that uses the master list.
+- **Jurisdiction OCD IDs are generated by `openstates/jurisdictions` and
+  intended to be canonical.** The repository generates one for each
+  government it publishes from the OCD ID of the Division it governs (see
+  [Building a Jurisdiction OCD ID](#building-a-jurisdiction-ocd-id)). When it
+  covers a government, use its Jurisdiction OCD ID rather than building your
+  own.
+- **Every record and link has an OCD ID.** Every Division and Jurisdiction it
+  publishes has an OCD ID, and every link from one of its records to a
+  Division or Jurisdiction is an OCD ID, including the `division_id` on every
+  district seat.
+
+### Other OCD IDs
+
+The [Open Civic Data schema](https://open-civic-data.readthedocs.io/en/latest/data/datatypes.html)
+also defines ids for people, organizations, bills, events, and votes, such as
+`ocd-person/<uuid>`. Each is a random UUID assigned by whoever first created
+the record, so another application that builds the same record gets a
+different one. `civic_schemas` records do not use them as their `id`; record
+one in `identifiers` when you have it, so the record can be matched to its
+Open Civic Data counterpart (see
+[Stable ids](how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id)).
+
+## What to do when you can't find a published OCD ID
+
+Some areas and governments are not in either list yet: a council district
+created by redistricting, a special district's service area, or a government
+openstates/jurisdictions does not cover. You have three options:
+
+1. **Leave `ocdid` empty and give the record an `id`.** The record is valid
+   without an OCD ID (see [Optional, and recommended](#optional-and-recommended)).
+   Other applications will not compute the same `id`, so send it along when
+   you exchange the record.
+2. **Build the OCD ID** by the rules the published lists follow, below. An id
+   you build is not published, so other applications may not recognize it.
+3. **Propose it upstream** so that it is published: a Division to
+   [ocd-division-ids](https://github.com/opencivicdata/ocd-division-ids), a
+   Jurisdiction to
+   [openstates/jurisdictions](https://github.com/openstates/jurisdictions).
+   Until it is listed, use option 1 or 2.
+
+### Building a Division OCD ID
+
+Add a `type:type_id` segment to the OCD ID of the area that contains it,
+following
+[OCDEP 2](https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/proposals/0002.rst):
+
+- **`type`:** use a type already in the list where one fits
+  (`council_district`, `ward`, `school_district`, `precinct`, and so on).
+  Types are lowercase letters, hyphens, and underscores.
+- **`type_id`:** lowercase, with spaces as underscores. Valid characters are
+  letters, digits, `.`, `-`, `_`, and `~`; replace any other character with
+  `~`. Drop leading zeros unless they change the meaning.
+
+```
+ocd-division/country:us/state:wa/county:king/fire_district:10
+```
+
+### Building a Jurisdiction OCD ID
+
+Start from the OCD ID of the Division the government governs, published or
+built: replace the `ocd-division/` prefix with `ocd-jurisdiction/`, and add
+the Jurisdiction's `classification` (`government`, `school_system`,
+`transit_authority`, `special_purpose_district`, or `advisory_board`) as a
+final segment:
+
+```
+ocd-division/country:us/state:wa/place:seattle
+ocd-jurisdiction/country:us/state:wa/place:seattle/government
+
+ocd-division/country:us/state:wa/county:king/school_district:seattle_public_schools
+ocd-jurisdiction/country:us/state:wa/county:king/school_district:seattle_public_schools/school_system
+```
