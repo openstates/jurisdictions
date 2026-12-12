@@ -195,6 +195,10 @@ The system uses:
 * **OCDIDs with governance suffix** for jurisdictions (e.g., `/government` for municipal governments)
 * **UUIDs** generated deterministically from the OCDID for data consistency
 
+Every Division and Jurisdiction this project publishes has an OCDID. The
+models themselves treat it as optional and recommended; see
+[Open Civic Data IDs](schemas/docs/ocd_ids.md).
+
 If an identifier is missing:
 
 * do not invent identifiers

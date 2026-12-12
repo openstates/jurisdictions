@@ -30,8 +30,8 @@ from civic_schemas.shared.ocdid import OCDIdStr, get_ocdid_type
 from civic_schemas.shared.record import Record
 
 
-def _division_ocdid(value: str) -> str:
-    if get_ocdid_type(value) != "ocd-division":
+def _division_ocdid(value: str | UUID | None) -> str | UUID | None:
+    if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
         raise ValueError("division_id must use the 'ocd-division' prefix")
     return value
 
@@ -75,8 +75,9 @@ class Election(_ElectionRecord):
         default=None,
         description="First day of voting, e.g. when early or mail voting opens. None when voting is on election day only.",
     )
-    division_id: OCDIdStr = Field(
-        description="The broadest Division the election covers, e.g. the state."
+    division_id: OCDIdStr | UUID | None = Field(
+        default=None,
+        description="The broadest Division the election covers, e.g. the state: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
     administrative_organization_id: UUID | None = Field(
         default=None,
@@ -91,7 +92,7 @@ class Election(_ElectionRecord):
             raise ValueError("start_date cannot be after the election date")
         if self.id is None:
             self.id = generate_id(
-                f"election:{self.division_id}/{self.date.isoformat()}/{self.name}"
+                f"election:{self.division_id or ''}/{self.date.isoformat()}/{self.name}"
             )
         return self
 
@@ -131,8 +132,9 @@ class _ContestBase(_ElectionRecord):
     )
     name: str = Field(description="Name as it appears on the ballot.")
     election_id: UUID = Field(description="id of the Election the contest is part of.")
-    division_id: OCDIdStr = Field(
-        description="The Division voting in the contest; within the Election's division."
+    division_id: OCDIdStr | UUID | None = Field(
+        default=None,
+        description="The Division voting in the contest, within the Election's division: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
     runoff_for_contest_id: UUID | None = Field(
         default=None, description="id of the contest this one is a runoff for."
@@ -442,8 +444,9 @@ class ContestResult(_ElectionRecord):
         description="UUID5 derived from contest_id, division_id, status, and reported_at. Derived when omitted.",
     )
     contest_id: UUID = Field(description="id of the Contest.")
-    division_id: OCDIdStr = Field(
-        description="The reporting unit: the Division these counts cover, e.g. a precinct, county, or the contest's whole division."
+    division_id: OCDIdStr | UUID | None = Field(
+        default=None,
+        description="The reporting unit: the Division these counts cover, e.g. a precinct, county, or the contest's whole division. Its OCD ID (recommended), or its id when it has no OCD ID.",
     )
     status: ResultsStatus = Field(default=ResultsStatus.UNOFFICIAL_PARTIAL)
     reported_at: dt.datetime | None = Field(
@@ -486,6 +489,6 @@ class ContestResult(_ElectionRecord):
         if self.id is None:
             reported = self.reported_at.isoformat() if self.reported_at else ""
             self.id = generate_id(
-                f"result:{self.contest_id}/{self.division_id}/{self.status.value}/{reported}"
+                f"result:{self.contest_id}/{self.division_id or ''}/{self.status.value}/{reported}"
             )
         return self

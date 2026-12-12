@@ -1,11 +1,17 @@
-=# How to use this package
+# How to use this package
 
-`civic_schemas` gives civic data applications a shared shape for divisions (think geopolitical areas), governments, bodies, seats, people, elections, and proceedings. Most applications already have their own models. The package is built for mapping your data to these models and back, so that two applications that both map to `civic_schemas` can exchange records without a custom integration between them.
+`civic_schemas` gives civic data applications a shared shape for governments,
+bodies, seats, people, elections, proceedings (i.e., public meetings), and
+divisions (think geopolitical areas). Most applications already have their own
+models. The package is built for mapping your data to these models and back,
+so that two applications that both map to `civic_schemas` can exchange records
+without a custom integration between them.
 
-This guide covers the fields that make that exchange work, how subclassing
-works, how record timestamps are used, the Pydantic helpers every model has, where your mapping code goes, how to record relationships that are not a simple hierarchy, how
-the models line up with schema.org, and how to make the models stricter for
-your own application.
+This guide covers the fields that make that exchange work, how stable record
+ids are built, how subclassing works, how record timestamps are used, the
+Pydantic helpers every model has, where your mapping code goes, how to record
+relationships that are not a simple hierarchy, how the models line up with
+schema.org, and how to make the models stricter for your own application.
 Field-by-field documentation is in [SCHEMAS.md](../../SCHEMAS.md); mappings to
 other standards are in [schema_alignment/](schema_alignment/).
 
@@ -44,16 +50,127 @@ another civic data repository.
 - `value` is always a string, so leading zeros survive.
 - Look one up with `record.identifiers.get("agency", authority="my_app")`.
 
-Record ids (`id`) are deterministic UUID5 values derived from each record's
-stable fields, so every application that builds the same record gets the same
-id. Your own ids go in `identifiers`, never in `id`.
+`identifiers` and stable record ids both map your records to other sources.
+`identifiers` holds the ids other systems give a record. The record's own `id`
+is built from its stable fields, so every application that builds the same
+record gets the same `id`; see
+[Stable ids](#stable-ids-the-same-record-gets-the-same-id). Your own ids go in
+`identifiers`, never in `id`.
 
 **Open Civic Data IDs are the exception.** OCD Division and Jurisdiction IDs
 are used widely enough that they are top-level fields rather than identifier
 entries: `ocdid` on Division and Jurisdiction, and `division_id` or
 `jurisdiction_id` on the records that point at one (an Organization's
-`jurisdiction_id`, a Post's `division_id`, an Election's `division_id`). Parse
-a Division OCD ID with `civic_schemas.shared.ocdid.OCDIdParsed.parse_ocdid`.
+`jurisdiction_id`, a Post's `division_id`, an Election's `division_id`).
+
+**OCD IDs are optional, but strongly recommended.** Many applications do not
+use them, and can still map the rest of their data. A Division or Jurisdiction
+without an `ocdid` needs an `id` instead. With an OCD ID, a record gets the
+same `id` in every application, joins other datasets that use OCD IDs, takes
+its place in the area hierarchy, and can be linked to in a way any application
+can follow (every link also accepts a record's `id`). See
+[Open Civic Data IDs](ocd_ids.md) for why they are recommended, what changes
+without one, their formats, and parsing them with
+`civic_schemas.shared.ocdid.OCDIdParsed.parse_ocdid`.
+
+### Stable ids: the same record gets the same id
+
+**The problem.** Most applications give each record an id of their own: a
+database counter or a random UUID. The Seattle City Council is `42` in one
+application and `a3f9c2e1-…` in another, so to exchange records the two need
+a table mapping one's ids to the other's, or they match records by name and
+get it wrong when names differ ("City of Seattle" or "Seattle"). Importing
+the same data twice creates duplicates, because each import mints new ids.
+
+**The solution.** Most `civic_schemas` records get their `id` from the fields
+that identify the real-world thing, such as a government's OCD ID, rather
+than from a counter or a random number. Every application that builds the
+same record computes the same `id`, without talking to the others, and
+building the record again next year gives the same `id` it has today.
+
+#### Why stable ids help
+
+- **Exchanging records.** When you receive a record from another application,
+  its `id` tells you whether you already have it: insert it if the `id` is
+  new, update your copy if it is not. There is no lookup table between your
+  ids and theirs.
+- **Merging sources.** Records for the same government built from two
+  sources, say a Census file and a city website, get the same `id`, so they
+  merge instead of duplicating.
+- **Tracking a record over time.** Facts that change (a website, a phone
+  number, a population figure, a boundary, the timestamps) are not part of
+  the `id`, so the record keeps its `id` as they change. Compare this year's
+  version of a record with last year's by `id` to see what changed, and
+  references to it from other records keep working.
+- **Links that hold.** Records point at each other by `id` (a Post's
+  `organization_id`, a Membership's `person_id`), and child ids are built from
+  their parent's, so a whole tree of records can be rebuilt with every link
+  intact.
+
+#### What each id is built from
+
+An `id` is a UUID5: `civic_schemas.ids.generate_id(key)`, a one-way hash of a
+text key. The same key always gives the same `id`.
+
+| Record | Key fields |
+|---|---|
+| Division, Jurisdiction | `ocdid` (recommended)<br><br>If your application does not use OCD IDs, you must give the record an `id` of your own. That `id` is not interoperable: another application that builds the same record gets a different one. Neither are the ids built from it, such as the Jurisdiction's Organizations and their Posts, or Elections in the Division (see [No OCD ID](#when-an-id-is-not-stable)). |
+| Organization | its Jurisdiction (OCD ID, or `id` when it has none), `parent_id`, `name` |
+| Post | `organization_id`, `label` |
+| LegislativeSession | `organization_id`, `identifier` |
+| Person | `legal_name` (ignoring case and spacing), `id_state`, `id_disambiguator` |
+| Membership | `person_id`, `organization_id`, `post_id`, `valid_from` |
+| Election | `division_id`, `date`, `name` |
+| Contest | `election_id`, `name` |
+| Candidacy | `contest_id`, `post_id`, `person_id` |
+| ContestResult | `contest_id`, `division_id`, `status`, `reported_at` |
+| Event | the organizer, `start_date`, `name` |
+| Vote | `vote_event_id`, `voter_id` |
+| Relationship | the holder's `id`, `relationship_type`, the target |
+
+Stable `id`s are automatically generated when you leave out the `id` field. A
+Post's or a LegislativeSession's is generated by the record that holds it, and
+an Organization's once its Jurisdiction is known. An `id` you give is kept as
+given.
+
+```python
+from civic_schemas.jurisdiction import Jurisdiction
+
+seattle = {
+    "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+    "classification": "government",
+    "created_at": "2026-01-01T00:00:00Z",
+    "accurate_asof": "2026-01-01T00:00:00Z",
+}
+mine = Jurisdiction.model_validate({**seattle, "name": "City of Seattle"})
+theirs = Jurisdiction.model_validate(
+    {**seattle, "name": "Seattle", "url": "https://www.seattle.gov/"}
+)
+assert mine.id == theirs.id  # name and url are not part of the key
+```
+
+#### When an id is not stable
+
+- **A key field changes.** Renaming an Organization or relabeling a Post
+  gives it a new `id`, as does a new OCD ID for a Division. To connect the new
+  record to the old one, keep the old `id` in the new record's `identifiers`.
+  A Post's `other_labels` are not part of its key, so record a former label
+  there.
+- **No OCD ID.** A Division or Jurisdiction without an `ocdid` has nothing to
+  build an `id` from, so you must give one. It identifies the record within
+  your application, but it is not interoperable: another application that
+  builds the same record gets a different one. The same goes for ids built
+  from it: the Organizations of a Jurisdiction without an `ocdid`, their
+  Posts, and Elections that name a Division by its `id`. Store these ids with
+  the records and send them along when you exchange the records. See
+  [Open Civic Data IDs](ocd_ids.md).
+- **Random ids.** Motion, VoteEvent, and Speech get a random `id`, as does an
+  Event with neither a `start_date` nor a `name`, and a Vote with no
+  `voter_id`. Store the `id` with the record and send it along when you
+  exchange the record; building the record again gives a different one.
+
+Your own application's ids go in `identifiers`, not in `id`, so the `id`
+stays the same in every application.
 
 ### Provenance: `sourcing`
 
@@ -88,7 +205,9 @@ record. It also lets you publish your own data as a source for others.
 
 ### Review: `reviews`
 
-`reviews` records human and AI review of a record for validation and
+It's common to have humans (and now sometimes agents) review and validate the
+data in a record, so the package includes a model that helps you track that
+work. `reviews` records human and AI review of a record for validation and
 verification: issues, warnings, and comments, with who gave each one.
 
 ```python
@@ -109,7 +228,7 @@ verification: issues, warnings, and comments, with who gave each one.
 record's data that needs a fix. `url` optionally links to where the note is
 tracked or discussed, such as an issue or pull request in a code repository.
 `reviewer_type` uses the same values as `source_type`, so a reader can tell a
-person's finding from a model's.
+person's finding from an agent's.
 
 A note that proposes a change names the field in `field`, a dotted path in the
 same form `sourcing` uses (`name`, `identifiers.census.geoid`). It carries the
@@ -131,8 +250,10 @@ checks paths the same way `sourcing.check_paths` does.
     "reviewer_type": "human_researched",
     "created_at": "2026-01-01T00:00:00Z",
 }
-``` Set `resolved_at` when the note has been dealt with or remove the
-review object from the stored record. 
+```
+
+Set `resolved_at` when the note has been dealt with, or remove the review from
+the stored record.
 
 ### Metadata: `metadata`
 
@@ -177,7 +298,7 @@ The published models use inheritance too. Every model builds on
 `updated_at`, `deleted_at`, `identifiers`, `sourcing`, `reviews`, and
 `metadata` from it. Those fields are on every Organization, even though they
 do not appear in the `class Organization(Record):` body in
-`organization.py`. 
+`organization.py`.
 
 **When a field is missing from a model's class body, look at the classes it
 inherits from**: the names in parentheses after the class name (`Record`
@@ -368,13 +489,13 @@ seattle = Jurisdiction.model_validate(
 seattle.model_extra                          # {'my_app_id': 'seattle'}
 seattle.model_dump(mode="json", exclude_none=True)
 [name for name, field in Jurisdiction.model_fields.items() if field.is_required()]
-# ['created_at', 'ocdid', 'name', 'classification', 'accurate_asof']
+# ['created_at', 'name', 'classification', 'accurate_asof']
 
 try:
-    Jurisdiction.model_validate({"name": "No OCD ID"})
+    Jurisdiction.model_validate({"name": "City of Seattle"})
 except ValidationError as error:
     [problem["loc"] for problem in error.errors()]
-    # [('created_at',), ('ocdid',), ('classification',), ('accurate_asof',)]
+    # [('created_at',), ('classification',), ('accurate_asof',)]
 ```
 
 ## Mapping your own data
@@ -388,9 +509,8 @@ methods for your mapping code:
 
 On the published models both are placeholders that raise
 `NotImplementedError`. [Subclass](#subclassing-and-inherited-fields) the model
-and override them. The subclass is
-still an instance of the published model, so any code written against
-`civic_schemas` accepts it.
+and override them. The subclass is still an instance of the published model,
+so any code written against `civic_schemas` accepts it.
 
 Whatever your data looks like, the conventions are the same:
 
@@ -633,8 +753,9 @@ share it, or pass it to other code that uses `civic_schemas`. Add a
 destination (a state open data portal, another application's API), and
 point `from_app` / `to_app` at whichever pair your application uses most.
 
-The same subclass can also be made "strict."; see
-[Making the models stricter](#making-the-models-stricter). This allows you to apply your own custom validations in your own data pipelines
+The same subclass can also be made strict; see
+[Making the models stricter](#making-the-models-stricter). This lets you apply
+your own validation rules in your own data pipelines.
 
 ## Relationships: edges between governments
 
@@ -645,9 +766,9 @@ names one target and the target's role.
 
 | Record | Records edges to | Roles |
 |---|---|---|
-| Jurisdiction, Organization | a Jurisdiction (by OCD ID), an Organization or a Person (by id) | the authority roles below |
+| Jurisdiction, Organization | a Jurisdiction (by OCD ID, or by id when it has none), an Organization or a Person (by id) | the authority roles below |
 | Event | a Jurisdiction, an Organization or a Person | the Event roles below |
-| Division | another Division (by OCD ID) | the spatial roles below |
+| Division | another Division (by OCD ID, or by id when it has none) | the spatial roles below |
 
 Marin City, California shows why. Marin City is a census-designated place in
 Marin County: an unincorporated community with no city government.
@@ -949,6 +1070,7 @@ class StrictOrganization(Organization):
   order.
 - **Add your own rules** with a `model_validator`. For example, calling
   `sourcing.check_paths` and `sourcing.uncited_sources` in one turns the
-  provenance checks on.
+  provenance checks on. Those are helpers this package provides for managing
+  `sourcing`; add validators for your own rules the same way.
 - A strict subclass is still an instance of the published model, so code
   written against `civic_schemas` accepts it.

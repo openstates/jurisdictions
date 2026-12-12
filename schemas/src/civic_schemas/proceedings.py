@@ -185,12 +185,17 @@ class Organizer(CivicModel):
 
     person_id: UUID | None = None
     organization_id: UUID | None = None
-    jurisdiction_id: OCDIdStr | None = None
+    jurisdiction_id: OCDIdStr | UUID | None = Field(
+        default=None,
+        description="The Jurisdiction running the event: its OCD ID, or its id when it has no OCD ID.",
+    )
 
     @field_validator("jurisdiction_id")
     @classmethod
-    def jurisdiction_id_is_a_jurisdiction(cls, value: str | None) -> str | None:
-        if value is not None and get_ocdid_type(value) != "ocd-jurisdiction":
+    def jurisdiction_id_is_a_jurisdiction(
+        cls, value: str | UUID | None
+    ) -> str | UUID | None:
+        if isinstance(value, str) and get_ocdid_type(value) != "ocd-jurisdiction":
             raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
         return value
 
@@ -206,8 +211,8 @@ class Organizer(CivicModel):
 
     @property
     def key(self) -> str:
-        """The organizer's key: its OCD ID, organization id, or person id."""
-        return self.jurisdiction_id or str(self.organization_id or self.person_id)
+        """The organizer's key: its OCD ID or id, as a string."""
+        return str(self.jurisdiction_id or self.organization_id or self.person_id)
 
 
 class Event(_ProceedingRecord, RelationshipHolder):

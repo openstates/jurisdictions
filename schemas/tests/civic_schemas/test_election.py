@@ -358,3 +358,59 @@ def test_election_round_trips_with_classification_and_start_date() -> None:
         start_date=date(2025, 10, 17),
     )
     assert Election.model_validate(election.model_dump(mode="json")) == election
+
+
+# --- Without OCD IDs ---
+
+
+def test_election_division_is_optional() -> None:
+    election = Election(
+        created_at=CREATED_AT, name="2025 General Election", date=date(2025, 11, 4)
+    )
+    assert election.division_id is None
+    assert election.id is not None
+    assert election.id != _election().id
+
+
+def test_election_id_with_a_division_is_unchanged() -> None:
+    assert _election().id == Election.model_validate(_election().model_dump()).id
+
+
+def test_contest_division_is_optional() -> None:
+    contest = CandidateContest(
+        created_at=CREATED_AT,
+        name="District 1",
+        election_id=_election().id,
+        posts=[ContestPost(post_id=SEAT)],
+    )
+    assert contest.division_id is None
+    assert contest.id == _contest().id
+
+
+def test_election_records_can_name_a_division_by_id() -> None:
+    district = uuid4()
+    election = Election(
+        created_at=CREATED_AT,
+        name="2025 General Election",
+        date=date(2025, 11, 4),
+        division_id=str(district),
+    )
+    contest = CandidateContest(
+        created_at=CREATED_AT,
+        name="District 1",
+        election_id=election.id,
+        division_id=district,
+        posts=[ContestPost(post_id=SEAT)],
+    )
+    result = ContestResult(
+        created_at=CREATED_AT, contest_id=contest.id, division_id=district
+    )
+    assert election.division_id == contest.division_id == result.division_id == district
+    assert election.id != _election().id
+    assert Election.model_validate(election.model_dump(mode="json")) == election
+
+
+def test_contest_result_division_is_optional() -> None:
+    result = ContestResult(created_at=CREATED_AT, contest_id=_contest().id)
+    assert result.division_id is None
+    assert result.id is not None

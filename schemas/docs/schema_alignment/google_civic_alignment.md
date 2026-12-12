@@ -35,7 +35,7 @@ built on them expect that shape.
 `divisions.queryDivisionByAddress` returns the divisions containing an
 address. From there, walk each Division up its ancestors and follow its
 governing Jurisdiction to find every government over the address
-([SCHEMAS.md](../../../SCHEMAS.md#traversing-the-hierarchy-with-ocdids)).
+([Traversing the hierarchy](../ocd_ids.md#traversing-the-hierarchy)).
 
 ## Administrative levels
 

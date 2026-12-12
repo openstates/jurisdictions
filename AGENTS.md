@@ -108,7 +108,8 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - `OCDIdParsed` provides structured access to OCD ID components (type, country, state, county, place, subdivision)
 - Never parse OCD IDs with string splits or regex—use the parser for consistency and validation
 - The parser validates format and populates the `type` field automatically
-- Reference: `schemas/src/civic_schemas/shared/ocdid.py` and `SCHEMAS.md` for field documentation
+- Reference: `schemas/src/civic_schemas/shared/ocdid.py` and `schemas/docs/ocd_ids.md` for field documentation
+- OCD IDs are optional in `civic_schemas` and required on every Division and Jurisdiction the pipeline writes (`src/models/`).
 
 ## Logging Rules
 - Use standard Python logging.

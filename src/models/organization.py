@@ -9,6 +9,7 @@ from datetime import datetime
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import organization
+from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
 from src.models.post import Post
 from src.models.shared.contact import ContactDetail
@@ -40,6 +41,9 @@ class Organization(PipelineRecord, organization.Organization):
     model_config = FORBID_EXTRA
 
     updated_at: datetime = updated_at_field()
+    jurisdiction_id: OCDIdStr | None = narrowed(
+        organization.Organization, "jurisdiction_id", default=None
+    )
     image: Image | None = narrowed(organization.Organization, "image", default=None)
     identifiers: Identifiers | None = identifiers_field(organization.Organization)
     contact_details: list[ContactDetail] = narrowed(

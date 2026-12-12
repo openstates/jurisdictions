@@ -4,7 +4,7 @@ Pydantic models for US civic data, drawing on Open Civic Data, Popolo, Google Ci
 
 | Module | Models |
 |---|---|
-| `civic_schemas.division` | `Division`: a geo-political area identified by an OCD Division id, with its geometry |
+| `civic_schemas.division` | `Division`: a geo-political area, identified by an OCD Division id where it has one, with its geometry |
 | `civic_schemas.jurisdiction` | `Jurisdiction`: the government that governs a Division |
 | `civic_schemas.organization` | `Organization`, `LegislativeSession`: bodies within a government, and parties |
 | `civic_schemas.post` | `Post`, `Term`: seats in an Organization |
@@ -44,6 +44,7 @@ jurisdiction.model_dump(mode="json")
 ```
 
 - **Ids** are deterministic UUID5 values derived from each record's stable fields (an OCD ID, a name within its parent, and so on), so the same record gets the same id in every system that uses these models. Ids from other systems go in `identifiers`.
+- **OCD IDs** (Open Civic Data IDs) are optional and recommended: they give a record the same id in every application and place it in the area hierarchy. A Division or Jurisdiction without one needs an `id`. See [Open Civic Data IDs](docs/ocd_ids.md).
 - **Identifiers**: every record, and every `Post`, `Vote`, and `LegislativeSession`, has an optional `identifiers` list of `{authority, id_type, value}` entries.
 - **Unknown keys** are kept: they validate and are written back out, at every level. Data you mean to share belongs in a record's `metadata`, which accepts any keys. To reject unknown keys, subclass the models; see [Making the models stricter](docs/how_to_use_this_package.md#making-the-models-stricter).
 - **Provenance**: `sourcing` maps dotted field paths to the sources that support them.

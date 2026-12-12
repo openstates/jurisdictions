@@ -133,5 +133,14 @@ def test_organization_sourcing_rejects_a_missing_relationship() -> None:
         )
 
 
+def test_pipeline_organization_names_its_jurisdiction_by_ocd_id() -> None:
+    with pytest.raises(ValidationError, match="jurisdiction_id"):
+        Organization(
+            created_at=ACCURATE_ASOF,
+            name="Sausalito City Council",
+            jurisdiction_id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+        )
+
+
 def test_strict_organization_keeps_the_schema_field_order() -> None:
     assert list(Organization.model_fields) == list(schema.Organization.model_fields)

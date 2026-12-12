@@ -105,6 +105,47 @@ def test_a_division_target_needs_a_spatial_role() -> None:
         Relationship(relationship_type="funder", target_division_id=FULTON)
 
 
+def test_a_jurisdiction_target_can_be_its_id() -> None:
+    target = uuid4()
+    relationship = Relationship(
+        relationship_type="funder", target_jurisdiction_id=str(target)
+    )
+    assert relationship.target_jurisdiction_id == target
+    assert relationship.target == str(target)
+
+
+def test_a_division_target_can_be_its_id() -> None:
+    target = uuid4()
+    relationship = Relationship(relationship_type="within", target_division_id=target)
+    assert relationship.target_division_id == target
+    assert relationship.target == str(target)
+
+
+def test_an_ocd_id_target_stays_a_string() -> None:
+    relationship = Relationship(relationship_type="funder", target_jurisdiction_id=DC_GOV)
+    assert relationship.target_jurisdiction_id == DC_GOV
+
+
+def test_a_target_that_is_neither_an_ocd_id_nor_a_uuid_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Relationship(relationship_type="funder", target_jurisdiction_id="dc-government")
+
+
+def test_an_id_target_round_trips() -> None:
+    relationship = Relationship(relationship_type="within", target_division_id=uuid4())
+    restored = Relationship.model_validate(relationship.model_dump(mode="json"))
+    assert restored == relationship
+
+
+def test_a_record_cannot_target_itself_by_id() -> None:
+    own_id = uuid4()
+    with pytest.raises(ValidationError, match="itself"):
+        _atlanta(
+            id=own_id,
+            relationships=[{"relationship_type": "within", "target_division_id": own_id}],
+        )
+
+
 def test_a_division_in_two_counties_overlaps_each() -> None:
     atlanta = _atlanta(
         relationships=[

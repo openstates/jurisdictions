@@ -9,6 +9,7 @@ from pydantic import ConfigDict, model_validator
 
 from civic_schemas import division
 from civic_schemas.shared.identifiers import find_identifier
+from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
 from src.models.shared.fields import narrowed
 from src.models.shared.identifiers import Identifiers
@@ -73,11 +74,15 @@ class Division(PipelineRecord, division.Division):
 
     model_config = FORBID_EXTRA
 
+    ocdid: OCDIdStr = narrowed(division.Division, "ocdid")
     updated_at: datetime = updated_at_field()
     geometries: list[Geometry] = narrowed(
         division.Division, "geometries", default_factory=list
     )
     identifiers: Identifiers | None = identifiers_field(division.Division)
+    jurisdiction_id: OCDIdStr | None = narrowed(
+        division.Division, "jurisdiction_id", default=None
+    )
     relationships: list[Relationship] = narrowed(
         division.Division, "relationships", default_factory=list
     )

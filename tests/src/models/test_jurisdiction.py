@@ -45,6 +45,14 @@ def test_pipeline_jurisdiction_is_a_schema_jurisdiction() -> None:
     assert isinstance(Jurisdiction.model_validate(_data()), schema.Jurisdiction)
 
 
+def test_pipeline_jurisdiction_requires_an_ocdid() -> None:
+    data = _data(id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60")
+    del data["ocdid"]
+    with pytest.raises(ValidationError, match="ocdid"):
+        Jurisdiction.model_validate(data)
+    assert Jurisdiction.model_fields["ocdid"].is_required()
+
+
 def test_jurisdiction_rejects_unknown_fields() -> None:
     with pytest.raises(ValidationError, match="Extra inputs"):
         Jurisdiction.model_validate(_data(legislative_sessions={}))

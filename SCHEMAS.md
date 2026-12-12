@@ -200,8 +200,8 @@ Renaming a record moves its file; its id stays the same.
 
 ```python
 class Division(Record):
-    id: UUID | None                       # UUID5 derived from ocdid
-    ocdid: OCDIdStr                       # Open Civic Data identifier
+    id: UUID | None                       # UUID5 derived from ocdid; required without one
+    ocdid: OCDIdStr | None                # Open Civic Data identifier; recommended
     country: str                          # ISO-3166 alpha-2 code; must match the ocdid
     display_name: str                     # Geographic name (e.g., "Los Angeles County")
     other_names: list[str]                # Alternate names for the same area
@@ -209,7 +209,7 @@ class Division(Record):
     geometries: list[Geometry]            # Boundary parts from one Census series
     identifiers: Identifiers | None       # External IDs (Census GEOIDs, LEA IDs, ...)
     metadata: DivisionMetadata | None     # Typed extras, e.g. population
-    jurisdiction_id: OCDIdStr | None      # OCDID of the Jurisdiction that governs this Division
+    jurisdiction_id: OCDIdStr | UUID | None  # The governing Jurisdiction: its OCDID, or its id when it has none
     relationships: list[Relationship]     # How its area compares with other Divisions' (spatial roles)
     accurate_asof: datetime               # When the facts were last confirmed
     valid_from: datetime | None           # When it began in the real world
@@ -230,16 +230,12 @@ Division.
 
 ### OCDID Format
 
-Divisions use OCD IDs with the `ocd-division/` prefix:
-
-```
-ocd-division/country:us/state:ca/county:los_angeles
-ocd-division/country:us/state:wa/place:seattle
-```
-
-**See also:** [OCDIdParsed Model](#ocdidparsed-model)
-
-**What is a "place"?** A place is a U.S. Census Bureau geographic classification. See [FAQ: What is a place?](FAQ.md#what-is-a-place) or the [Census Bureau documentation](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
+Divisions use OCD IDs with the `ocd-division/` prefix, e.g.
+`ocd-division/country:us/state:wa/place:seattle`. The `ocdid` is optional
+and recommended; a Division without one needs an `id`. Every Division this
+pipeline writes has one. See [Open Civic Data IDs](schemas/docs/ocd_ids.md)
+for the format, why OCD IDs are recommended, parsing, and traversing the
+hierarchy.
 
 ### Examples
 
@@ -281,8 +277,8 @@ metadata:
 
 ```python
 class Jurisdiction(Record):
-    id: UUID | None                       # UUID5 derived from ocdid
-    ocdid: OCDIdStr                       # Open Civic Data identifier (classification suffix)
+    id: UUID | None                       # UUID5 derived from ocdid; required without one
+    ocdid: OCDIdStr | None                # Open Civic Data identifier (classification suffix); recommended
     administrative_levels: list[AdministrativeLevelName]  # Google Civic levels, e.g. [locality, administrativeArea2]
     name: str                             # Official name (e.g., "City of Seattle")
     display_name: str | None              # Display name, if different
@@ -332,15 +328,12 @@ share (a census-designated place governed by a special district).
 
 ### OCDID Format
 
-Jurisdictions use OCD IDs with the `ocd-jurisdiction/` prefix and a suffix equal to their `classification`:
-
-```
-ocd-jurisdiction/country:us/state:ca/government
-ocd-jurisdiction/country:us/state:ca/county:los_angeles/government
-ocd-jurisdiction/country:us/state:ca/place:los_angeles/government
-```
-
-**See also:** [OCDIdParsed Model](#ocdidparsed-model)
+Jurisdictions use OCD IDs with the `ocd-jurisdiction/` prefix and a suffix
+equal to their `classification`, e.g.
+`ocd-jurisdiction/country:us/state:ca/county:los_angeles/government`. The
+`ocdid` is optional and recommended; a Jurisdiction without one needs an
+`id`. Every Jurisdiction this pipeline writes has one. See
+[Open Civic Data IDs](schemas/docs/ocd_ids.md).
 
 ### Examples
 
@@ -400,7 +393,7 @@ Its departments, boards, and commissions are Organization records whose
 ```python
 class Organization(Record):
     id: UUID | None                       # UUID5 from jurisdiction, parent, and name
-    jurisdiction_id: OCDIdStr             # OCDID of the Jurisdiction it belongs to
+    jurisdiction_id: OCDIdStr | UUID | None  # Its Jurisdiction: the OCDID, or its id when it has none
     parent_id: UUID | None                # The body it sits under, e.g. a committee's council
     name: str                             # Official organization name
     classification: OrganizationClassificationEnum | None  # Popolo classification
@@ -514,66 +507,15 @@ other_names:
 
 ## OCDIdParsed Model
 
-**Purpose:** Breaks down an Open Civic Data identifier into its component parts.
+**Purpose:** Breaks down an Open Civic Data identifier into its component
+parts (`type`, `country`, `state`, `county`, `place`, `subdivision`,
+`base_ocdid`, `raw_ocdid`). Always build one with
+`OCDIdParsed.parse_ocdid(raw)`; do not split OCD ID strings by hand.
 
-**Related Documentation:**
-- [OCD alignment: Identifiers](schemas/docs/schema_alignment/ocd_alignment.md#identifiers)
-- [OCD ID Documentation](docs/ocdid_matching_criteria.md)
-
-### Key Fields
-
-```python
-class OCDIdParsed(BaseModel):
-    type: OCDIdType | None             # "ocd-division" or "ocd-jurisdiction"; derived from raw_ocdid
-    country: str                       # Country code (default "us")
-    state: str | None                  # State abbreviation (e.g., "ca", "wa")
-    county: str | None                 # County name/code
-    place: str | None                  # Place name/code (census place, incorporated city, town, or village)
-    subdivision: str | None            # Other geographic subdivision
-    base_ocdid: OCDIdStr               # Division form of the ID, without a jurisdiction suffix
-    raw_ocdid: OCDIdStr                # Original OCDID string
-```
-
-Always build one with `OCDIdParsed.parse_ocdid(raw)`. Do not split OCD ID
-strings by hand.
-
-**About "place":** The `place` field holds the `place:` segment of an OCD ID. It names:
-- An incorporated place: a city, town, or village (e.g., "Los Angeles", "Seattle"), as `state:<st>/place:<name>`.
-- A town or township that is a county subdivision, as `state:<st>/county:<county>/place:<name>`.
-
-A census-designated place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`), so it does not populate `place`.
-
-**For detailed information, see:**
-- [FAQ: What is a place?](FAQ.md#what-is-a-place)
-- [U.S. Census Bureau - Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf)
-
-### Validation
-
-The model automatically:
-- Validates that `raw_ocdid` starts with `ocd-division/` or `ocd-jurisdiction/`
-- Parses the hierarchical structure
-- Populates the `type` field from the raw OCDID
-- Checks that explicit `type` matches the OCDID prefix
-
-### Examples
-
-**Division OCDID:**
-```python
-parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:ca/county:los_angeles")
-parsed.type    # "ocd-division"
-parsed.state   # "ca"
-parsed.county  # "los_angeles"
-```
-
-**Jurisdiction OCDID:**
-```python
-parsed = OCDIdParsed.parse_ocdid(
-    "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
-)
-parsed.type        # "ocd-jurisdiction"
-parsed.place       # "seattle"
-parsed.base_ocdid  # "ocd-division/country:us/state:wa/place:seattle"
-```
+Its fields, examples, and the OCD ID formats are in
+[Open Civic Data IDs](schemas/docs/ocd_ids.md#parsing-ocdidparsed). See also
+[OCD alignment: Identifiers](schemas/docs/schema_alignment/ocd_alignment.md#identifiers)
+and [OCD ID matching criteria](docs/ocdid_matching_criteria.md).
 
 ---
 
@@ -741,7 +683,7 @@ Event
 4. **OCDID Hierarchy**
    - Division OCDIDs build hierarchy: `country → state → county → place → ...`
    - Jurisdiction OCDIDs match their governing scope plus a `/<classification>` suffix, e.g. `/government` or `/school_system`
-   - See [Traversing the Hierarchy with OCDIDs](#traversing-the-hierarchy-with-ocdids)
+   - See [Traversing the hierarchy](schemas/docs/ocd_ids.md#traversing-the-hierarchy)
 
 ### Example: Los Angeles
 
@@ -757,85 +699,11 @@ ocd-jurisdiction/country:us/state:ca/place:los_angeles/government
 
 ### Traversing the Hierarchy with OCDIDs
 
-OCDIDs are paths, so they are how Divisions and Jurisdictions are traversed
-up and down the hierarchy. A Jurisdiction OCDID is its Division's path plus a
-classification suffix, so the same path works for both.
-
-**The hierarchy.** OCD IDs run from broadest to most specific. Incorporated
-places and CDPs sit directly under the state. Towns and townships sit under
-their county, except in Connecticut, Maine, Massachusetts, New Hampshire,
-Rhode Island, and Vermont, where towns sit directly under the state.
-
-```
-country → state → place | cdp → [subdivisions, e.g. council_district]
-country → state → county → place (town or township)
-```
-
-```
-ocd-division/country:us/state:ca                               # state
-ocd-division/country:us/state:ca/county:los_angeles            # county
-ocd-division/country:us/state:ca/place:los_angeles             # incorporated city
-ocd-division/country:us/state:ks/county:sedgwick/place:delano  # township (county subdivision)
-ocd-division/country:us/state:ca/cdp:marin_city                # census-designated place
-```
-
-**Down: everything within an area.** Select every record whose OCDID
-starts with the area's path. For example, every Division and Jurisdiction in
-Washington:
-
-```
-ocd-division/country:us/state:wa/...
-ocd-jurisdiction/country:us/state:wa/...
-```
-
-**Up: everything above an area.** Drop segments from the end of an OCDID,
-one at a time, to get each containing Division. `Division.parent_ocdid` gives
-the next one up. For example, a Seattle council district's ancestors are:
-
-```
-ocd-division/country:us/state:wa/place:seattle/council_district:1
-ocd-division/country:us/state:wa/place:seattle
-ocd-division/country:us/state:wa
-ocd-division/country:us
-```
-
-**From an address.** Geocode the address to the OCD Division IDs that contain
-it, e.g. with a service such as the Google Civic Information API's divisions
-lookup. Walk each Division up its ancestors, then follow each Division's
-`jurisdiction_id` to find every government with authority over the address.
-
-Parse OCDIDs with `OCDIdParsed.parse_ocdid()` rather than splitting strings
-by hand.
-
-**Limits of path traversal:**
-- **Places are not nested under counties.** A place can lie in more than one
-  county: Austin, Texas, spans Travis, Hays, and Williamson counties. An OCD
-  ID has one parent per segment, so it cannot name several counties, and
-  place IDs sit directly under the state (`state:tx/place:austin`). A county
-  prefix therefore does not find the places in that county.
-
-  The counties are recorded in the Division's `identifiers` instead. Most
-  Divisions carry one `census.countyfp` identifier for each county they
-  intersect (and a matching `census.county_names` entry). A county FIPS code
-  is unique only within its state, so join `census.statefp` + `census.countyfp`
-  to the county Division's five-digit `census.geoid` to link a place to each
-  of its counties:
-
-  ```yaml
-  # Austin council district 8
-  identifiers:
-    - {authority: census, id_type: statefp, value: "48"}
-    - {authority: census, id_type: countyfp, value: "209"}   # Hays → county GEOID 48209
-    - {authority: census, id_type: countyfp, value: "453"}   # Travis → 48453
-    - {authority: census, id_type: countyfp, value: "491"}   # Williamson → 48491
-  ```
-- **Some governments live outside the path.** A Division may be governed by
-  a Jurisdiction whose OCDID it does not share, such as a census-designated
-  place governed by a special district. Use `Division.jurisdiction_id` to
-  find the governing Jurisdiction, not the OCDID path alone.
-- **Paths do not show oversight between governments.** Links such as
-  legislative or funding authority live in `relationships` on the record
-  they describe.
+OCD IDs are paths: select records by an area's path prefix to go down, and
+drop segments (or use `Division.parent_ocdid`) to go up. Places sit under the
+state, not their county, so a county prefix does not find them. See
+[Traversing the hierarchy](schemas/docs/ocd_ids.md#traversing-the-hierarchy)
+for the full rules, address lookups, and the limits of path traversal.
 
 ---
 
@@ -887,7 +755,7 @@ A state is a primary political subdivision of the United States.
 - Example: `ocd-division/country:us/state:ca`
 - Always the first level after country
 
-For how these levels nest, see [Traversing the Hierarchy with OCDIDs](#traversing-the-hierarchy-with-ocdids).
+For how these levels nest, see [Traversing the hierarchy](schemas/docs/ocd_ids.md#traversing-the-hierarchy).
 
 ---
 

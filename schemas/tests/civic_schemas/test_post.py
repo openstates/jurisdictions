@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -96,9 +97,21 @@ def test_post_classification_values() -> None:
         Post(label="At-Large", classification="at-large")
 
 
-def test_district_post_requires_a_division() -> None:
+def test_district_post_division_is_optional() -> None:
+    post = Post(label="District 1", classification="district")
+    assert post.division_id is None
+
+
+def test_post_division_can_be_the_divisions_id() -> None:
+    district = uuid4()
+    post = Post(label="District 1", classification="district", division_id=str(district))
+    assert post.division_id == district
+    assert Post.model_validate(post.model_dump(mode="json")) == post
+
+
+def test_at_large_post_rejects_a_division_id() -> None:
     with pytest.raises(ValidationError, match="division_id"):
-        Post(label="District 1", classification="district")
+        Post(label="At-Large", classification="at_large", division_id=uuid4())
 
 
 def test_at_large_post_rejects_a_division() -> None:

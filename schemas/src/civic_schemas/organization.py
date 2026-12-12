@@ -132,7 +132,8 @@ def organization_id(
 
     A top-level organization (no parent) is keyed by jurisdiction and name; a
     nested one also by its parent, so same-named committees of different
-    bodies stay distinct.
+    bodies stay distinct. ``jurisdiction_id`` is the jurisdiction's OCD ID,
+    or its id (as a string) when it has no OCD ID.
     """
     if parent_id is None:
         return generate_id(f"{jurisdiction_id}/organization:{name}")
@@ -157,11 +158,11 @@ class Organization(Record, RelationshipHolder):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from jurisdiction_id and name. Derived by the owning Jurisdiction when omitted.",
+        description="UUID5 derived from jurisdiction_id and name. Derived when omitted and jurisdiction_id is known.",
     )
-    jurisdiction_id: OCDIdStr | None = Field(
+    jurisdiction_id: OCDIdStr | UUID | None = Field(
         default=None,
-        description="OCD ID of the Jurisdiction this organization belongs to. Set by the owning Jurisdiction when omitted.",
+        description="The Jurisdiction this organization belongs to: its OCD ID, or its id when it has no OCD ID. Set by the owning Jurisdiction when omitted.",
     )
     parent_id: UUID | None = Field(
         default=None,
@@ -233,8 +234,10 @@ class Organization(Record, RelationshipHolder):
 
     @field_validator("jurisdiction_id")
     @classmethod
-    def jurisdiction_id_is_a_jurisdiction(cls, value: str | None) -> str | None:
-        if value is not None and get_ocdid_type(value) != "ocd-jurisdiction":
+    def jurisdiction_id_is_a_jurisdiction(
+        cls, value: str | UUID | None
+    ) -> str | UUID | None:
+        if isinstance(value, str) and get_ocdid_type(value) != "ocd-jurisdiction":
             raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
         return value
 
@@ -246,7 +249,9 @@ class Organization(Record, RelationshipHolder):
         so its id, from the Jurisdiction.
         """
         if self.id is None and self.jurisdiction_id is not None:
-            self.id = organization_id(self.jurisdiction_id, self.name, self.parent_id)
+            self.id = organization_id(
+                str(self.jurisdiction_id), self.name, self.parent_id
+            )
         identifiers: set[str] = set()
         for session in self.legislative_sessions:
             if session.identifier in identifiers:

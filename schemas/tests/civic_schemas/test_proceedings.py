@@ -137,6 +137,18 @@ def test_event_organizer_jurisdiction_must_be_a_jurisdiction_ocdid() -> None:
         )
 
 
+def test_event_organizer_jurisdiction_can_be_its_id() -> None:
+    city = uuid4()
+    event = Event(
+        created_at=CREATED_AT,
+        name="Town hall",
+        organizer={"jurisdiction_id": str(city)},
+    )
+    assert event.organizer.jurisdiction_id == city
+    assert event.organizer.key == str(city)
+    assert Event.model_validate(event.model_dump(mode="json")) == event
+
+
 def test_event_id_depends_on_the_organizer() -> None:
     by_council = Event(created_at=CREATED_AT, name="Town hall", organizer=ORGANIZER)
     by_city = Event(

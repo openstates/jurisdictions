@@ -123,9 +123,9 @@ class Relationship(CivicModel):
     relationship_type: RelationshipType = Field(
         description="The target's role toward the holder. See RelationshipType."
     )
-    target_jurisdiction_id: OCDIdStr | None = Field(
+    target_jurisdiction_id: OCDIdStr | UUID | None = Field(
         default=None,
-        description="OCD ID of the target when it is a whole government (a Jurisdiction).",
+        description="The target when it is a whole government (a Jurisdiction): its OCD ID, or its id when it has no OCD ID.",
     )
     target_organization_id: UUID | None = Field(
         default=None,
@@ -135,9 +135,9 @@ class Relationship(CivicModel):
         default=None,
         description="id of the target when it is a Person, e.g. an event's speaker.",
     )
-    target_division_id: OCDIdStr | None = Field(
+    target_division_id: OCDIdStr | UUID | None = Field(
         default=None,
-        description="OCD ID of the target when it is a Division, for a spatial relationship.",
+        description="The target when it is a Division, for a spatial relationship: its OCD ID, or its id when it has no OCD ID.",
     )
     description: str | None = Field(
         default=None,
@@ -153,8 +153,8 @@ class Relationship(CivicModel):
 
     @field_validator("target_jurisdiction_id")
     @classmethod
-    def target_is_a_jurisdiction(cls, value: str | None) -> str | None:
-        if value is not None and get_ocdid_type(value) != "ocd-jurisdiction":
+    def target_is_a_jurisdiction(cls, value: str | UUID | None) -> str | UUID | None:
+        if isinstance(value, str) and get_ocdid_type(value) != "ocd-jurisdiction":
             raise ValueError(
                 "target_jurisdiction_id must use the 'ocd-jurisdiction' prefix"
             )
@@ -162,8 +162,8 @@ class Relationship(CivicModel):
 
     @field_validator("target_division_id")
     @classmethod
-    def target_is_a_division(cls, value: str | None) -> str | None:
-        if value is not None and get_ocdid_type(value) != "ocd-division":
+    def target_is_a_division(cls, value: str | UUID | None) -> str | UUID | None:
+        if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
             raise ValueError("target_division_id must use the 'ocd-division' prefix")
         return value
 
@@ -201,11 +201,12 @@ class Relationship(CivicModel):
 
     @property
     def target(self) -> str:
-        """The target's key: its OCD ID, organization id, or person id."""
-        return (
+        """The target's key: its OCD ID or id, as a string."""
+        return str(
             self.target_jurisdiction_id
             or self.target_division_id
-            or str(self.target_organization_id or self.target_person_id)
+            or self.target_organization_id
+            or self.target_person_id
         )
 
 

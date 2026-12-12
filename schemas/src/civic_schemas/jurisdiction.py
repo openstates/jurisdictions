@@ -86,6 +86,9 @@ class Jurisdiction(Record, RelationshipHolder):
 
     Populated by: this pipeline.
 
+    The OCD ID is recommended but optional; without one, give the ``id``.
+    Its organizations then name it, and derive their ids, by that ``id``.
+
     Reference: https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/data/datatypes.rst#id3
     """
 
@@ -93,11 +96,11 @@ class Jurisdiction(Record, RelationshipHolder):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including updated_at, affects it. Derived when omitted.",
+        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including updated_at, affects it. Derived when omitted; required when there is no ocdid.",
     )
-    ocdid: OCDIdStr = Field(
-        ...,
-        description="Jurisdictions IDs take the form ocd-jurisdiction/<jurisdiction_id>/<jurisdiction_type> where jurisdiction_id is the ID for the related division without the ocd-division/ prefix and jurisdiction_type is council, legislature, etc.",
+    ocdid: OCDIdStr | None = Field(
+        default=None,
+        description="Recommended. Jurisdictions IDs take the form ocd-jurisdiction/<jurisdiction_id>/<jurisdiction_type> where jurisdiction_id is the ID for the related division without the ocd-division/ prefix and jurisdiction_type is council, legislature, etc.",
     )
     administrative_level: AdministrativeLevelName | None = Field(
         default=None,
@@ -174,19 +177,32 @@ class Jurisdiction(Record, RelationshipHolder):
         return self
 
     @model_validator(mode="after")
+    def ensure_uuid5_id(self):
+        if self.id is None:
+            if self.ocdid is None:
+                raise ValueError("A Jurisdiction needs an id or an ocdid")
+            self.id = generate_id(self.ocdid)
+        return self
+
+    @model_validator(mode="after")
     def link_organizations(self) -> "Jurisdiction":
-        """Fill each organization's jurisdiction_id and id, and check parent links."""
+        """Fill each organization's jurisdiction_id and id, and check parent links.
+
+        An organization names this Jurisdiction by its ocdid, or by its id
+        when there is no ocdid; organization ids are keyed on the same value.
+        """
+        link = self.ocdid or self.id
         for organization in self.organizations or []:
             if organization.jurisdiction_id is None:
-                organization.jurisdiction_id = self.ocdid
-            elif organization.jurisdiction_id != self.ocdid:
+                organization.jurisdiction_id = link
+            elif organization.jurisdiction_id != link:
                 raise ValueError(
                     f"Organization {organization.name!r} belongs to "
-                    f"{organization.jurisdiction_id!r}, not {self.ocdid!r}"
+                    f"{str(organization.jurisdiction_id)!r}, not {str(link)!r}"
                 )
             if organization.id is None:
                 organization.id = organization_id(
-                    self.ocdid, organization.name, organization.parent_id
+                    str(link), organization.name, organization.parent_id
                 )
             labels: set[str] = set()
             for post in organization.posts or []:
@@ -231,6 +247,8 @@ class Jurisdiction(Record, RelationshipHolder):
         jurisdiction_id is the ID for the related division without the
         ocd-division/ prefix and jurisdiction_type is council, legislature, as
         defined in the ClassificationEnum. This validator checks that the ocdid field is compliant with this structure and raises an error if not."""
+        if self.ocdid is None:
+            return self
         if get_ocdid_type(self.ocdid) != "ocd-jurisdiction":
             raise ValueError(
                 "Jurisdiction ocdid must use the 'ocd-jurisdiction' prefix"
@@ -242,12 +260,6 @@ class Jurisdiction(Record, RelationshipHolder):
                 "Jurisdiction ocdid suffix must match the classification value"
             )
 
-        return self
-
-    @model_validator(mode="after")
-    def ensure_uuid5_id(self):
-        if self.id is None:
-            self.id = generate_id(self.ocdid)
         return self
 
     @model_validator(mode="after")

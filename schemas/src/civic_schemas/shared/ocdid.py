@@ -122,7 +122,7 @@ class OCDIdParsed(CivicModel):
     place: str | None = None
     subdivision: str | None = None
     base_ocdid: OCDIdStr = Field(
-        description="The base OCD ID without the jurisdiction type prefix, e.g., 'ocd-jurisdiction/country:us/state:wa/place:seattle/government' -> 'ocd-division/country:us/state:wa/place:seattle'"
+        description="The OCD ID without a Jurisdiction's classification suffix, e.g. 'ocd-jurisdiction/country:us/state:wa/place:seattle/government' -> 'ocd-jurisdiction/country:us/state:wa/place:seattle'. The OCD ID itself for a Division."
     )
     raw_ocdid: OCDIdStr = Field(
         description="Validated OCD ID string. Must start with 'ocd-division/' or 'ocd-jurisdiction/' and have at least two segments."

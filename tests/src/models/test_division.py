@@ -135,6 +135,24 @@ def test_division_rejects_geometry_sub_paths_in_sourcing() -> None:
         _division(sourcing=_cited("geometries.2024-01-01"))
 
 
+def test_pipeline_division_requires_an_ocdid() -> None:
+    fields = {
+        "accurate_asof": ACCURATE_ASOF,
+        "created_at": ACCURATE_ASOF,
+        "country": "us",
+        "display_name": "Sausalito",
+        "id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+    }
+    with pytest.raises(ValidationError, match="ocdid"):
+        Division(**fields)
+    assert Division.model_fields["ocdid"].is_required()
+
+
+def test_pipeline_division_names_its_jurisdiction_by_ocd_id() -> None:
+    with pytest.raises(ValidationError, match="jurisdiction_id"):
+        _division(jurisdiction_id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60")
+
+
 MARIN = "ocd-division/country:us/state:ca/county:marin"
 
 

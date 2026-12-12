@@ -109,10 +109,11 @@ class Geometry(CivicModel):
 
 
 class Division(Record, RelationshipHolder):
-    """A geo-political division: an area identified by an OCD Division id.
+    """A geo-political division: an area, identified by an OCD Division id.
 
     Populated by: this pipeline.
 
+    The OCD ID is recommended but optional; without one, give the ``id``.
     Its OCD ID places it under one parent. ``relationships`` records how its
     area compares with other divisions' where the OCD ID cannot, e.g. a place
     that lies in two counties.
@@ -122,11 +123,11 @@ class Division(Record, RelationshipHolder):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the ocdid alone. Stable across regenerations.",
+        description="UUID5 derived from the ocdid alone. Stable across regenerations. Required when there is no ocdid.",
     )
-    ocdid: OCDIdStr = Field(
-        ...,
-        description="The canonical OpenCivicData id for the political geo division. Should be sourced from the Open Civic Data repo (https://github.com/opencivicdata/ocd-division-ids). Example: ocd-division/country:us/state:wa/place:seattle/",
+    ocdid: OCDIdStr | None = Field(
+        default=None,
+        description="The canonical OpenCivicData id for the political geo division. Recommended. Should be sourced from the Open Civic Data repo (https://github.com/opencivicdata/ocd-division-ids). Example: ocd-division/country:us/state:wa/place:seattle/",
     )
     country: str = Field(
         ..., description="Two-letter ISO-3166 alpha-2 country code. (e.g. 'us', 'ca')"
@@ -166,9 +167,9 @@ class Division(Record, RelationshipHolder):
         None,
         description="Any other useful information that a researcher feels should be included.",
     )
-    jurisdiction_id: OCDIdStr | None = Field(
+    jurisdiction_id: OCDIdStr | UUID | None = Field(
         default=None,
-        description="OCD ID of the Jurisdiction that governs this division. The only record of the Division→Jurisdiction relationship.",
+        description="The Jurisdiction that governs this division: its OCD ID, or its id when it has no OCD ID. The only record of the Division→Jurisdiction relationship.",
     )
     relationships: list[Relationship] = Field(
         default_factory=list,
@@ -183,7 +184,17 @@ class Division(Record, RelationshipHolder):
             and self.valid_to < self.valid_from
         ):
             raise ValueError("valid_to cannot be before valid_from")
-        parsed = OCDIdParsed.parse_ocdid(self.ocdid)
+        if self.ocdid is not None:
+            self._check_ocdid(self.ocdid)
+        if isinstance(self.jurisdiction_id, str) and get_ocdid_type(
+            self.jurisdiction_id
+        ) != "ocd-jurisdiction":
+            raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
+        return self
+
+    def _check_ocdid(self, ocdid: str) -> None:
+        """Check the ocdid against country and classification; derive classification."""
+        parsed = OCDIdParsed.parse_ocdid(ocdid)
         if parsed.type != "ocd-division":
             raise ValueError("Division ocdid must use the 'ocd-division' prefix")
         if self.country != parsed.country:
@@ -200,15 +211,12 @@ class Division(Record, RelationshipHolder):
                 f"classification {self.classification.value!r} does not match the "
                 f"ocdid segment type {leaf_type!r}"
             )
-        if self.jurisdiction_id and get_ocdid_type(self.jurisdiction_id) != (
-            "ocd-jurisdiction"
-        ):
-            raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
-        return self
 
     @model_validator(mode="after")
     def ensure_uuid5_id(self):
         if self.id is None:
+            if self.ocdid is None:
+                raise ValueError("A Division needs an id or an ocdid")
             self.id = generate_id(self.ocdid)
         return self
 
@@ -223,7 +231,9 @@ class Division(Record, RelationshipHolder):
         """OCD ID of the containing Division, derived from this one's ocdid.
 
         The parent→child edge is not stored; it is derived from each child.
-        None for a country.
+        None for a country, or when there is no ocdid.
         """
+        if self.ocdid is None:
+            return None
         parts = OCDIdParsed.parse_ocdid(self.ocdid).get_ocdid_parts()
         return "/".join(parts[:-1]) if len(parts) > 2 else None

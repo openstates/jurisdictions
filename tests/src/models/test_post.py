@@ -9,6 +9,20 @@ from src.models.shared.identifiers import Identifier
 VALUES = {"label": "Mayor", "classification": "at_large"}
 
 
+def test_pipeline_district_post_requires_a_division() -> None:
+    with pytest.raises(ValidationError, match="division_id"):
+        Post(label="District 1", classification="district")
+
+
+def test_pipeline_post_names_its_division_by_ocd_id() -> None:
+    with pytest.raises(ValidationError, match="division_id"):
+        Post(
+            label="District 1",
+            classification="district",
+            division_id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+        )
+
+
 def test_pipeline_post_rejects_unknown_fields() -> None:
     assert issubclass(Post, post.Post)
 

@@ -373,7 +373,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 ## Contributing Guidance
 - **Getting started:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to contribute code, data, and improvements
 - **Conceptual Q&A:** [`FAQ.md`](FAQ.md) - Understanding [divisions](FAQ.md#what-is-a-division), [jurisdictions](FAQ.md#what-is-a-jurisdiction), [places](FAQ.md#what-is-a-place), and governance
-- **Schemas:** [`SCHEMAS.md`](SCHEMAS.md) - Technical details on [Division](SCHEMAS.md#division-model), [Jurisdiction](SCHEMAS.md#jurisdiction-model), [OCDID](SCHEMAS.md#ocdidparsed-model), and data structures
+- **Schemas:** [`SCHEMAS.md`](SCHEMAS.md) - Technical details on [Division](SCHEMAS.md#division-model), [Jurisdiction](SCHEMAS.md#jurisdiction-model), [OCDID](schemas/docs/ocd_ids.md), and data structures
 - **Model relationships:** [`docs/data_model_relationships.md`](docs/data_model_relationships.md) - Visual map and detailed connections
 - Agent and semi-autonomous workflow rules: `AGENTS.md`
 - Pre-commit checklist: `ai_tools/system/pre-commit-checks.instruction.md`

@@ -8,6 +8,7 @@ import yaml
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import jurisdiction
+from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
 from src.models.organization import Organization
 from src.models.shared.contact import ContactDetail
@@ -49,6 +50,7 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
 
     model_config = FORBID_EXTRA
 
+    ocdid: OCDIdStr = narrowed(jurisdiction.Jurisdiction, "ocdid")
     updated_at: datetime = updated_at_field()
     contact_details: list[ContactDetail] = narrowed(
         jurisdiction.Jurisdiction, "contact_details", default_factory=list

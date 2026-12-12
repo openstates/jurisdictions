@@ -91,11 +91,11 @@ class Post(CivicModel, AppMapping):
         description="Title of the person holding the seat, e.g. 'Councilmember', 'Mayor'.",
     )
     classification: PostClassificationEnum = Field(
-        description="'district' when the seat represents a district (division_id required); 'at_large' when it represents the whole jurisdiction (no division_id).",
+        description="'district' when the seat represents a district (division_id recommended); 'at_large' when it represents the whole jurisdiction (no division_id).",
     )
-    division_id: OCDIdStr | None = Field(
+    division_id: OCDIdStr | UUID | None = Field(
         default=None,
-        description="OCD ID of the Division this seat represents. None when the seat represents the whole jurisdiction (at-large).",
+        description="The Division this seat represents: its OCD ID, or its id when it has no OCD ID. Recommended for a district seat; None for an at-large seat.",
     )
     contact_details: list[ContactDetail] = Field(
         default_factory=list,
@@ -149,15 +149,13 @@ class Post(CivicModel, AppMapping):
 
     @model_validator(mode="after")
     def check_division_matches_classification(self) -> "Post":
-        if self.classification is PostClassificationEnum.DISTRICT and self.division_id is None:
-            raise ValueError("a district post requires a division_id")
         if self.classification is PostClassificationEnum.AT_LARGE and self.division_id is not None:
             raise ValueError("an at_large post cannot have a division_id")
         return self
 
     @field_validator("division_id")
     @classmethod
-    def division_id_is_a_division(cls, value: str | None) -> str | None:
-        if value is not None and get_ocdid_type(value) != "ocd-division":
+    def division_id_is_a_division(cls, value: str | UUID | None) -> str | UUID | None:
+        if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
             raise ValueError("division_id must use the 'ocd-division' prefix")
         return value

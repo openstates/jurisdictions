@@ -492,3 +492,66 @@ def test_division_keeps_unknown_fields_at_every_level() -> None:
     assert dumped["app_region"] == "north_bay"
     assert dumped["geometries"][0]["app_layer"] == "parcels"
     assert Division.model_validate(dumped) == division
+
+
+def _without_ocdid(**overrides) -> dict:
+    return {
+        "accurate_asof": ACCURATE_ASOF,
+        "created_at": ACCURATE_ASOF,
+        "country": "us",
+        "display_name": "Sausalito",
+        **overrides,
+    }
+
+
+def test_division_ocdid_is_optional_when_an_id_is_given() -> None:
+    own_id = uuid4()
+    division = Division(**_without_ocdid(id=own_id))
+    assert division.ocdid is None
+    assert division.id == own_id
+    assert division.classification is None
+    assert division.parent_ocdid is None
+
+
+def test_division_without_an_ocdid_needs_an_id() -> None:
+    with pytest.raises(ValueError, match="needs an id or an ocdid"):
+        Division(**_without_ocdid())
+
+
+def test_division_without_an_ocdid_round_trips() -> None:
+    division = Division(**_without_ocdid(id=uuid4(), app_key="SAU-1"))
+    assert Division.model_validate(division.model_dump(mode="json")) == division
+
+
+def test_division_jurisdiction_id_can_be_the_jurisdictions_id() -> None:
+    government = uuid4()
+    division = Division(
+        accurate_asof=ACCURATE_ASOF,
+        created_at=ACCURATE_ASOF,
+        ocdid=_SAUSALITO,
+        country="us",
+        display_name="Sausalito",
+        jurisdiction_id=str(government),
+    )
+    assert division.jurisdiction_id == government
+    assert Division.model_validate(division.model_dump(mode="json")) == division
+
+
+def test_division_jurisdiction_id_still_rejects_a_division_ocdid() -> None:
+    with pytest.raises(ValueError, match="ocd-jurisdiction"):
+        Division(**_without_ocdid(id=uuid4(), jurisdiction_id=_SAUSALITO))
+
+
+def test_division_without_an_ocdid_can_record_relationships() -> None:
+    division = Division(
+        **_without_ocdid(
+            id=uuid4(),
+            relationships=[
+                {
+                    "relationship_type": "within",
+                    "target_division_id": "ocd-division/country:us/state:ca/county:marin",
+                }
+            ],
+        )
+    )
+    assert division.relationships[0].id is not None
