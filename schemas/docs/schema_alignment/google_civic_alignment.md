@@ -1,9 +1,9 @@
 # Google Civic Information API Alignment
 
-How this repository's models map to the
+How the `civic_schemas` models map to the
 [Google Civic Information API](https://developers.google.com/civic-information),
-and what each side has that the other does not. Record schemas are described
-in [SCHEMAS.md](../../../SCHEMAS.md).
+and what each side has that the other does not. The models and the fields that link them are
+mapped in [How the models relate](../model_relationships.md).
 
 Compared against the API's v2 discovery document
 (`https://civicinfo.googleapis.com/$discovery/rest?version=v2`). The
@@ -68,7 +68,7 @@ consolidated city-county lists its further levels alongside it.
 ## Model-by-model mapping
 
 Legend: "Same idea" lists fields that match in meaning, possibly under
-another name. "Only in the API" is what this repository does not model.
+another name. "Only in the API" is what `civic_schemas` does not model.
 "Only here" is what the API does not return.
 
 ### Division ↔ `GeographicDivision` / `DivisionSearchResult`
@@ -127,7 +127,7 @@ describes election offices as `AdministrativeBody`, returned by
 | | |
 |---|---|
 | Same idea | `name`; `electionDay` = `date`; `ocdDivisionId` = `division_id` |
-| Different ID | The API's `id` is its own number. Here the ID is a UUID5 (see [SCHEMAS.md](../../../SCHEMAS.md#record-ids-and-filenames)). |
+| Different ID | The API's `id` is its own number. Here the ID is a UUID5 (see [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id)). |
 | Only here | `classification` (NIST election type), `start_date`, `administrative_organization_id` |
 
 ### Contests ↔ `Contest`

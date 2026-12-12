@@ -335,15 +335,14 @@ _LAFCO = organization_id(
 def test_jurisdiction_relationship_ids_derive_from_the_jurisdiction() -> None:
     from civic_schemas.shared.relationship import relationship_id
 
-    link = relationship_id(
-        generate_id(_SEATTLE_JUR), "boundary_authority", str(_LAFCO)
-    )
+    link = relationship_id(generate_id(_SEATTLE_JUR), "boundary_authority", _LAFCO)
     jurisdiction = Jurisdiction.model_validate(
         _jurisdiction_data(
             relationships=[
                 {
                     "relationship_type": "boundary_authority",
-                    "target_organization_id": str(_LAFCO),
+                    "target_model": "Organization",
+                    "target_id": str(_LAFCO),
                 }
             ],
             sourcing=_cited(f"relationships.{link}", _SOURCE).model_dump(),
@@ -378,7 +377,11 @@ def test_jurisdiction_cannot_relate_to_itself() -> None:
         Jurisdiction.model_validate(
             _jurisdiction_data(
                 relationships=[
-                    {"relationship_type": "funder", "target_jurisdiction_id": _SEATTLE_JUR}
+                    {
+                        "relationship_type": "funder",
+                        "target_model": "Jurisdiction",
+                        "target_id": generate_id(_SEATTLE_JUR),
+                    }
                 ]
             )
         )

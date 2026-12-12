@@ -1,9 +1,9 @@
 # CivicPatch Alignment
 
-How this repository's models map to the records
+How the `civic_schemas` models map to the records
 [CivicPatch](https://civicpatch.org/) publishes, and what each side has that
-the other does not. Record schemas are described in
-[SCHEMAS.md](../../../SCHEMAS.md).
+the other does not. The models and the fields that link them are mapped in
+[How the models relate](../model_relationships.md).
 
 CivicPatch publishes scraped records of local elected officials as YAML in
 [CivicPatch/open-data](https://github.com/CivicPatch/open-data), under
@@ -24,19 +24,18 @@ follows the published files.
 
 - **Shared identifiers.** CivicPatch keys jurisdictions and divisions by Open
   Civic Data IDs (`ocd-jurisdiction/.../government`,
-  `ocd-division/...`), the same IDs this repository generates for city and
-  county governments. Records can be joined on them directly.
+  `ocd-division/...`), the same IDs openstates/jurisdictions generates for
+  city and county governments. Records can be joined on them directly.
 - **Record shape follows Open States.** An official is one record with
   contact details and a `roles` list, like an
   [Open States person](openstates_alignment.md#person--person); CivicPatch's
-  validator checks records against an Open States person schema. This
-  repository stores the same facts as separate Person, Membership, Post, and
-  Organization records linked by ID.
+  validator checks records against an Open States person schema.
+  `civic_schemas` stores the same facts as separate Person, Membership, Post,
+  and Organization records linked by ID.
 - **Scope differs.** CivicPatch covers people: who holds local offices now,
-  with contact details. This repository covers the stable structure those
-  people sit in (Divisions, Jurisdictions, Organizations, Posts) for every
-  kind of U.S. local government, and models people only so applications such
-  as CivicPatch can attach to it.
+  with contact details. `civic_schemas` also models the stable structure
+  those people sit in (Divisions, Jurisdictions, Organizations, Posts) for
+  every kind of U.S. local government.
 - **Coverage of places differs.** CivicPatch lists incorporated places
   (Census FUNCSTAT A, B, C, G) and skips census-designated places
   (FUNCSTAT S). Here a census-designated place is a Division whose
@@ -45,11 +44,11 @@ follows the published files.
 - **IDs differ.** CivicPatch official `id`s are random UUIDs. Person IDs
   here are UUID5 values from `legal_name`, `id_state`, and
   `id_disambiguator`; see
-  [SCHEMAS.md](../../../SCHEMAS.md#record-ids-and-filenames).
+  [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id).
 
 Legend for the tables below: **Same idea** lists fields that match in
-meaning, possibly under another name. **Only in CivicPatch** is what this
-repository does not model. **Only here** is what CivicPatch does not have.
+meaning, possibly under another name. **Only in CivicPatch** is what `civic_schemas`
+does not model. **Only here** is what CivicPatch does not have.
 
 ## Model-by-model mapping
 
@@ -72,7 +71,7 @@ and carries a few Census facts on its jurisdiction records.
 | Same idea | `id` = `ocdid`; `url` |
 | Name | CivicPatch `name` is the Census name with its LSAD suffix (`Newark city`). Here that is a Division `other_names` entry (Census NAMELSAD); Jurisdiction `name` is the government's official name from the Census Government Units Survey (`City of Newark`). |
 | Review notes | `reviews` (shared Review model, on every record). `issues` (e.g. `ocdid_collision`, `no_wiki_match`, `geoid_mismatch`) → Reviews of kind `issue` with that `code`; `comments` → kind `comment`; `generated_comments` → kind `comment` with `reviewer_type` `ai_generated` or `programmatically_generated`; file-level `warnings` → kind `warning` on each record in the file. `reviewer` records who gave each note (e.g. `civicpatch`). |
-| Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person that the pipeline fills by AI-assisted web search |
+| Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person |
 | Only here | Every other kind of government (school systems, special districts, transit authorities), `classification`, `administrative_levels`, `organizations`, `contact_details`, `identifiers` (Census GUS ID), `governing_charter`, `relationships`, `feature_flags`, validity dates |
 
 ### Organization ↔ none

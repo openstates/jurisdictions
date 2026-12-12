@@ -1,7 +1,6 @@
 """Elections, contests, candidacies, and results.
 
-Elections are dynamic data: the pipeline does not create them. The models
-exist so applications can attach elections to the stable graph: a contest is
+Elections are dynamic data that attach to the stable records: a contest is
 held in a Division and fills Posts; a candidacy names a Person and a Post; a
 result reports a contest's counts for a reporting Division.
 
@@ -9,7 +8,7 @@ Elections, contests, and candidacies follow Open Civic Data's elections
 proposal (OCDEP 20). OCDEP 20 leaves results to a later proposal, so results
 follow the NIST Election Results Common Data Format (SP 1500-100 v2), whose
 vote-count types also cover the OpenElections result columns. As elsewhere in this
-repository, references use the referenced record's id, provenance is one
+package, references use the referenced record's id, provenance is one
 ``sourcing`` index, and each relationship is stored once — on the record
 that points (a Contest names its Election; an Election lists no Contests).
 
@@ -58,8 +57,6 @@ class ElectionType(str, Enum):
 
 class Election(_ElectionRecord):
     """A collection of contests held on one date, administered for one Division.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     id: UUID | None = Field(
@@ -173,8 +170,6 @@ class ContestPost(CivicModel):
 
 class CandidateContest(_ContestBase):
     """A contest among candidates for one or more Posts.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     contest_type: Literal["candidate"] = "candidate"
@@ -202,8 +197,6 @@ class CandidateContest(_ContestBase):
 
 class BallotMeasureContest(_ContestBase):
     """A contest on a ballot measure, e.g. a proposition, initiative, or recall.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     contest_type: Literal["ballot_measure"] = "ballot_measure"
@@ -225,8 +218,6 @@ class BallotMeasureContest(_ContestBase):
 
 class RetentionContest(BallotMeasureContest):
     """A vote on whether an officeholder keeps their seat, e.g. judicial retention.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     contest_type: Literal["retention"] = "retention"  # type: ignore[assignment]
@@ -244,8 +235,6 @@ class ContestParty(CivicModel):
 
 class PartyContest(_ContestBase):
     """A contest among parties, e.g. a party-list or party-preference vote.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     contest_type: Literal["party"] = "party"
@@ -270,8 +259,6 @@ class PreElectionStatus(str, Enum):
 
 class Candidacy(_ElectionRecord):
     """A person running for a Post in a candidate contest.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
 
     ``person_id`` is required: names do not identify people. Two candidates
     can share a name, and one person can run for different offices over
@@ -430,8 +417,6 @@ class SelectionResult(CivicModel):
 
 class ContestResult(_ElectionRecord):
     """The reported results of one contest for one reporting Division.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
 
     Results for a precinct, county, or the whole contest are separate records
     (NIST reports counts per GpUnit; here the reporting unit is an OCD

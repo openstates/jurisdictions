@@ -1,9 +1,10 @@
-"""Every record model's docstring says whether this pipeline populates it."""
+"""Model docstrings describe the models, not any application that fills them."""
 
 import ast
 import importlib
 import inspect
 import pkgutil
+import re
 from pathlib import Path
 
 import pytest
@@ -12,8 +13,11 @@ from pydantic import BaseModel
 import civic_schemas
 from civic_schemas.post import Term
 
-PIPELINE = "Populated by: this pipeline."
-APPLICATIONS = "Populated by: applications. Dynamic data this pipeline never fills."
+SOURCES = sorted(
+    path
+    for path in Path(civic_schemas.__path__[0]).rglob("*.py")
+    if path.name != "__init__.py"
+)
 
 
 def _record_models() -> list[type[BaseModel]]:
@@ -32,42 +36,16 @@ def _record_models() -> list[type[BaseModel]]:
     return found
 
 
-EXPECTED = {
-    "Division": PIPELINE,
-    "Jurisdiction": PIPELINE,
-    "Organization": PIPELINE,
-    "Post": PIPELINE,
-    "LegislativeSession": APPLICATIONS,
-    "Person": APPLICATIONS,
-    "Membership": APPLICATIONS,
-    "Election": APPLICATIONS,
-    "CandidateContest": APPLICATIONS,
-    "BallotMeasureContest": APPLICATIONS,
-    "RetentionContest": APPLICATIONS,
-    "PartyContest": APPLICATIONS,
-    "Candidacy": APPLICATIONS,
-    "ContestResult": APPLICATIONS,
-    "Event": APPLICATIONS,
-    "Motion": APPLICATIONS,
-    "VoteEvent": APPLICATIONS,
-    "Vote": APPLICATIONS,
-    "Speech": APPLICATIONS,
-}
-
-
-def test_every_record_model_is_listed() -> None:
-    assert {cls.__name__ for cls in _record_models()} == set(EXPECTED)
-
-
-@pytest.mark.parametrize("model", _record_models(), ids=lambda cls: cls.__name__)
-def test_docstring_states_who_populates_it(model) -> None:
-    """The line sits directly under the one-line summary."""
-    lines = [line.strip() for line in (model.__doc__ or "").strip().splitlines()]
-    assert lines[2:3] == [EXPECTED[model.__name__]]
+@pytest.mark.parametrize("path", SOURCES, ids=lambda path: path.stem)
+def test_package_does_not_describe_a_pipeline(path) -> None:
+    """The package stands alone: no docstring or description names a pipeline that fills it."""
+    text = path.read_text()
+    assert "Populated by" not in text, path
+    assert not re.search(r"\bpipeline\b", text, re.IGNORECASE), path
+    assert "this repository" not in text, path
 
 
 def test_field_descriptions_do_not_state_who_populates_them() -> None:
-    """Who populates a model is stated once, in its docstring."""
     for model in [*_record_models(), Term]:
         for name, info in model.model_fields.items():
             assert "Populated by" not in (info.description or ""), (model, name)
@@ -79,14 +57,6 @@ def test_models_carry_no_population_marker_in_their_data() -> None:
         assert not hasattr(model, "populated_by")
 
 
-@pytest.mark.parametrize(
-    "path",
-    sorted(
-        path
-        for path in Path(civic_schemas.__path__[0]).rglob("*.py")
-        if path.name != "__init__.py"
-    ),
-    ids=lambda path: path.stem,
-)
+@pytest.mark.parametrize("path", SOURCES, ids=lambda path: path.stem)
 def test_every_module_has_a_docstring(path) -> None:
     assert ast.get_docstring(ast.parse(path.read_text())), path

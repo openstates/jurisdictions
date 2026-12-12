@@ -19,7 +19,7 @@ class Image(CivicModel):
     url: HttpUrl = Field(description="URL of the image at its original source.")
     hosted_url: HttpUrl | None = Field(
         default=None,
-        description="URL of a copy hosted by this project or a data partner, e.g. on a CDN, used when the original moves or is rate-limited.",
+        description="URL of a copy hosted by the data's publisher or a data partner, e.g. on a CDN, used when the original moves or is rate-limited.",
     )
     license: str = Field(
         min_length=1,

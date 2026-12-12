@@ -1,8 +1,8 @@
 # Open States Alignment
 
-How this repository's models map to the records Open States publishes, and
-what each side has that the other does not. Record schemas are described in
-[SCHEMAS.md](../../../SCHEMAS.md).
+How the `civic_schemas` models map to the records Open States publishes, and
+what each side has that the other does not. The models and the fields that link them are mapped in
+[How the models relate](../model_relationships.md).
 
 Compared against [openstates-core](https://github.com/openstates/openstates-core):
 `openstates/models/people.py` (people YAML in
@@ -14,29 +14,29 @@ Open States' bills, votes, and events use the Open Civic Data types; see
 
 ## Summary
 
-- **Shared foundations.** Open States and this repository both use
+- **Shared foundations.** Open States and `civic_schemas` both use
   [Open Civic Data](ocd_alignment.md) identifiers and
   [Popolo](popolo_alignment.md) people and organizations, so the record
   types correspond one to one or one to a few.
 - **Structure differs.** Open States nests related facts in one record: a
   person's party and roles live in the person file, and a committee's members
-  live in the committee file. This repository stores each record on its own
+  live in the committee file. `civic_schemas` stores each record on its own
   (Person, Membership, Organization, Post) and links them by ID.
 - **IDs differ.** Open States IDs are random UUIDs with a type prefix
   (`ocd-person/<uuid>`, `ocd-organization/<uuid>`). IDs here are
   deterministic UUID5 values; see
-  [SCHEMAS.md](../../../SCHEMAS.md#record-ids-and-filenames). Jurisdiction and
+  [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id). Jurisdiction and
   Division OCD IDs are the same in both.
 - **Dates differ.** Open States dates are partial-date strings (`2021`,
   `2021-01`, `2021-01-04`). Here they are `valid_from` / `valid_to`
   datetimes.
 - **Scope differs.** Open States covers state legislatures, governors and
-  statewide officers, and some city and county offices. This repository
-  covers every U.S. local government.
+  statewide officers, and some city and county offices. `civic_schemas`
+  models every kind of U.S. local government as well.
 
 Legend for the tables below: **Same idea** lists fields that match in
-meaning, possibly under another name. **Only in Open States** is what this
-repository does not model. **Only here** is what Open States does not have.
+meaning, possibly under another name. **Only in Open States** is what `civic_schemas`
+does not model. **Only here** is what Open States does not have.
 
 ## Model-by-model mapping
 
@@ -54,7 +54,7 @@ Open States has no Division record; it names Divisions by OCD ID.
 | | |
 |---|---|
 | Same idea | `State.jurisdiction_id`, `name`, `url` = Jurisdiction `ocdid`, `name`, `url` |
-| Local governments | Open States accepts local Jurisdiction IDs of the form `ocd-jurisdiction/country:us/state:<st>/(place\|county):<name>/government`, the same IDs this repository generates for city and county governments |
+| Local governments | Open States accepts local Jurisdiction IDs of the form `ocd-jurisdiction/country:us/state:<st>/(place\|county):<name>/government`, the same IDs openstates/jurisdictions generates for city and county governments |
 | Only in Open States | `capital`, `capital_tz`, `unicameral` (derived here from the legislature's chambers) |
 | Only here | Every other kind of government (school systems, special districts, transit authorities), `administrative_levels`, `classification`, `contact_details`, `identifiers`, `governing_charter`, `relationships`, validity dates, `sourcing` |
 

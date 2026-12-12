@@ -39,8 +39,8 @@ IdentifierKey = tuple[str, str]
 class Identifiers(RootModel[dict[IdentifierKey, list[Identifier]]]):
     """External identifiers indexed by ``(authority, id_type)``.
 
-    Validates from and serializes to a flat list of ``Identifier`` so the
-    YAML shape is a list. A key may hold several entries (e.g. a division
+    Validates from and serializes to a flat list of ``Identifier``, so the
+    serialized shape is a list. A key may hold several entries (e.g. a division
     carrying two ``sldlst`` codes); entries sharing a key serialize
     together, in first-seen key order.
     """

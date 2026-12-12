@@ -111,8 +111,6 @@ class Geometry(CivicModel):
 class Division(Record, RelationshipHolder):
     """A geo-political division: an area, identified by an OCD Division id.
 
-    Populated by: this pipeline.
-
     The OCD ID is recommended but optional; without one, give the ``id``.
     Its OCD ID places it under one parent. ``relationships`` records how its
     area compares with other divisions' where the OCD ID cannot, e.g. a place

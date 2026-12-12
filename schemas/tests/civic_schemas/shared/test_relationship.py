@@ -5,7 +5,8 @@ import pytest
 from pydantic import Field, ValidationError
 
 from civic_schemas.division import Division
-from civic_schemas.election import Election
+from civic_schemas.election import Election, RetentionContest
+from civic_schemas.ids import generate_id
 from civic_schemas.jurisdiction import Jurisdiction
 from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
@@ -18,25 +19,30 @@ from civic_schemas.shared.relationship import (
     Relationship,
     RelationshipHolder,
     RelationshipType,
+    TargetModel,
     link_relationships,
     relationship_id,
 )
 
-DC_GOV = "ocd-jurisdiction/country:us/district:dc/government"
-ATLANTA = "ocd-division/country:us/state:ga/place:atlanta"
-FULTON = "ocd-division/country:us/state:ga/county:fulton"
-DEKALB = "ocd-division/country:us/state:ga/county:dekalb"
+DC_GOV = generate_id("ocd-jurisdiction/country:us/district:dc/government")
+ATLANTA_OCDID = "ocd-division/country:us/state:ga/place:atlanta"
+FULTON = generate_id("ocd-division/country:us/state:ga/county:fulton")
+DEKALB = generate_id("ocd-division/country:us/state:ga/county:dekalb")
 
 
 def _atlanta(**overrides) -> Division:
     fields = {
-        "ocdid": ATLANTA,
+        "ocdid": ATLANTA_OCDID,
         "country": "us",
         "display_name": "Atlanta",
         "created_at": "2026-01-01T00:00:00Z",
         "accurate_asof": "2026-01-01T00:00:00Z",
     }
     return Division(**{**fields, **overrides})
+
+
+def _overlaps(target) -> dict:
+    return {"relationship_type": "overlaps", "target_model": "Division", "target_id": target}
 
 
 def test_relationship_types() -> None:
@@ -84,88 +90,186 @@ def test_equals_is_documented_as_coextensive() -> None:
     assert "coextensive" in RelationshipType.__doc__
 
 
-def test_relationship_can_target_a_division() -> None:
-    relationship = Relationship(relationship_type="overlaps", target_division_id=FULTON)
+def test_target_models_are_the_package_models_with_an_id() -> None:
+    assert {model.value for model in TargetModel} == {
+        "Division",
+        "Jurisdiction",
+        "Organization",
+        "Post",
+        "LegislativeSession",
+        "Person",
+        "Membership",
+        "Election",
+        "CandidateContest",
+        "BallotMeasureContest",
+        "RetentionContest",
+        "PartyContest",
+        "Candidacy",
+        "ContestResult",
+        "Event",
+        "Motion",
+        "VoteEvent",
+        "Vote",
+        "Speech",
+    }
 
-    assert relationship.target == FULTON
+
+def test_every_target_model_is_a_package_model_with_an_id() -> None:
+    import civic_schemas.division
+    import civic_schemas.election
+    import civic_schemas.jurisdiction
+    import civic_schemas.membership
+    import civic_schemas.organization
+    import civic_schemas.person
+    import civic_schemas.post
+    import civic_schemas.proceedings
+
+    modules = [
+        civic_schemas.division,
+        civic_schemas.election,
+        civic_schemas.jurisdiction,
+        civic_schemas.membership,
+        civic_schemas.organization,
+        civic_schemas.person,
+        civic_schemas.post,
+        civic_schemas.proceedings,
+    ]
+    classes = {
+        name: getattr(module, name)
+        for module in modules
+        for name in dir(module)
+        if isinstance(getattr(module, name), type)
+    }
+    for target in TargetModel:
+        assert target.value in classes, target
+        assert "id" in classes[target.value].model_fields, target
 
 
-def test_target_division_must_be_a_division_ocdid() -> None:
-    with pytest.raises(ValidationError, match="ocd-division"):
-        Relationship(relationship_type="within", target_division_id=DC_GOV)
+def test_relationship_names_its_target_by_model_and_id() -> None:
+    target = uuid4()
+    relationship = Relationship(
+        relationship_type="funder", target_model="Organization", target_id=target
+    )
+
+    assert relationship.target_model is TargetModel.ORGANIZATION
+    assert relationship.target_id == target
+
+
+def test_target_model_accepts_the_model_class() -> None:
+    relationship = Relationship(
+        relationship_type="funder", target_model=Jurisdiction, target_id=DC_GOV
+    )
+
+    assert relationship.target_model is TargetModel.JURISDICTION
+
+
+def test_target_model_accepts_a_subclass_and_stores_the_package_name() -> None:
+    class MyJurisdiction(Jurisdiction):
+        pass
+
+    relationship = Relationship(
+        relationship_type="funder", target_model=MyJurisdiction, target_id=DC_GOV
+    )
+
+    assert relationship.target_model is TargetModel.JURISDICTION
+
+
+def test_target_model_keeps_a_package_subclass_name() -> None:
+    relationship = Relationship(
+        relationship_type="subject", target_model=RetentionContest, target_id=uuid4()
+    )
+
+    assert relationship.target_model is TargetModel.RETENTION_CONTEST
+
+
+def test_target_model_rejects_a_class_that_is_not_a_package_model() -> None:
+    class Bill:
+        pass
+
+    with pytest.raises(ValidationError, match="target_model"):
+        Relationship(relationship_type="funder", target_model=Bill, target_id=uuid4())
+
+
+def test_target_model_rejects_an_unknown_name() -> None:
+    with pytest.raises(ValidationError, match="target_model"):
+        Relationship(relationship_type="funder", target_model="Bill", target_id=uuid4())
+
+
+def test_target_id_must_be_a_uuid() -> None:
+    with pytest.raises(ValidationError, match="target_id"):
+        Relationship(
+            relationship_type="funder",
+            target_model="Jurisdiction",
+            target_id="ocd-jurisdiction/country:us/district:dc/government",
+        )
+
+
+@pytest.mark.parametrize("missing", ["target_model", "target_id"])
+def test_relationship_needs_a_target_model_and_id(missing: str) -> None:
+    fields = {"relationship_type": "funder", "target_model": "Organization", "target_id": uuid4()}
+    del fields[missing]
+
+    with pytest.raises(ValidationError, match=missing):
+        Relationship(**fields)
+
+
+def test_relationship_serializes_the_target_model_name() -> None:
+    relationship = Relationship(
+        relationship_type="funder", target_model=Organization, target_id=uuid4()
+    )
+    dumped = relationship.model_dump(mode="json")
+
+    assert dumped["target_model"] == "Organization"
+    assert Relationship.model_validate(dumped) == relationship
+
+
+def test_a_division_target_id_is_computed_from_its_ocd_id() -> None:
+    fulton = Division(
+        ocdid="ocd-division/country:us/state:ga/county:fulton",
+        country="us",
+        display_name="Fulton County",
+        created_at="2026-01-01T00:00:00Z",
+        accurate_asof="2026-01-01T00:00:00Z",
+    )
+
+    assert fulton.id == FULTON
 
 
 def test_a_spatial_role_needs_a_division_target() -> None:
-    with pytest.raises(ValidationError, match="target_division_id"):
-        Relationship(relationship_type="within", target_jurisdiction_id=DC_GOV)
+    with pytest.raises(ValidationError, match="Division"):
+        Relationship(relationship_type="within", target_model="Jurisdiction", target_id=DC_GOV)
 
 
 def test_a_division_target_needs_a_spatial_role() -> None:
     with pytest.raises(ValidationError, match="spatial"):
-        Relationship(relationship_type="funder", target_division_id=FULTON)
+        Relationship(relationship_type="funder", target_model="Division", target_id=FULTON)
 
 
-def test_a_jurisdiction_target_can_be_its_id() -> None:
-    target = uuid4()
-    relationship = Relationship(
-        relationship_type="funder", target_jurisdiction_id=str(target)
-    )
-    assert relationship.target_jurisdiction_id == target
-    assert relationship.target == str(target)
-
-
-def test_a_division_target_can_be_its_id() -> None:
-    target = uuid4()
-    relationship = Relationship(relationship_type="within", target_division_id=target)
-    assert relationship.target_division_id == target
-    assert relationship.target == str(target)
-
-
-def test_an_ocd_id_target_stays_a_string() -> None:
-    relationship = Relationship(relationship_type="funder", target_jurisdiction_id=DC_GOV)
-    assert relationship.target_jurisdiction_id == DC_GOV
-
-
-def test_a_target_that_is_neither_an_ocd_id_nor_a_uuid_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        Relationship(relationship_type="funder", target_jurisdiction_id="dc-government")
-
-
-def test_an_id_target_round_trips() -> None:
-    relationship = Relationship(relationship_type="within", target_division_id=uuid4())
-    restored = Relationship.model_validate(relationship.model_dump(mode="json"))
-    assert restored == relationship
-
-
-def test_a_record_cannot_target_itself_by_id() -> None:
+def test_a_record_cannot_target_itself() -> None:
     own_id = uuid4()
     with pytest.raises(ValidationError, match="itself"):
-        _atlanta(
-            id=own_id,
-            relationships=[{"relationship_type": "within", "target_division_id": own_id}],
-        )
-
-
-def test_a_division_in_two_counties_overlaps_each() -> None:
-    atlanta = _atlanta(
-        relationships=[
-            {"relationship_type": "overlaps", "target_division_id": FULTON},
-            {"relationship_type": "overlaps", "target_division_id": DEKALB},
-        ]
-    )
-
-    assert [r.target for r in atlanta.relationships] == [FULTON, DEKALB]
-    assert atlanta.relationships[0].id == relationship_id(atlanta.id, "overlaps", FULTON)
-
-
-def test_a_division_records_only_spatial_roles() -> None:
-    with pytest.raises(ValidationError, match="spatial|cannot record"):
-        _atlanta(relationships=[{"relationship_type": "member_of", "target_division_id": FULTON}])
+        _atlanta(id=own_id, relationships=[_overlaps(own_id)])
 
 
 def test_a_division_cannot_relate_to_itself() -> None:
     with pytest.raises(ValidationError, match="itself"):
-        _atlanta(relationships=[{"relationship_type": "equals", "target_division_id": ATLANTA}])
+        _atlanta(relationships=[_overlaps(generate_id(ATLANTA_OCDID))])
+
+
+def test_a_division_in_two_counties_overlaps_each() -> None:
+    atlanta = _atlanta(relationships=[_overlaps(FULTON), _overlaps(DEKALB)])
+
+    assert [r.target_id for r in atlanta.relationships] == [FULTON, DEKALB]
+    assert atlanta.relationships[0].id == relationship_id(atlanta.id, "overlaps", FULTON)
+
+
+def test_a_division_records_only_spatial_roles() -> None:
+    with pytest.raises(ValidationError, match="cannot record"):
+        _atlanta(
+            relationships=[
+                {"relationship_type": "member_of", "target_model": "Organization", "target_id": uuid4()}
+            ]
+        )
 
 
 def test_a_jurisdiction_cannot_record_a_spatial_role() -> None:
@@ -176,7 +280,7 @@ def test_a_jurisdiction_cannot_record_a_spatial_role() -> None:
             classification="government",
             created_at="2026-01-01T00:00:00Z",
             accurate_asof="2026-01-01T00:00:00Z",
-            relationships=[{"relationship_type": "overlaps", "target_division_id": FULTON}],
+            relationships=[_overlaps(FULTON)],
         )
 
 
@@ -220,17 +324,21 @@ def test_an_application_adds_relationships_to_its_own_subclass() -> None:
         name="Jane Doe",
         legal_name="Jane Marie Doe",
         id_state="wa",
-        relationships=[{"relationship_type": "member_of", "target_organization_id": council}],
+        relationships=[
+            {"relationship_type": "member_of", "target_model": "Organization", "target_id": council}
+        ],
     )
 
-    assert person.relationships[0].id == relationship_id(person.id, "member_of", str(council))
+    assert person.relationships[0].id == relationship_id(person.id, "member_of", council)
     with pytest.raises(ValidationError, match="cannot record a 'funder'"):
         MyPerson(
             created_at="2026-01-01T00:00:00Z",
             name="Jane Doe",
             legal_name="Jane Marie Doe",
             id_state="wa",
-            relationships=[{"relationship_type": "funder", "target_organization_id": council}],
+            relationships=[
+                {"relationship_type": "funder", "target_model": "Organization", "target_id": council}
+            ],
         )
 
 
@@ -251,10 +359,26 @@ def test_an_application_adds_its_own_relationship_type() -> None:
         classification="government",
         created_at="2026-01-01T00:00:00Z",
         accurate_asof="2026-01-01T00:00:00Z",
-        relationships=[{"relationship_type": "contractor", "target_organization_id": uuid4()}],
+        relationships=[
+            {"relationship_type": "contractor", "target_model": "Organization", "target_id": uuid4()}
+        ],
     )
 
     assert city.relationships[0].relationship_type is MyRelationshipType.CONTRACTOR
+
+
+def test_an_application_adds_its_own_target_model() -> None:
+    class MyTargetModel(str, Enum):
+        BILL = "Bill"
+
+    class MyRelationship(Relationship):
+        target_model: TargetModel | MyTargetModel
+
+    relationship = MyRelationship(
+        relationship_type="subject", target_model="Bill", target_id=uuid4()
+    )
+
+    assert relationship.target_model is MyTargetModel.BILL
 
 
 def test_a_relationship_holder_must_declare_the_field() -> None:
@@ -264,75 +388,17 @@ def test_a_relationship_holder_must_declare_the_field() -> None:
             relationship_roles = frozenset({RelationshipType.MEMBER_OF})
 
 
-def test_relationship_can_target_a_person() -> None:
-    speaker = uuid4()
-    relationship = Relationship(relationship_type="speaker", target_person_id=speaker)
-    assert relationship.target == str(speaker)
-
-
-def test_link_relationships_rejects_a_role_the_holder_cannot_record() -> None:
-    relationships = [
-        Relationship(relationship_type="speaker", target_person_id=uuid4())
-    ]
-    with pytest.raises(ValueError, match="cannot record a 'speaker'"):
-        link_relationships(
-            relationships,
-            uuid4(),
-            own_keys=set(),
-            name="ANC 1A",
-            allowed=GOVERNMENT_ROLES,
-        )
-
-
-def test_a_government_can_be_a_member_of_another_body() -> None:
-    council_of_governments = uuid4()
-    relationship = Relationship(
-        relationship_type="member_of", target_organization_id=council_of_governments
-    )
-
-    assert relationship.relationship_type is RelationshipType.MEMBER_OF
-    assert relationship.target == str(council_of_governments)
-
-
-def test_relationship_targets_a_jurisdiction_or_an_organization() -> None:
-    council = uuid4()
-    by_org = Relationship(relationship_type="funder", target_organization_id=council)
-    by_jurisdiction = Relationship(
-        relationship_type="legislative_authority", target_jurisdiction_id=DC_GOV
-    )
-
-    assert by_org.target == str(council)
-    assert by_jurisdiction.target == DC_GOV
-
-
-@pytest.mark.parametrize(
-    "targets",
-    [{}, {"target_organization_id": uuid4(), "target_jurisdiction_id": DC_GOV}],
-    ids=["no target", "two targets"],
-)
-def test_relationship_needs_exactly_one_target(targets: dict) -> None:
-    with pytest.raises(ValidationError, match="exactly one"):
-        Relationship(relationship_type="funder", **targets)
-
-
-def test_target_jurisdiction_must_be_a_jurisdiction_ocdid() -> None:
-    with pytest.raises(ValidationError, match="ocd-jurisdiction"):
-        Relationship(
-            relationship_type="funder",
-            target_jurisdiction_id="ocd-division/country:us/district:dc",
-        )
-
-
 def test_relationship_rejects_unknown_types() -> None:
     with pytest.raises(ValidationError):
-        Relationship(relationship_type="auditor", target_jurisdiction_id=DC_GOV)
+        Relationship(relationship_type="auditor", target_model="Jurisdiction", target_id=DC_GOV)
 
 
 def test_relationship_validity_window() -> None:
     with pytest.raises(ValidationError, match="valid_to"):
         Relationship(
             relationship_type="funder",
-            target_jurisdiction_id=DC_GOV,
+            target_model="Jurisdiction",
+            target_id=DC_GOV,
             valid_from="2020-01-01T00:00:00Z",
             valid_to="2013-01-01T00:00:00Z",
         )
@@ -340,7 +406,7 @@ def test_relationship_validity_window() -> None:
 
 def test_relationship_keeps_unknown_fields() -> None:
     relationship = Relationship(
-        relationship_type="funder", target_jurisdiction_id=DC_GOV, weight=1
+        relationship_type="funder", target_model="Jurisdiction", target_id=DC_GOV, weight=1
     )
 
     assert relationship.model_dump()["weight"] == 1
@@ -353,35 +419,39 @@ def test_relationship_id_depends_on_holder_type_and_target() -> None:
     assert base == relationship_id(holder, "funder", DC_GOV)
     assert base != relationship_id(uuid4(), "funder", DC_GOV)
     assert base != relationship_id(holder, "legislative_authority", DC_GOV)
-    assert base != relationship_id(holder, "funder", str(uuid4()))
+    assert base != relationship_id(holder, "funder", uuid4())
+
+
+def _funder(target) -> Relationship:
+    return Relationship(relationship_type="funder", target_model="Organization", target_id=target)
 
 
 def test_link_relationships_fills_ids() -> None:
     holder = uuid4()
     council = uuid4()
+    relationships = [_funder(council)]
+
+    link_relationships(relationships, holder, name="ANC 1A", allowed=GOVERNMENT_ROLES)
+
+    assert relationships[0].id == relationship_id(holder, "funder", council)
+
+
+def test_link_relationships_rejects_a_role_the_holder_cannot_record() -> None:
     relationships = [
-        Relationship(relationship_type="funder", target_organization_id=council)
+        Relationship(relationship_type="speaker", target_model="Person", target_id=uuid4())
     ]
-
-    link_relationships(relationships, holder, own_keys={str(holder)}, name="ANC 1A", allowed=GOVERNMENT_ROLES)
-
-    assert relationships[0].id == relationship_id(holder, "funder", str(council))
+    with pytest.raises(ValueError, match="cannot record a 'speaker'"):
+        link_relationships(relationships, uuid4(), name="ANC 1A", allowed=GOVERNMENT_ROLES)
 
 
 def test_link_relationships_rejects_a_duplicate() -> None:
     council = uuid4()
-    relationships = [
-        Relationship(relationship_type="funder", target_organization_id=council),
-        Relationship(relationship_type="funder", target_organization_id=council),
-    ]
+    relationships = [_funder(council), _funder(council)]
     with pytest.raises(ValueError, match="more than one"):
-        link_relationships(relationships, uuid4(), own_keys=set(), name="ANC 1A", allowed=GOVERNMENT_ROLES)
+        link_relationships(relationships, uuid4(), name="ANC 1A", allowed=GOVERNMENT_ROLES)
 
 
 def test_link_relationships_rejects_the_holder_as_target() -> None:
     holder = uuid4()
-    relationships = [
-        Relationship(relationship_type="funder", target_organization_id=holder)
-    ]
     with pytest.raises(ValueError, match="itself"):
-        link_relationships(relationships, holder, own_keys={str(holder)}, name="X", allowed=GOVERNMENT_ROLES)
+        link_relationships([_funder(holder)], holder, name="X", allowed=GOVERNMENT_ROLES)

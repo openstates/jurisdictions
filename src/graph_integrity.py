@@ -16,6 +16,7 @@ from civic_schemas.membership import Membership
 from civic_schemas.person import Person
 from civic_schemas.proceedings import Event
 from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.relationship import TargetModel
 from src.admin_levels import (
     governing_level,
     jurisdiction_division_ocdid,
@@ -353,15 +354,19 @@ def _check_relationships(
     persons: list[Person],
     records: list[BaseModel],
 ) -> list[IntegrityIssue]:
-    """Relationships whose target Jurisdiction, Organization, or Person is not in the corpus."""
+    """Relationships whose target Jurisdiction, Organization, or Person is not in the corpus.
+
+    A target is found by its model and id; an id that belongs to a record of
+    another model is missing.
+    """
     all_organizations = [
         *(org for j in jurisdictions for org in j.organizations or []),
         *organizations,
     ]
     targets = (
-        {j.ocdid for j in jurisdictions}
-        | {str(org.id) for org in all_organizations}
-        | {str(person.id) for person in persons}
+        {(TargetModel.JURISDICTION, j.id) for j in jurisdictions}
+        | {(TargetModel.ORGANIZATION, org.id) for org in all_organizations}
+        | {(TargetModel.PERSON, person.id) for person in persons}
     )
     holders: list[tuple[str, BaseModel]] = (
         [(j.ocdid, j) for j in jurisdictions]
@@ -372,11 +377,11 @@ def _check_relationships(
         IntegrityIssue(
             kind=IssueKind.MISSING_RELATIONSHIP_TARGET,
             record_id=key,
-            reference=relationship.target,
+            reference=str(relationship.target_id),
         )
         for key, holder in holders
         for relationship in holder.relationships
-        if relationship.target not in targets
+        if (relationship.target_model, relationship.target_id) not in targets
     ]
 
 

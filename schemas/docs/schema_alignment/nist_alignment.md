@@ -1,8 +1,8 @@
 # NIST Election Results Format Alignment
 
-How this repository's models map to the NIST **Election Results Common Data
+How the `civic_schemas` models map to the NIST **Election Results Common Data
 Format** (SP 1500-100, version 2), and what each side has that the other does
-not. Record schemas are described in [SCHEMAS.md](../../../SCHEMAS.md).
+not. The models and the fields that link them are mapped in [How the models relate](../model_relationships.md).
 
 Compared against the version 2 JSON schema:
 [NIST_V2_election_results_reporting.json](https://raw.githubusercontent.com/usnistgov/ElectionResultsReporting/version2/NIST_V2_election_results_reporting.json).
@@ -29,7 +29,7 @@ their Open Civic Data and Popolo names.
 
 Legend for the tables below: **bold** = required in NIST. **Same idea**
 lists attributes that match in meaning, possibly under another name. **Only
-in NIST** is what this repository does not model. **Only here** is what NIST
+in NIST** is what `civic_schemas` does not model. **Only here** is what NIST
 does not have.
 
 ## Model-by-model mapping

@@ -129,8 +129,8 @@ def _level_from_civic_name(value: Any) -> Any:
     return value
 
 
-#: Field type for an AdministrativeLevel stored in YAML: written as its Civic
-#: name (e.g. ``locality``) and read back from it.
+#: Field type for a serialized AdministrativeLevel: written as its Civic name
+#: (e.g. ``locality``) and read back from it.
 AdministrativeLevelName = Annotated[
     AdministrativeLevel,
     BeforeValidator(_level_from_civic_name),
@@ -143,8 +143,8 @@ class DivisionClassificationEnum(str, Enum):
 
     Covers every leaf type in the national OCD master file
     (``ocd-division-ids/identifiers/country-us.csv``), plus types used by
-    per-state local-government files and this project (``cdp``,
-    ``subdivision``, ``regional``, ``special_district``,
+    its per-state local-government files and by openstates/jurisdictions
+    (``cdp``, ``subdivision``, ``regional``, ``special_district``,
     ``special_purpose_district``).
     """
 

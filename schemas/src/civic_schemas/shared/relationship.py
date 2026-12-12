@@ -1,10 +1,11 @@
-"""Typed links from a record to a Division, Jurisdiction, Organization, or Person.
+"""Typed links from a record to any other ``civic_schemas`` record.
 
 A Relationship records a connection that a parent-child hierarchy does not
 capture: a government or body that governs, funds, or shapes another, how two
 Divisions' areas compare, or a sponsor, speaker, or attendee of an Event.
-Each names the target's role. ``RelationshipHolder`` gives a record its
-``relationships`` list and the roles it may hold.
+Each names its target by model and id, and names the target's role.
+``RelationshipHolder`` gives a record its ``relationships`` list and the roles
+it may hold.
 """
 
 from datetime import datetime
@@ -16,7 +17,6 @@ from pydantic import Field, field_validator, model_validator
 
 from civic_schemas.ids import generate_id
 from civic_schemas.shared.base import CivicModel
-from civic_schemas.shared.ocdid import OCDIdStr, get_ocdid_type
 
 
 class RelationshipType(str, Enum):
@@ -88,14 +88,55 @@ SPATIAL_ROLES = frozenset(
 )
 
 
-def relationship_id(holder_id: UUID, relationship_type: str, target: str) -> UUID:
+class TargetModel(str, Enum):
+    """The ``civic_schemas`` models a relationship can target: every model with an ``id``.
+
+    Each value is the model's class name.
+    """
+
+    DIVISION = "Division"
+    JURISDICTION = "Jurisdiction"
+    ORGANIZATION = "Organization"
+    POST = "Post"
+    LEGISLATIVE_SESSION = "LegislativeSession"
+    PERSON = "Person"
+    MEMBERSHIP = "Membership"
+    ELECTION = "Election"
+    CANDIDATE_CONTEST = "CandidateContest"
+    BALLOT_MEASURE_CONTEST = "BallotMeasureContest"
+    RETENTION_CONTEST = "RetentionContest"
+    PARTY_CONTEST = "PartyContest"
+    CANDIDACY = "Candidacy"
+    CONTEST_RESULT = "ContestResult"
+    EVENT = "Event"
+    MOTION = "Motion"
+    VOTE_EVENT = "VoteEvent"
+    VOTE = "Vote"
+    SPEECH = "Speech"
+
+
+def target_model_name(model: type) -> str:
+    """The ``TargetModel`` value for a model class, or for an application's subclass of one."""
+    names = {target.value for target in TargetModel}
+    for cls in model.__mro__:
+        if cls.__module__.startswith("civic_schemas.") and cls.__name__ in names:
+            return cls.__name__
+    raise ValueError(f"{model.__name__} is not a civic_schemas model a relationship can target")
+
+
+def relationship_id(holder_id: UUID, relationship_type: str, target_id: UUID) -> UUID:
     """UUID5 for a relationship, derived from its holder, type, and target."""
 
-    return generate_id(f"{holder_id}/relationship:{relationship_type}:{target}")
+    return generate_id(f"{holder_id}/relationship:{relationship_type}:{target_id}")
 
 
 class Relationship(CivicModel):
-    """A link from a record to a Division, Jurisdiction, Organization, or Person, naming the target's role.
+    """A link from a record to any other ``civic_schemas`` record, naming the target's role.
+
+    The target is named by its model (``target_model``) and its ``id``
+    (``target_id``). A Division's or Jurisdiction's ``id`` is derived from
+    its OCD ID, so an application that knows the target's OCD ID can compute
+    its ``target_id``.
 
     On a Jurisdiction or Organization: a government or body that governs,
     funds, or shapes it (``GOVERNMENT_ROLES``). On an Event: a host, sponsor,
@@ -103,8 +144,6 @@ class Relationship(CivicModel):
     Division: how its area compares with another Division's
     (``SPATIAL_ROLES``); a spatial role always targets a Division, and only a
     spatial role does.
-
-    Populated by: this pipeline.
 
     Stored only on the record it describes: the target's own record does not
     list it back. The type names the target's role, e.g. a council that is the
@@ -118,26 +157,16 @@ class Relationship(CivicModel):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the holder's id, relationship_type, and target. Derived by the holder when omitted.",
+        description="UUID5 derived from the holder's id, relationship_type, and target_id. Derived by the holder when omitted.",
     )
     relationship_type: RelationshipType = Field(
         description="The target's role toward the holder. See RelationshipType."
     )
-    target_jurisdiction_id: OCDIdStr | UUID | None = Field(
-        default=None,
-        description="The target when it is a whole government (a Jurisdiction): its OCD ID, or its id when it has no OCD ID.",
+    target_model: TargetModel = Field(
+        description="The target's model, e.g. 'Jurisdiction'. Accepts the model class, or an application's subclass of it, and stores the package model's name. See TargetModel."
     )
-    target_organization_id: UUID | None = Field(
-        default=None,
-        description="id of the target when it is one Organization.",
-    )
-    target_person_id: UUID | None = Field(
-        default=None,
-        description="id of the target when it is a Person, e.g. an event's speaker.",
-    )
-    target_division_id: OCDIdStr | UUID | None = Field(
-        default=None,
-        description="The target when it is a Division, for a spatial relationship: its OCD ID, or its id when it has no OCD ID.",
+    target_id: UUID = Field(
+        description="The target's id. For a Division or Jurisdiction, the UUID5 derived from its OCD ID."
     )
     description: str | None = Field(
         default=None,
@@ -151,44 +180,25 @@ class Relationship(CivicModel):
         default=None, description="Date the relationship ended. None while active."
     )
 
-    @field_validator("target_jurisdiction_id")
+    @field_validator("target_model", mode="before")
     @classmethod
-    def target_is_a_jurisdiction(cls, value: str | UUID | None) -> str | UUID | None:
-        if isinstance(value, str) and get_ocdid_type(value) != "ocd-jurisdiction":
-            raise ValueError(
-                "target_jurisdiction_id must use the 'ocd-jurisdiction' prefix"
-            )
-        return value
-
-    @field_validator("target_division_id")
-    @classmethod
-    def target_is_a_division(cls, value: str | UUID | None) -> str | UUID | None:
-        if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
-            raise ValueError("target_division_id must use the 'ocd-division' prefix")
+    def name_the_target_model(cls, value: Any) -> Any:
+        if isinstance(value, type) and not issubclass(value, Enum):
+            return target_model_name(value)
         return value
 
     @model_validator(mode="after")
     def check_target_and_window(self) -> "Relationship":
-        targets = [
-            self.target_jurisdiction_id,
-            self.target_organization_id,
-            self.target_person_id,
-            self.target_division_id,
-        ]
-        if sum(target is not None for target in targets) != 1:
-            raise ValueError(
-                "A relationship needs exactly one of target_jurisdiction_id, "
-                "target_organization_id, target_person_id, and target_division_id"
-            )
         spatial = self.relationship_type in SPATIAL_ROLES
-        if spatial and self.target_division_id is None:
+        division = self.target_model == TargetModel.DIVISION
+        if spatial and not division:
             raise ValueError(
                 f"A {self.relationship_type.value!r} relationship compares two "
-                "areas and needs target_division_id"
+                "areas and needs a Division target"
             )
-        if self.target_division_id is not None and not spatial:
+        if division and not spatial:
             raise ValueError(
-                "target_division_id is only for spatial relationships: "
+                "A Division target is only for spatial relationships: "
                 + ", ".join(sorted(role.value for role in SPATIAL_ROLES))
             )
         if (
@@ -199,50 +209,38 @@ class Relationship(CivicModel):
             raise ValueError("valid_to cannot be before valid_from")
         return self
 
-    @property
-    def target(self) -> str:
-        """The target's key: its OCD ID or id, as a string."""
-        return str(
-            self.target_jurisdiction_id
-            or self.target_division_id
-            or self.target_organization_id
-            or self.target_person_id
-        )
-
 
 def link_relationships(
     relationships: list[Relationship],
     holder_id: UUID,
     *,
-    own_keys: set[str],
     name: str,
     allowed: frozenset[Enum],
 ) -> None:
     """Fill each relationship's id from its holder and check the list.
 
-    ``own_keys`` are the holder's own keys (its id, and its OCD ID for a
-    Division or Jurisdiction); a relationship may not target them.
-    ``allowed`` is the set of roles this kind of holder can record.
+    A relationship may not target its holder. ``allowed`` is the set of roles
+    this kind of holder can record.
     """
-    seen: set[tuple[Enum, str]] = set()
+    seen: set[tuple[Enum, UUID]] = set()
     for relationship in relationships:
         if relationship.relationship_type not in allowed:
             raise ValueError(
                 f"{name!r} cannot record a "
                 f"{relationship.relationship_type.value!r} relationship"
             )
-        if relationship.target in own_keys:
+        if relationship.target_id == holder_id:
             raise ValueError(f"{name!r} has a relationship with itself")
-        key = (relationship.relationship_type, relationship.target)
+        key = (relationship.relationship_type, relationship.target_id)
         if key in seen:
             raise ValueError(
                 f"{name!r} has more than one {relationship.relationship_type.value!r} "
-                f"relationship with {relationship.target}"
+                f"relationship with {relationship.target_id}"
             )
         seen.add(key)
         if relationship.id is None:
             relationship.id = relationship_id(
-                holder_id, relationship.relationship_type.value, relationship.target
+                holder_id, relationship.relationship_type.value, relationship.target_id
             )
 
 
@@ -265,7 +263,8 @@ class RelationshipHolder(CivicModel):
     To record a role the package does not define, subclass ``Relationship``
     with a ``relationship_type`` that also accepts your own Enum, re-declare
     ``relationships`` with that subclass, and add your roles to
-    ``relationship_roles``.
+    ``relationship_roles``. To target a model of your own, do the same with
+    ``target_model``.
     """
 
     relationship_roles: ClassVar[frozenset[Enum]] = frozenset()
@@ -279,20 +278,11 @@ class RelationshipHolder(CivicModel):
                 "relationships field"
             )
 
-    def relationship_keys(self) -> set[str]:
-        """The holder's own keys, which a relationship may not target: its id and OCD ID."""
-        keys = {str(getattr(self, "id", None))}
-        ocdid = getattr(self, "ocdid", None)
-        if ocdid is not None:
-            keys.add(ocdid)
-        return keys
-
     def link_own_relationships(self) -> None:
         """Fill relationship ids from this record's id and check the list."""
         link_relationships(
             self.relationships,  # type: ignore[attr-defined]
             self.id,  # type: ignore[attr-defined]
-            own_keys=self.relationship_keys(),
             name=getattr(self, "name", None)
             or getattr(self, "display_name", None)
             or str(getattr(self, "id", None)),

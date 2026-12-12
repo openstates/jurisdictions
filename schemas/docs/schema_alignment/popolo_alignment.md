@@ -1,10 +1,10 @@
 # Popolo Alignment
 
-How this repository's models map to the [Popolo specification](https://www.popoloproject.com/specs/),
+How the `civic_schemas` models map to the [Popolo specification](https://www.popoloproject.com/specs/),
 and what each side has that the other does not. Open Civic Data uses Popolo
 for people and organizations, so these models also match Open States (see
-[openstates_alignment.md](openstates_alignment.md)). Record schemas are
-described in [SCHEMAS.md](../../../SCHEMAS.md).
+[openstates_alignment.md](openstates_alignment.md)). The models and the fields
+that link them are mapped in [How the models relate](../model_relationships.md).
 
 ## Summary
 
@@ -16,7 +16,7 @@ described in [SCHEMAS.md](../../../SCHEMAS.md).
 - **Identifiers.** Popolo's `identifiers` list of `{scheme, identifier}` is
   an `Identifiers` map here, keyed by authority and ID type.
 - **IDs.** Record IDs are deterministic UUID5 values; see
-  [SCHEMAS.md](../../../SCHEMAS.md#record-ids-and-filenames).
+  [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id).
 - **Structure.** Each record is stored in its own file and points to its
   parent (`Post.organization_id`, `Organization.parent_id`). Parents do not
   list their children.
@@ -25,8 +25,8 @@ described in [SCHEMAS.md](../../../SCHEMAS.md).
 - **Areas.** Popolo's Area is a Division here, identified by OCD ID.
 
 Legend for the tables below: **Same idea** lists fields that match in
-meaning, possibly under another name. **Only in Popolo** is what this
-repository does not model. **Only here** is what Popolo does not have.
+meaning, possibly under another name. **Only in Popolo** is what `civic_schemas`
+does not model. **Only here** is what Popolo does not have.
 
 ## Models derived from Popolo
 

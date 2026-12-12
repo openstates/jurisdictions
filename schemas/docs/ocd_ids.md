@@ -105,11 +105,27 @@ ocd-jurisdiction/country:us/state:ca/place:los_angeles/government
 A Division's `country` must match its OCD ID, and a Jurisdiction's
 `classification` must match its suffix.
 
+Every OCD ID is lowercase, with no spaces, and its parts are separated by
+`/`. The models check each part using the characters
+[OCDEP 2](https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/proposals/0002.rst)
+allows:
+
+| Part | Example | Allowed characters |
+|---|---|---|
+| Prefix | `ocd-division`, `ocd-jurisdiction` | One of the two |
+| Segment type | `country`, `council_district` | Lowercase letters, `-`, `_` |
+| Segment id | `us`, `los_angeles`, `1` | Lowercase letters, digits, `.`, `-`, `_`, `~` |
+| Jurisdiction classification | `government`, `school_system` | Lowercase letters, `-`, `_` |
+
+Letters may be any lowercase Unicode letter, so accented names keep their
+accents. Under OCDEP 2 the first segment is `country:` followed by an
+ISO 3166-1 alpha-2 code (`us`).
+
 A `place:` segment names an incorporated place (a city, town, or village), as
 `state:<st>/place:<name>`, or a town or township that is a county
 subdivision, as `state:<st>/county:<county>/place:<name>`. A census-designated
-place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See
-[What is a place?](../../FAQ.md#what-is-a-place) and the Census Bureau's
+place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See the
+Census Bureau's
 [Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
 
 ## Fields that hold an OCD ID
@@ -123,13 +139,18 @@ place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See
 | `Post.division_id` | the district a seat represents |
 | `Election.division_id`, contest `division_id` | the Division voting |
 | `ContestResult.division_id` | the reporting unit |
-| `Relationship.target_jurisdiction_id`, `Relationship.target_division_id` | the target of a relationship |
 | `Organizer.jurisdiction_id` | a Jurisdiction running an Event |
 
 All are optional. Each holds the target's OCD ID, or its `id` when it has no
 OCD ID. A field that holds a Division OCD ID rejects a Jurisdiction OCD ID,
 and the reverse. Give the OCD ID when the target has one, so that other
 applications can resolve the link.
+
+A Relationship is the exception: it names any target by `target_model` and
+`target_id`, the target's `id`. To target a Division or Jurisdiction, use
+`civic_schemas.ids.generate_id(ocdid)`, which gives the `id` derived from its
+OCD ID (see
+[Relationships](how_to_use_this_package.md#relationships-edges-between-governments)).
 
 ## Parsing: `OCDIdParsed`
 
@@ -309,7 +330,8 @@ taken from Open Civic Data:
 - **Every record and link has an OCD ID.** Every Division and Jurisdiction it
   publishes has an OCD ID, and every link from one of its records to a
   Division or Jurisdiction is an OCD ID, including the `division_id` on every
-  district seat.
+  district seat. Relationships are the exception: they name their target by
+  its `id`, which for a Division or Jurisdiction is derived from its OCD ID.
 
 ### Other OCD IDs
 

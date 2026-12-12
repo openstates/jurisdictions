@@ -37,7 +37,7 @@ class Source(CivicModel):
     """Provenance for a dataset or document cited by a record.
 
     A Source describes *observation time* — when the cited dataset was
-    published and when this pipeline retrieved it. It never describes
+    published and when it was retrieved. It never describes
     real-world validity time; that belongs to the owning record
     (``valid_from`` / ``valid_to`` on Geometry, Division and Jurisdiction).
     Everything here is mutable provenance and does not feed
@@ -76,7 +76,7 @@ class Source(CivicModel):
     )
     retrieval_date: datetime | None = Field(
         default=None,
-        description="When this pipeline retrieved the data from the source.",
+        description="When the data was retrieved from the source.",
     )
 
     @property

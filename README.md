@@ -21,7 +21,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 | Purpose | Start Here |
 |---------|-----------|
 | 🚀 **Getting Started** | [Quickstart](#quickstart-new-contributor) • [Requirements](#requirements) • [Installation](#installation) |
-| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Schemas](SCHEMAS.md) • [Model Relationships](docs/data_model_relationships.md) |
+| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Schemas](SCHEMAS.md) • [Model Relationships](schemas/docs/model_relationships.md) |
 | 🤝 **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) • [Ways to Contribute](#ways-to-contribute) • [Making Code Changes](#making-code-changes) |
 | 🔧 **Advanced Topics** | [Using DuckDB](#using-duckdb) • [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
 
@@ -33,7 +33,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 
 For complete conceptual explanations and FAQ, see **[FAQ.md](FAQ.md)**.
 
-For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)** and **[docs/data_model_relationships.md](docs/data_model_relationships.md)** for a visual overview.
+For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)** and **[schemas/docs/model_relationships.md](schemas/docs/model_relationships.md)** for a visual overview.
 
 ## What This Repo Contains
 - The data models as a standalone package, `civic_schemas`, under `schemas/` (see [schemas/README.md](schemas/README.md))
@@ -374,7 +374,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 - **Getting started:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to contribute code, data, and improvements
 - **Conceptual Q&A:** [`FAQ.md`](FAQ.md) - Understanding [divisions](FAQ.md#what-is-a-division), [jurisdictions](FAQ.md#what-is-a-jurisdiction), [places](FAQ.md#what-is-a-place), and governance
 - **Schemas:** [`SCHEMAS.md`](SCHEMAS.md) - Technical details on [Division](SCHEMAS.md#division-model), [Jurisdiction](SCHEMAS.md#jurisdiction-model), [OCDID](schemas/docs/ocd_ids.md), and data structures
-- **Model relationships:** [`docs/data_model_relationships.md`](docs/data_model_relationships.md) - Visual map and detailed connections
+- **Model relationships:** [`schemas/docs/model_relationships.md`](schemas/docs/model_relationships.md) - Visual map and detailed connections
 - Agent and semi-autonomous workflow rules: `AGENTS.md`
 - Pre-commit checklist: `ai_tools/system/pre-commit-checks.instruction.md`
 - UV setup details and migration notes: `docs/setup_uv.md`

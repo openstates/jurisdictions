@@ -124,7 +124,7 @@ For contributions that change **only YAML files** in safe paths:
 - **[README.md](README.md)** - Project overview and quick start
 - **[FAQ.md](FAQ.md)** - Conceptual questions (What's a division? What's a jurisdiction? Why both?)
 - **[SCHEMAS.md](SCHEMAS.md)** - Technical data model definitions with field-level details
-- **[docs/data_model_relationships.md](docs/data_model_relationships.md)** - Visual overview of how models connect
+- **[schemas/docs/model_relationships.md](schemas/docs/model_relationships.md)** - Visual overview of how models connect
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - This file: how to contribute (code, data, improvements)
 - **`docs/`** - Technical deep dives (OCD ID format, YAML structure, pipeline details)
 

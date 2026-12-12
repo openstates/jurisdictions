@@ -7,13 +7,21 @@ models. The package is built for mapping your data to these models and back,
 so that two applications that both map to `civic_schemas` can exchange records
 without a custom integration between them.
 
+The models are detailed, and some have many fields. You do not need to use
+them all: fill the fields your data has and leave the rest out. Mapping your
+data to a model is a good task to hand to an AI agent. Point it at your
+models and the `civic_schemas` model you want to exchange, and have it write
+the mapping code with you.
+
 This guide covers the fields that make that exchange work, how stable record
 ids are built, how subclassing works, how record timestamps are used, the
 Pydantic helpers every model has, where your mapping code goes, how to record
 relationships that are not a simple hierarchy, how the models line up with
 schema.org, and how to make the models stricter for your own application.
-Field-by-field documentation is in [SCHEMAS.md](../../SCHEMAS.md); mappings to
-other standards are in [schema_alignment/](schema_alignment/).
+[How the models relate](model_relationships.md) maps the models and the
+fields that link them. Each field is described in its model's field
+descriptions; mappings to other standards are in
+[schema_alignment/](schema_alignment/).
 
 ## Fields for interoperability
 
@@ -764,11 +772,23 @@ without one being the parent of the other, and a place can lie in more than
 one county. `relationships` records those connections as edges: each entry
 names one target and the target's role.
 
-| Record | Records edges to | Roles |
+| Record | Records edges to, for example | Roles |
 |---|---|---|
-| Jurisdiction, Organization | a Jurisdiction (by OCD ID, or by id when it has none), an Organization or a Person (by id) | the authority roles below |
-| Event | a Jurisdiction, an Organization or a Person | the Event roles below |
-| Division | another Division (by OCD ID, or by id when it has none) | the spatial roles below |
+| Jurisdiction, Organization | a Jurisdiction, an Organization, or a Person | the authority roles below |
+| Event | a Jurisdiction, an Organization, a Person, or a Motion | the Event roles below |
+| Division | another Division | the spatial roles below |
+
+A relationship can target any `civic_schemas` record, named by two fields:
+
+- **`target_model`**: the target's model, a `TargetModel` value. Those are
+  the names of the models that have an `id`: `"Jurisdiction"`,
+  `"Organization"`, `"Person"`, `"Division"`, `"Event"`, `"Motion"`, and so
+  on. You can also pass the class itself, `target_model=Jurisdiction`, or
+  your own subclass of it; the package model's name is stored.
+- **`target_id`**: the target's `id`. A Division's or Jurisdiction's `id` is
+  derived from its OCD ID, so `civic_schemas.ids.generate_id(ocdid)` gives
+  it without loading the record (see
+  [Stable ids](#stable-ids-the-same-record-gets-the-same-id)).
 
 Marin City, California shows why. Marin City is a census-designated place in
 Marin County: an unincorporated community with no city government.
@@ -788,6 +808,7 @@ Marin County: an unincorporated community with no city government.
   Relationship on the district's record:
 
 ```python
+from civic_schemas.ids import generate_id
 from civic_schemas.jurisdiction import Jurisdiction
 
 csd = Jurisdiction.model_validate(
@@ -804,7 +825,8 @@ csd = Jurisdiction.model_validate(
         "relationships": [
             {
                 "relationship_type": "boundary_authority",
-                "target_jurisdiction_id": (
+                "target_model": "Jurisdiction",
+                "target_id": generate_id(
                     "ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority"
                 ),
                 "description": "Marin LAFCo approves the district's boundaries and services.",
@@ -830,6 +852,8 @@ already sits under `county:marin`.
   two cover the same area, so no spatial edge is needed:
 
 ```python
+marin_county = generate_id("ocd-jurisdiction/country:us/state:ca/county:marin/government")
+
 lafco = Jurisdiction.model_validate(
     {
         "ocdid": "ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority",
@@ -840,12 +864,14 @@ lafco = Jurisdiction.model_validate(
         "relationships": [
             {
                 "relationship_type": "appointing_authority",
-                "target_jurisdiction_id": "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+                "target_model": "Jurisdiction",
+                "target_id": marin_county,
                 "description": "The Board of Supervisors appoints two of the commissioners.",
             },
             {
                 "relationship_type": "funder",
-                "target_jurisdiction_id": "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+                "target_model": "Jurisdiction",
+                "target_id": marin_county,
                 "description": "The county pays its share of the commission's budget.",
             },
         ],
@@ -868,8 +894,8 @@ lafco = Jurisdiction.model_validate(
 An area's place in the OCD ID hierarchy already says which areas contain it:
 `…/county:marin/cdp:marin_city` lies in Marin County. A Division's
 `relationships` record what the hierarchy cannot, comparing its area with
-another Division's. Each entry names the other Division in
-`target_division_id`. The spatial roles use the OGC Simple Features
+another Division's. Each entry names the other Division as its target, with
+`target_model` `"Division"`. The spatial roles use the OGC Simple Features
 predicate names that PostGIS, Shapely, and GeoPandas also use, and read
 holder, type, target: `within` on a Division means its area lies within the
 target's.
@@ -888,7 +914,8 @@ target's.
   record each pair once, on one of the two Divisions: `within` on the smaller,
   or `contains` on the larger, not both.
 - Spatial roles are recorded only on Divisions, and a Division records only
-  spatial roles.
+  spatial roles. A spatial role always targets a Division, and only a spatial
+  role does.
 
 The City of Atlanta lies mostly in Fulton County and partly in DeKalb County.
 Its OCD ID, `ocd-division/country:us/state:ga/place:atlanta`, sits under the
@@ -899,6 +926,7 @@ is `overlaps`:
 
 ```python
 from civic_schemas.division import Division
+from civic_schemas.ids import generate_id
 
 atlanta = Division.model_validate(
     {
@@ -910,12 +938,14 @@ atlanta = Division.model_validate(
         "relationships": [
             {
                 "relationship_type": "overlaps",
-                "target_division_id": "ocd-division/country:us/state:ga/county:fulton",
+                "target_model": "Division",
+                "target_id": generate_id("ocd-division/country:us/state:ga/county:fulton"),
                 "description": "Most of the city lies in Fulton County.",
             },
             {
                 "relationship_type": "overlaps",
-                "target_division_id": "ocd-division/country:us/state:ga/county:dekalb",
+                "target_model": "Division",
+                "target_id": generate_id("ocd-division/country:us/state:ga/county:dekalb"),
                 "description": "The eastern part of the city lies in DeKalb County.",
             },
         ],
@@ -926,7 +956,7 @@ atlanta = Division.model_validate(
 A place entirely inside one county whose OCD ID sits under the state records
 `within` that county instead.
 
-### Adding roles, and relationships on other models
+### Adding roles, target models, and relationships on other models
 
 The roles are an Enum, `RelationshipType`, so that every application reads
 an edge the same way. Python does not allow subclassing an Enum that has
@@ -960,6 +990,25 @@ class MyJurisdiction(Jurisdiction):
     relationships: list[MyRelationship] = Field(default_factory=list)
 ```
 
+Target models work the same way. `TargetModel` lists only package models, so
+that every application can follow the edge. To target a model of your own,
+such as a bill, define an Enum for it and widen `target_model`:
+
+```python
+from civic_schemas.shared.relationship import TargetModel
+
+
+class MyTargetModel(str, Enum):
+    BILL = "Bill"
+
+
+class MyEventRelationship(Relationship):
+    target_model: TargetModel | MyTargetModel
+```
+
+Other applications will not know what a `"Bill"` target is, so record such
+edges for your own use.
+
 Jurisdiction, Organization, Event, and Division get `relationships` from the
 `RelationshipHolder` mixin. To give another model relationships, add the
 mixin, list the roles it may record, and declare the field:
@@ -974,9 +1023,10 @@ class MyPerson(RelationshipHolder, Person):
     relationships: list[Relationship] = Field(default_factory=list)
 ```
 
-The mixin fills each relationship's `id` from the record's id, and rejects a
-role the model does not list, a relationship that targets the record itself,
-and a role and target that repeat.
+The mixin fills each relationship's `id` from the record's id and the
+relationship's type and `target_id`. It rejects a role the model does not
+list, a relationship that targets the record itself, and a role and target
+that repeat.
 
 If a role you need is widely used in civic data, we welcome a proposal: open
 an [issue](https://github.com/openstates/jurisdictions/issues) describing the

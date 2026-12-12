@@ -166,12 +166,12 @@ def test_event_relationships_record_every_other_role() -> None:
         name="Budget town hall",
         organizer={"jurisdiction_id": SEATTLE_GOV},
         relationships=[
-            {"relationship_type": "host", "target_organization_id": COUNCIL},
-            {"relationship_type": "sponsor", "target_organization_id": sponsor},
-            {"relationship_type": "speaker", "target_person_id": PERSON},
-            {"relationship_type": "attendee", "target_person_id": uuid4()},
-            {"relationship_type": "invited", "target_person_id": uuid4()},
-            {"relationship_type": "subject", "target_organization_id": uuid4()},
+            {"relationship_type": "host", "target_model": "Organization", "target_id": COUNCIL},
+            {"relationship_type": "sponsor", "target_model": "Organization", "target_id": sponsor},
+            {"relationship_type": "speaker", "target_model": "Person", "target_id": PERSON},
+            {"relationship_type": "attendee", "target_model": "Person", "target_id": uuid4()},
+            {"relationship_type": "invited", "target_model": "Person", "target_id": uuid4()},
+            {"relationship_type": "subject", "target_model": "Motion", "target_id": uuid4()},
         ],
     )
 
@@ -196,7 +196,8 @@ def test_event_rejects_a_government_role() -> None:
             relationships=[
                 {
                     "relationship_type": "legislative_authority",
-                    "target_organization_id": uuid4(),
+                    "target_model": "Organization",
+                    "target_id": uuid4(),
                 }
             ],
         )

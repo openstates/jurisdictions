@@ -549,7 +549,8 @@ def test_division_without_an_ocdid_can_record_relationships() -> None:
             relationships=[
                 {
                     "relationship_type": "within",
-                    "target_division_id": "ocd-division/country:us/state:ca/county:marin",
+                    "target_model": "Division",
+                    "target_id": uuid4(),
                 }
             ],
         )

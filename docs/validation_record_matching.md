@@ -190,6 +190,6 @@ records still land in quarantine where a researcher can see them.
 
 ## Related
 
-- `docs/ocdid_matching_criteria.md` — the OCDid spec itself.
+- `schemas/docs/ocd_ids.md#formats` — OCD ID formats and allowed characters.
 - `src/data/lsad_mapper.py` — regenerates `lsad_map.json` from the Census page.
 - Census LSAD code list: <https://www.census.gov/library/reference/code-lists/legal-status-codes.html>

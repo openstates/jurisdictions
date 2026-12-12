@@ -84,8 +84,6 @@ class JurisdictionMetadata(Metadata):
 class Jurisdiction(Record, RelationshipHolder):
     """A government that governs a Division.
 
-    Populated by: this pipeline.
-
     The OCD ID is recommended but optional; without one, give the ``id``.
     Its organizations then name it, and derive their ids, by that ``id``.
 

@@ -12,6 +12,7 @@ from civic_schemas.election import (
     PartyContest,
     RetentionContest,
 )
+from civic_schemas.ids import generate_id
 from civic_schemas.membership import Membership
 from civic_schemas.person import Person
 from civic_schemas.proceedings import Event, Motion, Speech, Vote, VoteEvent
@@ -104,8 +105,8 @@ def test_relationship_targets_must_exist() -> None:
         WA_GOV,
         administrative_level="administrativeArea1",
         relationships=[
-            {"relationship_type": "funder", "target_organization_id": str(council)},
-            {"relationship_type": "funder", "target_jurisdiction_id": SEATTLE_GOV},
+            {"relationship_type": "funder", "target_model": "Organization", "target_id": str(council)},
+            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(SEATTLE_GOV)},
         ],
     )
     assert check_integrity(divisions, jurisdictions) == []
@@ -116,9 +117,10 @@ def test_relationship_targets_must_exist() -> None:
         relationships=[
             {
                 "relationship_type": "boundary_authority",
-                "target_organization_id": str(missing),
+                "target_model": "Organization",
+                "target_id": str(missing),
             },
-            {"relationship_type": "funder", "target_jurisdiction_id": TACOMA_GOV},
+            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(TACOMA_GOV)},
         ],
     )
     issues = check_integrity(divisions, jurisdictions)
@@ -126,8 +128,24 @@ def test_relationship_targets_must_exist() -> None:
         (issue.kind, issue.record_id, issue.reference) for issue in issues
     } == {
         (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(missing)),
-        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, TACOMA_GOV),
+        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(generate_id(TACOMA_GOV))),
     }
+
+
+def test_a_relationship_target_of_the_wrong_model_is_missing() -> None:
+    divisions, jurisdictions = _corpus()
+    jurisdictions[0] = _jurisdiction(
+        WA_GOV,
+        administrative_level="administrativeArea1",
+        relationships=[
+            {"relationship_type": "funder", "target_model": "Organization", "target_id": generate_id(SEATTLE_GOV)},
+        ],
+    )
+
+    assert {
+        (issue.kind, issue.record_id, issue.reference)
+        for issue in check_integrity(divisions, jurisdictions)
+    } == {(IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(generate_id(SEATTLE_GOV)))}
 
 
 def test_organization_relationship_targets_must_exist() -> None:
@@ -137,7 +155,7 @@ def test_organization_relationship_targets_must_exist() -> None:
     missing = organization_id(WA_GOV, "Example Boundary Commission")
     data = jurisdictions[1].model_dump(mode="json")
     data["organizations"][0]["relationships"] = [
-        {"relationship_type": "funder", "target_organization_id": str(missing)}
+        {"relationship_type": "funder", "target_model": "Organization", "target_id": str(missing)}
     ]
     jurisdictions[1] = Jurisdiction.model_validate(data)
     council = jurisdictions[1].organizations[0]
@@ -376,8 +394,8 @@ def _full_graph():
         name="Council meeting",
         organizer={"organization_id": council.id},
         relationships=[
-            {"relationship_type": "speaker", "target_person_id": person.id},
-            {"relationship_type": "host", "target_organization_id": party.id},
+            {"relationship_type": "speaker", "target_model": "Person", "target_id": person.id},
+            {"relationship_type": "host", "target_model": "Organization", "target_id": party.id},
         ],
     )
     motion = Motion(created_at=CREATED_AT, legislative_session_id=session.id)
@@ -451,7 +469,7 @@ def test_event_relationship_targets_must_exist() -> None:
         name="Budget town hall",
         organizer={"jurisdiction_id": jurisdiction.ocdid},
         relationships=[
-            {"relationship_type": "speaker", "target_person_id": missing_speaker}
+            {"relationship_type": "speaker", "target_model": "Person", "target_id": missing_speaker}
         ],
     )
 

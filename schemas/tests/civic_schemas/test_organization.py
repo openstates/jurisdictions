@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from civic_schemas.ids import generate_id
 from civic_schemas.jurisdiction import Jurisdiction
 from civic_schemas.organization import (
     Organization,
@@ -172,7 +173,7 @@ def test_organization_cannot_record_an_event_role() -> None:
             name="Seattle City Council",
             jurisdiction_id="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
             relationships=[
-                {"relationship_type": "speaker", "target_organization_id": uuid4()}
+                {"relationship_type": "speaker", "target_model": "Person", "target_id": uuid4()}
             ],
         )
 
@@ -429,7 +430,7 @@ def test_organization_relationships_point_at_a_peer() -> None:
 
     council = organization_id(DC_GOV, "Council of the District of Columbia")
     anc = organization_id(DC_GOV, "Advisory Neighborhood Commission 1A")
-    link = relationship_id(anc, "legislative_authority", str(council))
+    link = relationship_id(anc, "legislative_authority", council)
     jurisdiction = _dc(
         {"created_at": CREATED_AT, "name": "Council of the District of Columbia"},
         {
@@ -438,7 +439,8 @@ def test_organization_relationships_point_at_a_peer() -> None:
             "relationships": [
                 {
                     "relationship_type": "legislative_authority",
-                    "target_organization_id": str(council),
+                    "target_model": "Organization",
+                    "target_id": str(council),
                 }
             ],
             "sourcing": {
@@ -461,7 +463,7 @@ def test_organization_cannot_relate_to_itself() -> None:
                 "created_at": CREATED_AT,
                 "name": "Advisory Neighborhood Commission 1A",
                 "relationships": [
-                    {"relationship_type": "funder", "target_organization_id": str(anc)}
+                    {"relationship_type": "funder", "target_model": "Organization", "target_id": str(anc)}
                 ],
             }
         )
@@ -473,7 +475,7 @@ def test_standalone_organization_derives_relationship_ids() -> None:
         name="Example Party",
         jurisdiction_id=DC_GOV,
         relationships=[
-            {"relationship_type": "funder", "target_jurisdiction_id": DC_GOV}
+            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(DC_GOV)}
         ],
     )
     assert council.relationships[0].id is not None

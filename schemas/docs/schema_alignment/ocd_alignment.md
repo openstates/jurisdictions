@@ -1,8 +1,8 @@
 # Open Civic Data Alignment
 
-How this repository's models map to [Open Civic Data](https://open-civic-data.readthedocs.io/)
-(OCD), and what each side has that the other does not. Record schemas are
-described in [SCHEMAS.md](../../../SCHEMAS.md).
+How the `civic_schemas` models map to [Open Civic Data](https://open-civic-data.readthedocs.io/)
+(OCD), and what each side has that the other does not. The models and the fields
+that link them are mapped in [How the models relate](../model_relationships.md).
 
 ## Specifications
 
@@ -15,7 +15,7 @@ described in [SCHEMAS.md](../../../SCHEMAS.md).
 
 - **Identifiers are OCD's.** Division OCD IDs come from the master list, and
   Jurisdiction OCD IDs use OCD's form. Where the master list has no rule,
-  this repository defines one (see [Identifiers](#identifiers)).
+  openstates/jurisdictions defines one (see [Identifiers](#identifiers)).
 - **People and organizations follow Popolo**, as OCD does; see
   [popolo_alignment.md](popolo_alignment.md) for field-level detail.
 - **Structure differs.** OCD nests related data (posts inside an
@@ -24,15 +24,15 @@ described in [SCHEMAS.md](../../../SCHEMAS.md).
 - **IDs differ.** OCD record IDs other than Divisions and Jurisdictions are
   random UUIDs with a type prefix (`ocd-person/<uuid>`). Here they are
   deterministic UUID5 values; see
-  [SCHEMAS.md](../../../SCHEMAS.md#record-ids-and-filenames).
+  [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id).
 - **Dates differ.** OCD dates are partial-date strings (`2021`, `2021-01`).
   Here they are datetimes, and every record has `valid_from` / `valid_to`.
 - **Provenance differs.** OCD's `sources` is a list of `{url, note}`. Here
   `sourcing` cites a dataset or document for each field path.
 
 Legend for the tables below: **Same idea** lists fields that match in
-meaning, possibly under another name. **Only in OCD** is what this
-repository does not model. **Only here** is what OCD does not have.
+meaning, possibly under another name. **Only in OCD** is what `civic_schemas`
+does not model. **Only here** is what OCD does not have.
 
 ## Identifiers
 
@@ -51,14 +51,14 @@ ocd-division/country:us/state:pa/place:centerville_borough_~crawford_county~
 ocd-division/country:us/state:mn/place:st_anthony_~hennepin~ramsey_counties~
 ```
 
-This repository follows the same rule for every Division it names.
+openstates/jurisdictions follows the same rule for every Division it names.
 
 ### Divisions the master list does not cover
 
 | Kind | OCD ID here |
 |---|---|
 | Census-designated place | `state:<st>/cdp:<name>`, e.g. `ocd-division/country:us/state:ca/cdp:marin_city`. Proposed to OCD. |
-| Metropolitan or micropolitan statistical area (CBSA) | Directly under the country, because a CBSA can cross state lines. Defined in this repository. |
+| Metropolitan or micropolitan statistical area (CBSA) | Directly under the country, because a CBSA can cross state lines. Defined by openstates/jurisdictions. |
 
 ## Models derived from OCD
 

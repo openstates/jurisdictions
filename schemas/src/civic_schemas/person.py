@@ -1,8 +1,7 @@
 """A person who holds or has held a seat.
 
-People are dynamic data: the pipeline does not create them. The model exists
-so applications can attach people to the stable graph (Posts, Organizations)
-through Memberships. Field names follow the Popolo and Open Civic Data
+People are dynamic data that attach to the stable records (Posts,
+Organizations) through Memberships. Field names follow the Popolo and Open Civic Data
 Person, so records exchange with Open States and similar projects.
 
 References: https://www.popoloproject.com/specs/person.html,
@@ -49,8 +48,6 @@ class OtherName(CivicModel):
 
 class Person(Record):
     """A person who holds or has held a seat (Post) in an Organization.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
 
     A Person stores no list of memberships: each Membership names its
     person_id, so the relationship is recorded once.

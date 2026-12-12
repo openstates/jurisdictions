@@ -1,11 +1,10 @@
 """Meetings, motions, votes, and speeches.
 
-Proceedings are dynamic data: the pipeline does not create them. The models
-exist so applications can attach what happens in a body's meetings to the
-stable graph through Organization, Person, and Post ids.
+Proceedings are dynamic data: what happens in a body's meetings, attached to
+the stable records through Organization, Person, and Post ids.
 
 Follows the Popolo Event, Motion, Vote event, Count, Vote, and Speech
-specifications. As elsewhere in this repository, references use the
+specifications. As elsewhere in this package, references use the
 referenced record's id, provenance is one ``sourcing`` index, and each
 relationship is stored once — on the record that points (a Vote names its
 VoteEvent; a VoteEvent lists no Votes). Code lists that Popolo leaves open
@@ -218,8 +217,6 @@ class Organizer(CivicModel):
 class Event(_ProceedingRecord, RelationshipHolder):
     """Any civic event people may attend (Popolo Event), e.g. a meeting or town hall.
 
-    Populated by: applications. Dynamic data this pipeline never fills.
-
     Hearings, campaign rallies, and community events are Events too.
     ``organizer`` names who runs the event and links it to the graph. Every
     other role (host, sponsor, funder, speaker, attendee, invitee, subject) is
@@ -308,8 +305,6 @@ class MotionResult(str, Enum):
 
 class Motion(_ProceedingRecord):
     """A formal proposal put to a body for a decision (Popolo Motion).
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     organization_id: UUID | None = Field(
@@ -370,8 +365,6 @@ class Count(CivicModel):
 
 class VoteEvent(_ProceedingRecord):
     """A single vote on a motion, with its tallies (Popolo Vote event).
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     organization_id: UUID | None = Field(
@@ -409,8 +402,6 @@ class VoteEvent(_ProceedingRecord):
 
 class Vote(CivicModel, AppMapping):
     """One voter's vote in a vote event (Popolo Vote).
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     id: UUID | None = Field(
@@ -460,8 +451,6 @@ class SpeechType(str, Enum):
 
 class Speech(_ProceedingRecord):
     """A speech, question, or answer given at an event (Popolo Speech).
-
-    Populated by: applications. Dynamic data this pipeline never fills.
     """
 
     creator_id: UUID | None = Field(

@@ -1,7 +1,7 @@
 """A person's term in a seat or body.
 
-Memberships are dynamic data: the pipeline does not create them. The model
-exists so applications can attach who holds a seat to the stable graph.
+Memberships are dynamic data: who holds a seat, attached to the stable
+records.
 Field names follow the Popolo and Open Civic Data Membership and the Open
 States role, so records exchange with those projects.
 
@@ -34,8 +34,6 @@ def membership_id(
 
 class Membership(Record):
     """A Person's membership in an Organization, usually holding one of its Posts.
-
-    Populated by: applications. Dynamic data this pipeline never fills.
 
     The edges Person→Post, Person→Organization, and Person→party are stored
     here, once: a Person, Post, or Organization does not list its memberships.

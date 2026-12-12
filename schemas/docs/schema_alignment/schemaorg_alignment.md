@@ -1,8 +1,8 @@
 # schema.org Alignment
 
-How this repository's models map to [schema.org](https://schema.org/) types,
-and what each side has that the other does not. Record schemas are described
-in [SCHEMAS.md](../../../SCHEMAS.md).
+How the `civic_schemas` models map to [schema.org](https://schema.org/) types,
+and what each side has that the other does not. The models and the fields that link them are
+mapped in [How the models relate](../model_relationships.md).
 
 ## Summary
 

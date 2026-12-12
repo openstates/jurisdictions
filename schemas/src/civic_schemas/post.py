@@ -60,8 +60,6 @@ def post_id(organization_id: UUID, label: str) -> UUID:
 class Post(CivicModel, AppMapping):
     """A seat in an Organization, e.g. "District 1" on a city council.
 
-    Populated by: this pipeline.
-
     Follows the Popolo/Open Civic Data Post: a post cannot exist outside an
     organization. ``division_id`` is the district the seat represents, usually
     a representation subdivision (council district, ward, sldu). A person's

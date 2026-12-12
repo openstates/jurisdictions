@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from civic_schemas import division as schema
+from civic_schemas.ids import generate_id
 from civic_schemas.shared.source import SourceType
 from src.models.division import Boundary, Division, Geometry
 from src.models.shared.identifiers import Identifier
@@ -157,7 +158,11 @@ MARIN = "ocd-division/country:us/state:ca/county:marin"
 
 
 def _within_marin() -> dict:
-    return {"relationship_type": "within", "target_division_id": MARIN}
+    return {
+        "relationship_type": "within",
+        "target_model": "Division",
+        "target_id": generate_id(MARIN),
+    }
 
 
 def test_division_relationship_rejects_unknown_fields() -> None:

@@ -79,8 +79,6 @@ def legislative_session_id(organization_id: UUID, identifier: str) -> UUID:
 class LegislativeSession(CivicModel, AppMapping):
     """A named period in which a body meets and acts, e.g. the 2025-2026 session.
 
-    Populated by: applications. Dynamic data this pipeline never fills.
-
     A session belongs to the body that holds it. For a bicameral legislature
     it belongs to the parent legislature, not to either chamber. Motions and
     vote events point to it by ``legislative_session_id``; individual sittings
@@ -142,8 +140,6 @@ def organization_id(
 
 class Organization(Record, RelationshipHolder):
     """A body within a government, or a party.
-
-    Populated by: this pipeline.
 
     Example organizations: City Council, Mayor's Office, Parks Department,
     Planning Commission, County Board of Supervisors, etc.
