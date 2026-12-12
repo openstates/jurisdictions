@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from civic_schemas.shared.administrative_level import AdministrativeLevel
 from src.admin_levels import (
     classify_level,
     governing_division_ocdid,
@@ -11,8 +12,8 @@ from src.admin_levels import (
     jurisdiction_division_ocdid,
     jurisdiction_governs_division,
     resolve_output_dir,
+    segment_level,
 )
-from src.models.shared.administrative_level import AdministrativeLevel
 
 # --- Classification of the most specific segment ---
 
@@ -329,3 +330,12 @@ def test_jurisdiction_division_ocdid_drops_the_classification():
 )
 def test_jurisdiction_governs_division(division, jurisdiction, expected):
     assert jurisdiction_governs_division(jurisdiction, division) is expected
+
+
+def test_district_is_state_level_only_directly_under_a_country() -> None:
+    assert segment_level("district", parent="country") is (
+        AdministrativeLevel.ADMINISTRATIVE_AREA_1
+    )
+    assert segment_level("district", parent="transit") is AdministrativeLevel.SPECIAL
+    assert segment_level("ward", parent="place") is AdministrativeLevel.SUB_LOCALITY_1
+    assert segment_level("not_a_type", parent="place") is None

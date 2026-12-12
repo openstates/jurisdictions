@@ -9,13 +9,13 @@ This document describes the record schemas used in the OpenStates Jurisdictions 
 The models follow published civic data specifications so records can be
 exchanged with other projects:
 
-- **Open Civic Data (OCD)**: [OCD alignment](docs/schema_alignment/ocd_alignment.md)
-- **Popolo**: [Popolo alignment](docs/schema_alignment/popolo_alignment.md)
-- **NIST Election Results Common Data Format (SP 1500-100 v2)**: [NIST alignment](docs/schema_alignment/nist_alignment.md)
-- **Google Civic Information API**: [Google Civic alignment](docs/schema_alignment/google_civic_alignment.md)
-- **Open States**: [Open States alignment](docs/schema_alignment/openstates_alignment.md)
-- **CivicPatch** (local officials data): [CivicPatch alignment](docs/schema_alignment/civicpatch_alignment.md)
-- **schema.org** (export): [schema.org alignment](docs/schema_alignment/schemaorg_alignment.md)
+- **Open Civic Data (OCD)**: [OCD alignment](schemas/docs/schema_alignment/ocd_alignment.md)
+- **Popolo**: [Popolo alignment](schemas/docs/schema_alignment/popolo_alignment.md)
+- **NIST Election Results Common Data Format (SP 1500-100 v2)**: [NIST alignment](schemas/docs/schema_alignment/nist_alignment.md)
+- **Google Civic Information API**: [Google Civic alignment](schemas/docs/schema_alignment/google_civic_alignment.md)
+- **Open States**: [Open States alignment](schemas/docs/schema_alignment/openstates_alignment.md)
+- **CivicPatch** (local officials data): [CivicPatch alignment](schemas/docs/schema_alignment/civicpatch_alignment.md)
+- **schema.org** (export): [schema.org alignment](schemas/docs/schema_alignment/schemaorg_alignment.md)
 
 "Project-defined" models have no external specification.
 
@@ -23,25 +23,25 @@ exchanged with other projects:
 
 | Model | File | Specification | Description |
 |---|---|---|---|
-| **Division** | `src/models/division.py` | [OCD Division](docs/schema_alignment/ocd_alignment.md#division--ocd-division) | A geo-political area identified by an OCD Division ID. Holds geometry from one Census series, its boundary (centroid and extent), and population metadata. |
-| **Jurisdiction** | `src/models/jurisdiction.py` | [OCD Jurisdiction](docs/schema_alignment/ocd_alignment.md#jurisdiction--ocd-jurisdiction) | The government that governs a Division. Has a classification (`ClassificationEnum`) and typed URLs (`URLObject`). Its OCD ID is `ocd-jurisdiction/<division>/<classification>`. |
-| **Organization** | `src/models/organization.py` | [Popolo Organization](docs/schema_alignment/popolo_alignment.md#organization--organization) | A body within a government (council, board, committee) or a political party. Uses Popolo classifications and holds its Posts and LegislativeSessions. |
-| **Post** | `src/models/post.py` | [Popolo Post](docs/schema_alignment/popolo_alignment.md#post--post) | A seat in an Organization, e.g. "District 1". Either a district seat or an at-large seat, with a `Term` set by charter or statute. |
-| **Person** | `src/models/person.py` | [Popolo Person](docs/schema_alignment/popolo_alignment.md#person--person) | A person who holds or has held a Post. Identified by legal name and `id_state`; `name` is the name as commonly written, and `OtherName`s hold alternate or former names. |
-| **Membership** | `src/models/membership.py` | [Popolo Membership](docs/schema_alignment/popolo_alignment.md#membership--membership) | A Person's membership in an Organization, usually holding one of its Posts. For people only: a government or body that belongs to another uses a `member_of` Relationship. |
-| **LegislativeSession** | `src/models/organization.py` | [OCD legislative session](docs/schema_alignment/ocd_alignment.md#legislativesession--ocd-jurisdiction-legislative_sessions) | A named period in which a body meets and acts, either regular or special. |
+| **Division** | `schemas/src/civic_schemas/division.py` | [OCD Division](schemas/docs/schema_alignment/ocd_alignment.md#division--ocd-division) | A geo-political area identified by an OCD Division ID. Holds geometry from one Census series, its boundary (centroid and extent), and population metadata. |
+| **Jurisdiction** | `schemas/src/civic_schemas/jurisdiction.py` | [OCD Jurisdiction](schemas/docs/schema_alignment/ocd_alignment.md#jurisdiction--ocd-jurisdiction) | The government that governs a Division. Has a classification (`ClassificationEnum`) and typed URLs (`URLObject`). Its OCD ID is `ocd-jurisdiction/<division>/<classification>`. |
+| **Organization** | `schemas/src/civic_schemas/organization.py` | [Popolo Organization](schemas/docs/schema_alignment/popolo_alignment.md#organization--organization) | A body within a government (council, board, committee) or a political party. Uses Popolo classifications and holds its Posts and LegislativeSessions. |
+| **Post** | `schemas/src/civic_schemas/post.py` | [Popolo Post](schemas/docs/schema_alignment/popolo_alignment.md#post--post) | A seat in an Organization, e.g. "District 1". Either a district seat or an at-large seat, with a `Term` set by charter or statute. |
+| **Person** | `schemas/src/civic_schemas/person.py` | [Popolo Person](schemas/docs/schema_alignment/popolo_alignment.md#person--person) | A person who holds or has held a Post. Identified by legal name and `id_state`; `name` is the name as commonly written, and `OtherName`s hold alternate or former names. |
+| **Membership** | `schemas/src/civic_schemas/membership.py` | [Popolo Membership](schemas/docs/schema_alignment/popolo_alignment.md#membership--membership) | A Person's membership in an Organization, usually holding one of its Posts. For people only: a government or body that belongs to another uses a `member_of` Relationship. |
+| **LegislativeSession** | `schemas/src/civic_schemas/organization.py` | [OCD legislative session](schemas/docs/schema_alignment/ocd_alignment.md#legislativesession--ocd-jurisdiction-legislative_sessions) | A named period in which a body meets and acts, either regular or special. |
 
 ### Elections
 
 | Model | File | Specification | Description |
 |---|---|---|---|
-| **Election** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | The contests held on one date for one Division. |
-| **CandidateContest** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A contest among candidates for one or more Posts (`ContestPost`). |
-| **BallotMeasureContest** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A vote on a proposition, initiative, or recall. |
-| **RetentionContest** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A vote on whether an officeholder keeps their seat, e.g. judicial retention. |
-| **PartyContest** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A contest among parties (`ContestParty`). |
-| **Candidacy** | `src/models/election.py` | [OCDEP 20](docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A person running for a Post in a candidate contest, with a status before the vote. |
-| **ContestResult** | `src/models/election.py` | [NIST SP 1500-100](docs/schema_alignment/nist_alignment.md) | One contest's reported results for one reporting Division, made of `SelectionResult` and `VoteCount`. |
+| **Election** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | The contests held on one date for one Division. |
+| **CandidateContest** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A contest among candidates for one or more Posts (`ContestPost`). |
+| **BallotMeasureContest** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A vote on a proposition, initiative, or recall. |
+| **RetentionContest** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A vote on whether an officeholder keeps their seat, e.g. judicial retention. |
+| **PartyContest** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A contest among parties (`ContestParty`). |
+| **Candidacy** | `schemas/src/civic_schemas/election.py` | [OCDEP 20](schemas/docs/schema_alignment/ocd_alignment.md#models-derived-from-ocd) | A person running for a Post in a candidate contest, with a status before the vote. |
+| **ContestResult** | `schemas/src/civic_schemas/election.py` | [NIST SP 1500-100](schemas/docs/schema_alignment/nist_alignment.md) | One contest's reported results for one reporting Division, made of `SelectionResult` and `VoteCount`. |
 
 The enumerations in `election.py` (election type, vote variation, ballot
 measure type, candidate status, results status, count type) use the NIST code
@@ -51,70 +51,80 @@ lists.
 
 | Model | File | Specification | Description |
 |---|---|---|---|
-| **Event** | `src/models/proceedings.py` | [Popolo Event](docs/schema_alignment/popolo_alignment.md#event--event) | Any civic event people may attend: a meeting, hearing, town hall, campaign rally, or community event. Run by an `organizer` (a Person, Organization, or Jurisdiction); other roles are Relationships. `location` is a `Venue` (name, room, street address, coordinates) and `virtual_locations` hold online links (Zoom, livestream); `url` is the event's official page, for RSVP or adding it to a calendar. Also `attendance_mode`, `maximum_attendee_capacity`, `offers` (tickets or registration), and `recordings`. |
-| **Motion** | `src/models/proceedings.py` | [Popolo Motion](docs/schema_alignment/popolo_alignment.md#motion--motion) | A formal proposal put to a body for a decision. |
-| **VoteEvent** | `src/models/proceedings.py` | [Popolo Vote Event and Count](docs/schema_alignment/popolo_alignment.md#voteevent-and-count--vote-event-and-count) | One vote on a motion, with its tallies (`Count`). |
-| **Vote** | `src/models/proceedings.py` | [Popolo Vote](docs/schema_alignment/popolo_alignment.md#vote--vote) | One voter's vote in a VoteEvent. |
-| **Speech** | `src/models/proceedings.py` | [Popolo Speech](docs/schema_alignment/popolo_alignment.md#speech--speech) | A speech, question, or answer given at an Event. |
+| **Event** | `schemas/src/civic_schemas/proceedings.py` | [Popolo Event](schemas/docs/schema_alignment/popolo_alignment.md#event--event) | Any civic event people may attend: a meeting, hearing, town hall, campaign rally, or community event. Run by an `organizer` (a Person, Organization, or Jurisdiction); other roles are Relationships. `location` is a `Venue` (name, room, street address, coordinates) and `virtual_locations` hold online links (Zoom, livestream); `url` is the event's official page, for RSVP or adding it to a calendar. Also `attendance_mode`, `maximum_attendee_capacity`, `offers` (tickets or registration), and `recordings`. |
+| **Motion** | `schemas/src/civic_schemas/proceedings.py` | [Popolo Motion](schemas/docs/schema_alignment/popolo_alignment.md#motion--motion) | A formal proposal put to a body for a decision. |
+| **VoteEvent** | `schemas/src/civic_schemas/proceedings.py` | [Popolo Vote Event and Count](schemas/docs/schema_alignment/popolo_alignment.md#voteevent-and-count--vote-event-and-count) | One vote on a motion, with its tallies (`Count`). |
+| **Vote** | `schemas/src/civic_schemas/proceedings.py` | [Popolo Vote](schemas/docs/schema_alignment/popolo_alignment.md#vote--vote) | One voter's vote in a VoteEvent. |
+| **Speech** | `schemas/src/civic_schemas/proceedings.py` | [Popolo Speech](schemas/docs/schema_alignment/popolo_alignment.md#speech--speech) | A speech, question, or answer given at an Event. |
 
 ### Shared building blocks
 
 | Model | File | Specification | Description |
 |---|---|---|---|
-| **Record** | `src/models/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`accurate_asof`, `created_at`, `updated_at`, `deleted_at`), validity dates (`valid_from`, `valid_to`), provenance (`sourcing`), review notes (`reviews`), and open-ended `metadata`. |
-| **ValidityWindow** | `src/models/shared/validity.py` | Project-defined | Optional `valid_from` / `valid_to` datetimes: when the thing began and ended in the real world. Checks that `valid_to` is not before `valid_from`. Base of `Record`, `Geometry`, and `Relationship`. |
-| **Metadata** | `src/models/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. On Divisions, Jurisdictions, Organizations, and People, `wiki_url` is a standard key: the record's Wikipedia page, filled by an AI-assisted web search and cited as `ai_generated`. |
-| **Image** | `src/models/shared/image.py` | [schema.org ImageObject](docs/schema_alignment/schemaorg_alignment.md#shared-building-blocks) | An image a record references (a Person's photo, an Organization's logo or seal): `url`, `hosted_url` (a hosted copy, e.g. on a CDN), `license` (required; SPDX identifier, `public-domain`, `all-rights-reserved`, or `unknown`), `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. Every image field uses it; none is a bare URL. |
-| **Review** | `src/models/shared/review.py` | Project-defined; [CivicPatch review fields](docs/schema_alignment/civicpatch_alignment.md#jurisdiction--jurisdiction-jurisdictionsyml) | An issue, warning, or comment on a record, with who gave it (`reviewer`) and how it was produced (`reviewer_type`: human, AI, or program). |
-| **Source** / **Sourcing** | `src/models/shared/source.py` | Project-defined | Where a cited dataset or document came from and when it was observed, indexed by field path. |
-| **Identifier** / **Identifiers** | `src/models/shared/identifiers.py` | Project-defined | External IDs (e.g. Census FIPS) indexed by authority and ID type. |
-| **Relationship** | `src/models/shared/relationship.py` | Project-defined | A link from a record to a Jurisdiction, Organization, or Person, naming the target's role: a government or body that governs, funds, or shapes this one, or a sponsor, speaker, or attendee of an Event. |
-| **ContactDetail** / **Link** | `src/models/shared/contact.py` | [Popolo Contact Detail and Link](docs/schema_alignment/popolo_alignment.md#contactdetail-and-link--contact-detail-and-link) | Contact methods and related URLs. |
-| **AdministrativeLevel** | `src/models/shared/administrative_level.py` | [Google Civic Information API levels](docs/schema_alignment/google_civic_alignment.md#administrative-levels) | Administrative levels of government, ordered by depth (`country`, `administrativeArea1`, `locality`, ...). |
-| **DivisionClassificationEnum** | `src/models/shared/administrative_level.py` | [OCD Division ID master list](docs/schema_alignment/ocd_alignment.md#identifiers) | OCD Division segment types (`county`, `place`, `council_district`, ...). |
-| **OCDIdParsed** | `src/models/shared/ocdid.py` | [OCDEP 2](docs/schema_alignment/ocd_alignment.md#identifiers) | Parses a Division OCD ID into its parts: state, county, place, and so on. |
+| **Record** | `schemas/src/civic_schemas/shared/record.py` | Project-defined | Base class for top-level records. Holds timestamps (`created_at`, `updated_at`, `deleted_at`), ids in other systems (`identifiers`), provenance (`sourcing`), review notes (`reviews`), and open-ended `metadata`. |
+| **CivicModel** | `schemas/src/civic_schemas/shared/base.py` | Project-defined | The base of every model. Keeps unknown keys (`extra="allow"`) and provides `list_fields()`: every field name, inherited ones included, in the order the model writes them. Declares no fields. |
+| **AppMapping** | `schemas/src/civic_schemas/shared/mapping.py` | Project-defined | The `from_app` / `to_app` placeholders on every record and on Post, Vote, and LegislativeSession. An application subclasses a model and overrides them with its own mapping code; see [How to use this package](schemas/docs/how_to_use_this_package.md#mapping-your-own-data). |
+| **Metadata** | `schemas/src/civic_schemas/shared/metadata.py` | Project-defined | Other facts a researcher wants to keep. Any keys are allowed. On Divisions, Jurisdictions, Organizations, and People, `wiki_url` is a standard key: the record's Wikipedia page, filled by an AI-assisted web search and cited as `ai_generated`. |
+| **Image** | `schemas/src/civic_schemas/shared/image.py` | [schema.org ImageObject](schemas/docs/schema_alignment/schemaorg_alignment.md#shared-building-blocks) | An image a record references (a Person's photo, an Organization's logo or seal): `url`, `hosted_url` (a hosted copy, e.g. on a CDN), `license` (required; SPDX identifier, `public-domain`, `all-rights-reserved`, or `unknown`), `license_url`, `copyright_holder`, `credit`, `source_url`, `caption`. Every image field uses it; none is a bare URL. |
+| **Review** | `schemas/src/civic_schemas/shared/review.py` | Project-defined; [CivicPatch review fields](schemas/docs/schema_alignment/civicpatch_alignment.md#jurisdiction--jurisdiction-jurisdictionsyml) | An issue, warning, or comment on a record, with who gave it (`reviewer`), how it was produced (`reviewer_type`: human, AI, or program), the field it is about (`field`, a dotted path as in `sourcing`), an optional proposed change (`from_value` → `to_value`, any type), and an optional link to where it is tracked (`url`, e.g. a repository issue or pull request). |
+| **Source** / **Sourcing** | `schemas/src/civic_schemas/shared/source.py` | Project-defined | Where a cited dataset or document came from and when it was observed, indexed by field path. |
+| **Identifier** / **Identifiers** | `schemas/src/civic_schemas/shared/identifiers.py` | Project-defined | External IDs (e.g. Census FIPS) indexed by authority and ID type. |
+| **Relationship** | `schemas/src/civic_schemas/shared/relationship.py` | Project-defined | A link from a record to a Jurisdiction, Organization, Person, or Division, naming the target's role: a government or body that governs, funds, or shapes this one; a sponsor, speaker, or attendee of an Event; or, between Divisions, how two areas compare (equals, within, contains, overlaps, touches). |
+| **ContactDetail** / **Link** | `schemas/src/civic_schemas/shared/contact.py` | [Popolo Contact Detail and Link](schemas/docs/schema_alignment/popolo_alignment.md#contactdetail-and-link--contact-detail-and-link) | Contact methods and related URLs. |
+| **AdministrativeLevel** | `schemas/src/civic_schemas/shared/administrative_level.py` | [Google Civic Information API levels](schemas/docs/schema_alignment/google_civic_alignment.md#administrative-levels) | Administrative levels of government, ordered by depth (`country`, `administrativeArea1`, `locality`, ...). |
+| **DivisionClassificationEnum** | `schemas/src/civic_schemas/shared/administrative_level.py` | [OCD Division ID master list](schemas/docs/schema_alignment/ocd_alignment.md#identifiers) | OCD Division segment types (`county`, `place`, `council_district`, ...). |
+| **OCDIdParsed** | `schemas/src/civic_schemas/shared/ocdid.py` | [OCDEP 2](schemas/docs/schema_alignment/ocd_alignment.md#identifiers) | Parses a Division OCD ID into its parts: state, county, place, and so on. |
 
 ---
 
 ## Fields on Every Record
 
 Every top-level record inherits these fields from `Record`
-(`src/models/shared/record.py`):
+(`schemas/src/civic_schemas/shared/record.py`):
 
 ```python
 class Record(BaseModel):
-    accurate_asof: datetime        # When the record's facts were last confirmed true
-    created_at: datetime           # When the record was first created in this repository
-    updated_at: datetime           # When the record's content last changed
-    deleted_at: datetime | None    # When the record was soft-deleted; None while current
-    valid_from: datetime | None    # When the thing began, or will begin; None for an open-ended start
-    valid_to: datetime | None      # When it ended, or will end; None while active
-    sourcing: Sourcing             # Provenance, indexed by field path
-    reviews: list[Review]          # Issues, warnings, and comments, each with its reviewer
-    metadata: Metadata | None      # Other facts a researcher wants to keep
+    created_at: datetime              # When the record was first created
+    updated_at: datetime | None       # When the record's content last changed; None when not recorded
+    deleted_at: datetime | None       # When the record was soft-deleted; None while current
+    identifiers: Identifiers | None   # The record's ids in other systems
+    sourcing: Sourcing                # Provenance, indexed by field path
+    reviews: list[Review]             # Issues, warnings, and comments, each with its reviewer
+    metadata: Metadata | None         # Other facts a researcher wants to keep
 ```
 
-- **`accurate_asof`** is the date the facts were confirmed. For pipeline
-  output it is the cited source's retrieval date.
 - **`created_at`** is required. It is set when the record is first written
   and never changes; regenerating a record carries it forward.
 - **`updated_at`** changes only when the record's content changes.
   Regenerating an unchanged record keeps its existing value, so two runs on
-  the same inputs produce identical files.
+  the same inputs produce identical files. The published model defaults it to
+  None; every record this pipeline writes has a value, and the pipeline's
+  records default it to the current UTC time. Applications that want the same
+  default set it in a subclass; see
+  [Timestamps](schemas/docs/how_to_use_this_package.md#timestamps-when-a-record-changed).
 - **`deleted_at`** is None for every record this pipeline writes. It lets
   applications that keep deleted records mark them instead of removing them.
   It says nothing about the real world: a dissolved government gets
   `valid_to`, not `deleted_at`.
 - `created_at` / `updated_at` use the names Open Civic Data and Popolo use for
   the same timestamps.
+- **`identifiers`** holds the record's ids in other systems, each an
+  authority, an id type, and a value.
+
+Two kinds of date are declared on the models that use them rather than on
+`Record`:
+
+- **`accurate_asof`** is the date the facts were confirmed. Every record has
+  it except Organization. For pipeline output it is the cited source's
+  retrieval date.
 - **`valid_from` / `valid_to`** describe the real world: when a government
   was established, a body dissolved, or a person held a seat. They are
-  optional on every record. A date known only to the year or month is stored
-  as the first day of that period, and the citation's `source_description`
-  says so.
-- `valid_from` / `valid_to` come from the shared `ValidityWindow` model
-  (`src/models/shared/validity.py`), which `Record` inherits. `Geometry` and
-  `Relationship` are not records but inherit `ValidityWindow` too.
+  optional, and `valid_to` may not be before `valid_from`. Division,
+  Geometry, Jurisdiction, Organization, Post, and Relationship declare them
+  as datetimes; a date known only to the year or month is stored as the first
+  day of that period, and the citation's `source_description` says so.
+  Membership and ContactDetail declare them as partial dates (`YYYY`,
+  `YYYY-MM`, or `YYYY-MM-DD`).
 - Term dates are separate from validity. `LegislativeSession.start_date` /
   `end_date` and the dates on a Person's other names mark a period of
   activity, not when the body or seat existed.
@@ -200,7 +210,11 @@ class Division(Record):
     identifiers: Identifiers | None       # External IDs (Census GEOIDs, LEA IDs, ...)
     metadata: DivisionMetadata | None     # Typed extras, e.g. population
     jurisdiction_id: OCDIdStr | None      # OCDID of the Jurisdiction that governs this Division
-    # Inherited from Record: accurate_asof, created_at, updated_at, deleted_at, valid_from, valid_to, sourcing
+    relationships: list[Relationship]     # How its area compares with other Divisions' (spatial roles)
+    accurate_asof: datetime               # When the facts were last confirmed
+    valid_from: datetime | None           # When it began in the real world
+    valid_to: datetime | None             # When it ended; None while active
+    # Inherited from Record: created_at, updated_at, deleted_at, sourcing, reviews
 ```
 
 Each `Geometry` carries a `boundary` (centroid and extent), an optional
@@ -210,7 +224,9 @@ Boundary history is kept by versioning files, not by adding geometries to a
 record.
 
 The containing Division is not stored. `Division.parent_ocdid` derives it
-from the ocdid.
+from the ocdid. `relationships` records only what the OCD ID cannot express,
+for example a place that lies in two counties `overlaps` each county's
+Division.
 
 ### OCDID Format
 
@@ -279,7 +295,10 @@ class Jurisdiction(Record):
     governing_charter: HttpUrl | None     # Charter, constitution, or similar
     relationships: list[Relationship]     # Governments or bodies that govern, fund, or shape it
     metadata: JurisdictionMetadata | None # Typed extras, e.g. people and meetings URLs
-    # Inherited from Record: accurate_asof, created_at, updated_at, deleted_at, valid_from, valid_to, sourcing
+    accurate_asof: datetime               # When the facts were last confirmed
+    valid_from: datetime | None           # When it began in the real world
+    valid_to: datetime | None             # When it ended; None while active
+    # Inherited from Record: created_at, updated_at, deleted_at, sourcing, reviews
 ```
 
 The bodies within a government are Organization records in their own files.
@@ -374,7 +393,7 @@ Its departments, boards, and commissions are Organization records whose
 
 **Related Concepts:**
 - [FAQ: Jurisdiction vs Organization](FAQ.md#what-is-the-difference-between-a-jurisdiction-and-an-organization)
-- [Popolo alignment: Organization](docs/schema_alignment/popolo_alignment.md#organization--organization)
+- [Popolo alignment: Organization](schemas/docs/schema_alignment/popolo_alignment.md#organization--organization)
 
 ### Key Fields
 
@@ -396,7 +415,9 @@ class Organization(Record):
     total_seats: int | None               # Must equal its Posts' maximum_memberships
     legislative_sessions: list[LegislativeSession]  # Sessions this body holds
     relationships: list[Relationship]     # Bodies that legislate for, fund, or appoint it
-    # Inherited from Record: accurate_asof, created_at, updated_at, deleted_at, valid_from, valid_to, sourcing
+    valid_from: datetime | None           # When it began in the real world
+    valid_to: datetime | None             # When it ended; None while active
+    # Inherited from Record: created_at, updated_at, deleted_at, sourcing, reviews, metadata
 ```
 
 Seats are Post records in their own files. Each names its body in
@@ -418,7 +439,7 @@ same Jurisdiction.
 
 ### Classification Types
 
-Valid classifications for organizations (Popolo `classification`; see [Popolo alignment](docs/schema_alignment/popolo_alignment.md#organization--organization)):
+Valid classifications for organizations (Popolo `classification`; see [Popolo alignment](schemas/docs/schema_alignment/popolo_alignment.md#organization--organization)):
 
 ```python
 class OrganizationClassificationEnum(str, Enum):
@@ -496,7 +517,7 @@ other_names:
 **Purpose:** Breaks down an Open Civic Data identifier into its component parts.
 
 **Related Documentation:**
-- [OCD alignment: Identifiers](docs/schema_alignment/ocd_alignment.md#identifiers)
+- [OCD alignment: Identifiers](schemas/docs/schema_alignment/ocd_alignment.md#identifiers)
 - [OCD ID Documentation](docs/ocdid_matching_criteria.md)
 
 ### Key Fields
@@ -645,6 +666,8 @@ Division (geographic area)
     └─→ has geometries from one Census series (Geometry)
     └─→ parent_ocdid: the Division that contains it (derived from the ocdid, not stored)
     └─→ jurisdiction_id: the Jurisdiction that governs it (GOVERNS, stored here only)
+    └─→ relationships: how its area compares with other Divisions' (equals,
+        within, contains, overlaps, touches), stored on one of the two only
 
 Jurisdiction (governing entity)
     ↓
@@ -688,16 +711,29 @@ Event
 
 3. **Relationships record a link once, on the record it describes**
    - A `Relationship` names one target (`target_jurisdiction_id`,
-     `target_organization_id`, or `target_person_id`) and the target's role
-     (`relationship_type`). The target's record does not list it back.
+     `target_organization_id`, `target_person_id`, or `target_division_id`)
+     and the target's role (`relationship_type`). The target's record does not
+     list it back.
    - On a Jurisdiction or Organization the roles are `legislative_authority`,
      `funder`, `boundary_authority`, `appointing_authority`, and
      `member_of`. `member_of` records that the holder belongs to the target
      as a member, e.g. a city in a council of governments or a county on a
      joint powers authority. Memberships are for people only.
+   - On a Division the roles are spatial: how its area compares with the
+     `target_division_id` Division's, using the OGC Simple Features predicate
+     names `equals` (coextensive), `within`, `contains`, `overlaps`, and
+     `touches`. These read holder, type, target: `within` means the holder
+     lies within the target. Spatial roles are recorded only on Divisions.
+     Record only what the OCD ID does not already say, the most specific
+     type, and once per pair.
    - On an Event the roles are `host`, `sponsor`, `funder`, `speaker`,
      `attendee`, `invited`, and `subject`. Who runs the event is
      `Event.organizer`, not a relationship.
+   - Jurisdiction, Organization, Event, and Division get `relationships` from
+     the `RelationshipHolder` mixin, which fills each relationship's `id` and
+     rejects roles the model does not list in `relationship_roles`.
+     Applications can add the mixin to other models, or widen
+     `relationship_roles` with their own roles.
    - Example: the Council of the District of Columbia is the
      `legislative_authority` and `funder` of Advisory Neighborhood Commission
      1A, recorded on the commission.
@@ -823,7 +859,7 @@ Census counts both incorporated places and CDPs as places. OCD IDs distinguish t
 | Town or township (county subdivision) | `state:<st>/county:<county>/place:<name>`; in CT, MA, ME, NH, RI, and VT, `state:<st>/place:<name>` | `ocd-division/country:us/state:ks/county:sedgwick/place:delano` (Delano township) |
 | Census-designated place (CDP) | `state:<st>/cdp:<name>` | `ocd-division/country:us/state:ca/cdp:marin_city` |
 
-Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`. When two places of the same kind in a state share a name, the county is added to the name segment, following the [Open Civic Data rule for repeated names](docs/schema_alignment/ocd_alignment.md#repeated-names), e.g. `state:pa/place:centerville_borough_~crawford_county~`. Every CDP Division records its Census place GEOID, and each county it intersects as a `census.countyfp` identifier.
+Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`. When two places of the same kind in a state share a name, the county is added to the name segment, following the [Open Civic Data rule for repeated names](schemas/docs/schema_alignment/ocd_alignment.md#repeated-names), e.g. `state:pa/place:centerville_borough_~crawford_county~`. Every CDP Division records its Census place GEOID, and each county it intersects as a `census.countyfp` identifier.
 
 When a CDP incorporates, its Division gets a `valid_to` and a new `place:` Division is created; the Census place GEOID links the two.
 
@@ -870,7 +906,7 @@ yaml.safe_dump(data, f, sort_keys=False)   # sort_keys defaults to True
 
 `sort_keys=False` is required on every dump path that writes a model to disk. To change the order of a YAML file, change the field order in the model — the serializer follows.
 
-Top-level records inherit `sourcing`, `reviews`, and `metadata` from `Record` (`src/models/shared/record.py`). Pydantic places inherited fields first, so `Record` moves those keys to the end when a record is serialized: every record file ends with `sourcing`, then `reviews`, then `metadata`. `Record.field_order()` returns the serialized order.
+Top-level records inherit `identifiers`, `sourcing`, `reviews`, and `metadata` from `Record` (`schemas/src/civic_schemas/shared/record.py`). Pydantic places inherited fields first, so `Record` moves those keys to the end when a record is serialized: every record file ends with `identifiers`, then `sourcing`, then `reviews`, then `metadata`. `list_fields()` returns the serialized order; every model has it.
 
 ---
 
@@ -878,25 +914,24 @@ Top-level records inherit `sourcing`, `reviews`, and `metadata` from `Record` (`
 
 | Model | File | Imports |
 |-------|------|---------|
-| Division | `src/models/division.py` | `from src.models.division import Division` |
-| Jurisdiction | `src/models/jurisdiction.py` | `from src.models.jurisdiction import Jurisdiction` |
-| Organization, LegislativeSession | `src/models/organization.py` | `from src.models.organization import Organization, OrganizationClassificationEnum, LegislativeSession` |
-| Post | `src/models/post.py` | `from src.models.post import Post, Term` |
-| Person | `src/models/person.py` | `from src.models.person import Person` |
-| Membership | `src/models/membership.py` | `from src.models.membership import Membership` |
-| Election models | `src/models/election.py` | `from src.models.election import Election, CandidateContest, Candidacy, ContestResult` |
-| Proceedings models | `src/models/proceedings.py` | `from src.models.proceedings import Event, Motion, VoteEvent, Vote, Speech` |
-| OCDIdParsed | `src/models/shared/ocdid.py` | `from src.models.shared.ocdid import OCDIdParsed` |
-| ContactDetail, Link | `src/models/shared/contact.py` | `from src.models.shared.contact import ContactDetail, Link` |
-| AdministrativeLevel | `src/models/shared/administrative_level.py` | `from src.models.shared.administrative_level import AdministrativeLevel, DivisionClassificationEnum` |
-| Source, Sourcing | `src/models/shared/source.py` | `from src.models.shared.source import Source, SourceType, Sourcing` |
-| Identifier, Identifiers | `src/models/shared/identifiers.py` | `from src.models.shared.identifiers import Identifier, Identifiers` |
-| Metadata | `src/models/shared/metadata.py` | `from src.models.shared.metadata import Metadata` |
-| Record | `src/models/shared/record.py` | `from src.models.shared.record import Record` |
-| Image | `src/models/shared/image.py` | `from src.models.shared.image import Image` |
-| Review | `src/models/shared/review.py` | `from src.models.shared.review import Review, ReviewKind` |
-| ValidityWindow | `src/models/shared/validity.py` | `from src.models.shared.validity import ValidityWindow` |
-| Relationship | `src/models/shared/relationship.py` | `from src.models.shared.relationship import Relationship, RelationshipType` |
+| Division | `schemas/src/civic_schemas/division.py` | `from civic_schemas.division import Division` |
+| Jurisdiction | `schemas/src/civic_schemas/jurisdiction.py` | `from civic_schemas.jurisdiction import Jurisdiction` |
+| Organization, LegislativeSession | `schemas/src/civic_schemas/organization.py` | `from civic_schemas.organization import Organization, OrganizationClassificationEnum, LegislativeSession` |
+| Post | `schemas/src/civic_schemas/post.py` | `from civic_schemas.post import Post, Term` |
+| Person | `schemas/src/civic_schemas/person.py` | `from civic_schemas.person import Person` |
+| Membership | `schemas/src/civic_schemas/membership.py` | `from civic_schemas.membership import Membership` |
+| Election models | `schemas/src/civic_schemas/election.py` | `from civic_schemas.election import Election, CandidateContest, Candidacy, ContestResult` |
+| Proceedings models | `schemas/src/civic_schemas/proceedings.py` | `from civic_schemas.proceedings import Event, Motion, VoteEvent, Vote, Speech` |
+| OCDIdParsed | `schemas/src/civic_schemas/shared/ocdid.py` | `from civic_schemas.shared.ocdid import OCDIdParsed` |
+| ContactDetail, Link | `schemas/src/civic_schemas/shared/contact.py` | `from civic_schemas.shared.contact import ContactDetail, Link` |
+| AdministrativeLevel | `schemas/src/civic_schemas/shared/administrative_level.py` | `from civic_schemas.shared.administrative_level import AdministrativeLevel, DivisionClassificationEnum` |
+| Source, Sourcing | `schemas/src/civic_schemas/shared/source.py` | `from civic_schemas.shared.source import Source, SourceType, Sourcing` |
+| Identifier, Identifiers | `schemas/src/civic_schemas/shared/identifiers.py` | `from civic_schemas.shared.identifiers import Identifier, Identifiers` |
+| Metadata | `schemas/src/civic_schemas/shared/metadata.py` | `from civic_schemas.shared.metadata import Metadata` |
+| Record | `schemas/src/civic_schemas/shared/record.py` | `from civic_schemas.shared.record import Record` |
+| Image | `schemas/src/civic_schemas/shared/image.py` | `from civic_schemas.shared.image import Image` |
+| Review | `schemas/src/civic_schemas/shared/review.py` | `from civic_schemas.shared.review import Review, ReviewKind` |
+| Relationship | `schemas/src/civic_schemas/shared/relationship.py` | `from civic_schemas.shared.relationship import Relationship, RelationshipType` |
 
 ---
 
@@ -906,5 +941,5 @@ Top-level records inherit `sourcing`, `reviews`, and `metadata` from `Record` (`
 - [docs/data_model_relationships.md](docs/data_model_relationships.md) - Visual map of how models connect and relate
 - [README.md](README.md) - Project overview and setup
 - [docs/ocdid_matching_criteria.md](docs/ocdid_matching_criteria.md) - OCDID structure details
-- [docs/schema_alignment/](docs/schema_alignment/) - How the models align with Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, and schema.org
+- [schemas/docs/schema_alignment/](schemas/docs/schema_alignment/) - How the models align with Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, and schema.org
 - [CONTRIBUTING.md](CONTRIBUTING.md) - How to contribute data or improvements

@@ -3,14 +3,7 @@ from uuid import uuid4
 
 import yaml
 
-from src.graph_integrity import (
-    IntegrityIssue,
-    IssueKind,
-    check_integrity,
-    load_corpus,
-)
-from src.models.division import Division
-from src.models.election import (
+from civic_schemas.election import (
     BallotMeasureContest,
     Candidacy,
     CandidateContest,
@@ -19,11 +12,18 @@ from src.models.election import (
     PartyContest,
     RetentionContest,
 )
+from civic_schemas.membership import Membership
+from civic_schemas.person import Person
+from civic_schemas.proceedings import Event, Motion, Speech, Vote, VoteEvent
+from src.graph_integrity import (
+    IntegrityIssue,
+    IssueKind,
+    check_integrity,
+    load_corpus,
+)
+from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.membership import Membership
 from src.models.organization import Organization
-from src.models.person import Person
-from src.models.proceedings import Event, Motion, Speech, Vote, VoteEvent
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -95,7 +95,7 @@ def test_a_consistent_corpus_has_no_issues() -> None:
 
 
 def test_relationship_targets_must_exist() -> None:
-    from src.models.organization import organization_id
+    from civic_schemas.organization import organization_id
 
     divisions, jurisdictions = _corpus()
     council = organization_id(SEATTLE_GOV, "Seattle City Council")
@@ -131,7 +131,7 @@ def test_relationship_targets_must_exist() -> None:
 
 
 def test_organization_relationship_targets_must_exist() -> None:
-    from src.models.organization import organization_id
+    from civic_schemas.organization import organization_id
 
     divisions, jurisdictions = _corpus()
     missing = organization_id(WA_GOV, "Example Boundary Commission")

@@ -3,15 +3,19 @@ from pathlib import Path
 
 import pytest
 
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.source import SourceType
 from src.models.jurisdiction import (
-    ClassificationEnum,
     Jurisdiction,
     JurisdictionMetadata,
     URLObject,
 )
 from src.models.organization import Organization
 from src.models.shared.identifiers import Identifier
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 from src.render_yaml import write_yaml
 from src.utils.feature_flags import (
     ELIGIBLE_FIELDS,

@@ -8,6 +8,7 @@ ENV UV_LINK_MODE=copy \
     PATH="/app/.venv/bin:$PATH"
 
 COPY pyproject.toml uv.lock .python-version ./
+COPY schemas ./schemas
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src

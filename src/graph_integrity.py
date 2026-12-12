@@ -12,6 +12,10 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from civic_schemas.membership import Membership
+from civic_schemas.person import Person
+from civic_schemas.proceedings import Event
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.admin_levels import (
     governing_level,
     jurisdiction_division_ocdid,
@@ -19,11 +23,7 @@ from src.admin_levels import (
 )
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.membership import Membership
 from src.models.organization import Organization
-from src.models.person import Person
-from src.models.proceedings import Event
-from src.models.shared.ocdid import OCDIdParsed
 
 
 class IssueKind(str, Enum):

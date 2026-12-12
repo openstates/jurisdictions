@@ -63,8 +63,10 @@ uv sync --all-extras
 ## Making Changes
 1. Keep changes focused and small.
 2. Add or update tests for code changes.
-3. Keep model contract changes in `src/models/` explicit and discussed with maintainers.
-4. Use `src` package-root imports (for example `from src.models.division import Division`).
+3. Keep model contract changes explicit and discussed with maintainers. Models live in two places:
+   - `schemas/src/civic_schemas/`: the published `civic_schemas` package. Model shape, field descriptions, and rules that hold for any user of the data go here, with tests in `schemas/tests/` mirroring the module paths. The package depends only on pydantic and never imports from `src`.
+   - `src/models/`: strict subclasses the pipeline writes with. Rules only the pipeline needs (unknown keys rejected, extra required fields, sourcing and citation checks, YAML load and dump) go here, with tests in `tests/src/models/`.
+4. Use `src` package-root imports (for example `from src.models.division import Division`). Import models that `src/models/` does not subclass from `civic_schemas` (for example `from civic_schemas.person import Person`).
 5. When modifying Division or Jurisdiction fields, ensure backward compatibility and update affected tests.
 6. For OCD ID changes, test against the full validation pipeline.
 

@@ -11,8 +11,8 @@ import httpx
 import openpyxl
 import pytest
 
+from civic_schemas.shared.source import SourceType
 from src.init_migration.downloader import AsyncDownloader
-from src.models.shared.source import SourceType
 from src.sources.census_gus import (
     EXPORT_COLUMNS,
     LAYOUT,

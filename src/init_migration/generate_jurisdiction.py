@@ -19,13 +19,17 @@ from uuid import UUID
 
 import yaml
 
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
 from src.admin_levels import governing_level, resolve_area_root, resolve_output_dir
 from src.init_migration.jurisdiction_seed import derive_jurisdiction_ocdid
 from src.init_migration.pipeline_models import GeneratorReq
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.shared.ocdid import OCDIdParsed
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 from src.organizations import resolve_organizations
 from src.utils.yaml_manager import find_ocdid_paths
 

@@ -28,6 +28,7 @@ from typing import Any
 
 import yaml
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.build_canonical_models import CanonicalModels, build_canonical_models
 from src.init_migration.generate_pipeline import GeneratePipeline
 from src.init_migration.pipeline_models import (
@@ -37,7 +38,6 @@ from src.init_migration.pipeline_models import (
 )
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.shared.ocdid import OCDIdParsed
 from src.normalize_government import (
     GovernmentType,
     NormalizationResult,

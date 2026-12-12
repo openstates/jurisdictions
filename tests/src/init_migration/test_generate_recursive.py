@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.generate_recursive import ensure_ancestor_stubs, stub_exists
-from src.models.shared.ocdid import OCDIdParsed
 
 # ---------------------------------------------------------------------------
 # OCDidParsed.build_ancestors — pure, no I/O

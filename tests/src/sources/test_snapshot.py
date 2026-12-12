@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
+from civic_schemas.shared.source import SourceType
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
 from src.init_migration.downloader import AsyncDownloader
-from src.models.shared.source import SourceType
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,

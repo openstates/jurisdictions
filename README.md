@@ -36,11 +36,12 @@ For complete conceptual explanations and FAQ, see **[FAQ.md](FAQ.md)**.
 For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)** and **[docs/data_model_relationships.md](docs/data_model_relationships.md)** for a visual overview.
 
 ## What This Repo Contains
-- Source models and pipeline code under `src/`
+- The data models as a standalone package, `civic_schemas`, under `schemas/` (see [schemas/README.md](schemas/README.md))
+- Pipeline code under `src/`, including the stricter pipeline versions of the models in `src/models/`
 - Output YAML under:
   - `divisions/<state>/local/`
   - `jurisdictions/<state>/local/`
-- Tests under `tests/`
+- Tests under `tests/` (pipeline) and `schemas/tests/` (models)
 - Human-facing docs under `docs/`
 
 ## Requirements
@@ -167,6 +168,7 @@ uv venv .venv
 source .venv/bin/activate
 uv sync --all-extras
 ```
+The repository is a uv workspace: `uv sync` also installs the `civic-schemas` package from `schemas/` in editable mode, so model changes take effect without reinstalling.
 
 4. Verify local setup.
 ```sh
@@ -405,8 +407,8 @@ For pull requests containing **only YAML file changes** in `divisions/` or `juri
 ---
 
 ## Notes
-- Use `src` package-root imports in code and tests (e.g., `from src.models.division import Division`)
-- Do not modify core model contracts in `src/models/` without maintainer approval
+- Use `src` package-root imports in code and tests (e.g., `from src.models.division import Division`); import models the pipeline does not tighten from `civic_schemas` (e.g., `from civic_schemas.person import Person`)
+- Do not modify core model contracts in `schemas/src/civic_schemas/` or `src/models/` without maintainer approval
 - See [CONTRIBUTING.md](CONTRIBUTING.md#documentation-expectations) for documentation expectations when making changes
 
 ## Pulling & Reviewing External PRs

@@ -5,8 +5,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import pytest
 from pydantic import ValidationError
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.pipeline_models import OCDidIngestResp
-from src.models.shared.ocdid import OCDIdParsed
 
 
 def test_ocdid_ingest_resp_accepts_ocdid_parsed():

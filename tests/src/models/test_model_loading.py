@@ -8,10 +8,14 @@ from datetime import UTC, datetime
 
 import pytest
 
+from civic_schemas.shared.source import SourceType
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 

@@ -3,14 +3,15 @@ from datetime import UTC, datetime
 
 import pytest
 
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.administrative_level import AdministrativeLevel
+from civic_schemas.shared.source import SourceType
 from src.build_canonical_models import (
     build_canonical_models,
     build_division,
     validate_canonical_models,
 )
-from src.models.jurisdiction import ClassificationEnum
-from src.models.shared.administrative_level import AdministrativeLevel
-from src.models.shared.source import Source, SourceType
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import (

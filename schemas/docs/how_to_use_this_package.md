@@ -1,0 +1,954 @@
+=# How to use this package
+
+`civic_schemas` gives civic data applications a shared shape for divisions (think geopolitical areas), governments, bodies, seats, people, elections, and proceedings. Most applications already have their own models. The package is built for mapping your data to these models and back, so that two applications that both map to `civic_schemas` can exchange records without a custom integration between them.
+
+This guide covers the fields that make that exchange work, how subclassing
+works, how record timestamps are used, the Pydantic helpers every model has, where your mapping code goes, how to record relationships that are not a simple hierarchy, how
+the models line up with schema.org, and how to make the models stricter for
+your own application.
+Field-by-field documentation is in [SCHEMAS.md](../../SCHEMAS.md); mappings to
+other standards are in [schema_alignment/](schema_alignment/).
+
+## Fields for interoperability
+
+Every top-level record (Division, Jurisdiction, Organization, Person,
+Membership, Election and its contests, Candidacy, ContestResult, Event,
+Motion, VoteEvent, Speech) inherits four shared fields from `Record`. They are
+written last in every serialized record, after the record's own fields.
+
+| Field | Holds |
+|---|---|
+| `identifiers` | The record's ids in other systems |
+| `sourcing` | Where each field's value came from |
+| `reviews` | Human, AI, and automated review notes |
+| `metadata` | Anything else worth keeping, under any key |
+
+`Post`, `Vote`, and `LegislativeSession` live inside other records and carry
+`identifiers` only.
+
+### Identity: `identifiers`
+
+Each entry records an id for the same real-world thing in another dataset:
+yours, a government source such as the Census Bureau, or a published id in
+another civic data repository.
+
+```python
+"identifiers": [
+    {"authority": "census", "id_type": "geoid", "value": "0670364"},
+    {"authority": "my_app", "id_type": "agency", "value": "A-1042"},
+]
+```
+
+- `authority` names who issued the id; `id_type` names which of their ids it
+  is. Use a slug for your own application as the authority.
+- `value` is always a string, so leading zeros survive.
+- Look one up with `record.identifiers.get("agency", authority="my_app")`.
+
+Record ids (`id`) are deterministic UUID5 values derived from each record's
+stable fields, so every application that builds the same record gets the same
+id. Your own ids go in `identifiers`, never in `id`.
+
+**Open Civic Data IDs are the exception.** OCD Division and Jurisdiction IDs
+are used widely enough that they are top-level fields rather than identifier
+entries: `ocdid` on Division and Jurisdiction, and `division_id` or
+`jurisdiction_id` on the records that point at one (an Organization's
+`jurisdiction_id`, a Post's `division_id`, an Election's `division_id`). Parse
+a Division OCD ID with `civic_schemas.shared.ocdid.OCDIdParsed.parse_ocdid`.
+
+### Provenance: `sourcing`
+
+`sourcing` records where data came from, field by field. Use it in addition
+to identifiers, or instead of them when your dataset has no id for the
+record. It also lets you publish your own data as a source for others.
+
+```python
+"sourcing": {
+    "sources": {
+        "marin_lafco": {
+            "source_name": "Marin LAFCo",
+            "source_type": "human_researched",
+            "source_url": "https://www.marinlafco.org/marin-city-community-services-district",
+            "retrieval_date": "2026-01-01T00:00:00Z",
+        }
+    },
+    "fields": {"url": ["marin_lafco"]},
+}
+```
+
+- `sources` stores each source once under a readable key.
+- `fields` maps a dotted path on the record to the keys of the sources that
+  support it. Items inside a list are addressed by a stable key, not a
+  position: `identifiers.census.geoid`, `relationships.<relationship id>`.
+- `source_type` says how the value was produced: `human_researched`,
+  `ai_generated`, or `programmatically_generated`.
+- The package does not require every field to be cited. Call
+  `record.sourcing.check_paths(type(record))` to find citations of paths the
+  record cannot have, and `record.sourcing.uncited_sources()` to find sources
+  nothing cites.
+
+### Review: `reviews`
+
+`reviews` records human and AI review of a record for validation and
+verification: issues, warnings, and comments, with who gave each one.
+
+```python
+"reviews": [
+    {
+        "kind": "warning",
+        "code": "url_unverified",
+        "description": "Website not checked since the last board election.",
+        "url": "https://github.com/example/civic-data/issues/12",
+        "reviewer": "my_app",
+        "reviewer_type": "programmatically_generated",
+        "created_at": "2026-01-01T00:00:00Z",
+    }
+]
+```
+
+`kind` is `issue`, `warning`, or `comment`: an `issue` is a problem in the
+record's data that needs a fix. `url` optionally links to where the note is
+tracked or discussed, such as an issue or pull request in a code repository.
+`reviewer_type` uses the same values as `source_type`, so a reader can tell a
+person's finding from a model's.
+
+A note that proposes a change names the field in `field`, a dotted path in the
+same form `sourcing` uses (`name`, `identifiers.census.geoid`). It carries the
+value as it is now in `from_value` and the value it should become in
+`to_value`; both accept any type: a string, number, list, or object. Leave
+`field` out when the note is about the whole record. Call
+`review.check_path(type(record))` to confirm the record has that field; it
+checks paths the same way `sourcing.check_paths` does.
+
+```python
+{
+    "kind": "issue",
+    "code": "name_outdated",
+    "description": "The district's legal name changed in 2025.",
+    "field": "name",
+    "from_value": "Marin City CSD",
+    "to_value": "Marin City Community Services District",
+    "reviewer": "jdoe",
+    "reviewer_type": "human_researched",
+    "created_at": "2026-01-01T00:00:00Z",
+}
+``` Set `resolved_at` when the note has been dealt with or remove the
+review object from the stored record. 
+
+### Metadata: `metadata`
+
+`metadata` accepts any keys. Use it for facts that have no field. Some record
+types define typed keys: `metadata.population` on a Division, typed `urls` on
+a Jurisdiction, and `wiki_url` (the record's Wikipedia page) on Divisions,
+Jurisdictions, Organizations, and People.
+
+### Fields the models do not declare ("extra fields")
+
+Every model keeps keys it does not declare. They validate, stay on the object
+(`record.model_extra`), and are written back out by `model_dump`, at every
+level of nesting. Data your application adds is never silently dropped when a
+record passes through code that uses this package.
+
+Prefer `metadata` for data you mean to share: other applications look for
+extra facts there, and a key in `metadata` cannot collide with a field a
+later version of the package adds. If you want unknown keys rejected instead,
+see [Making the models stricter](#making-the-models-stricter).
+
+## Subclassing and inherited fields
+
+Much of this guide asks you to *subclass* a model. A subclass is a new class
+built on an existing one:
+
+```python
+from civic_schemas.organization import Organization
+
+
+class MyOrganization(Organization):
+    ...
+```
+
+`MyOrganization` *inherits* everything `Organization` has: every field, every
+validation rule, and every method. You add to it or change it only where you
+need to. A `MyOrganization` is still an `Organization`, so any code that
+expects an `Organization` accepts it.
+
+The published models use inheritance too. Every model builds on
+`CivicModel`, which keeps unknown keys and provides `list_fields()`.
+`Organization` is a subclass of `Record`, and inherits `created_at`,
+`updated_at`, `deleted_at`, `identifiers`, `sourcing`, `reviews`, and
+`metadata` from it. Those fields are on every Organization, even though they
+do not appear in the `class Organization(Record):` body in
+`organization.py`. 
+
+**When a field is missing from a model's class body, look at the classes it
+inherits from**: the names in parentheses after the class name (`Record`
+above), and theirs in turn. To see the full list in one place, ask the model:
+
+```python
+>>> Organization.list_fields()
+['id', 'jurisdiction_id', 'parent_id', 'name', 'classification', ...,
+ 'valid_from', 'valid_to', 'created_at', 'updated_at', 'deleted_at',
+ 'identifiers', 'sourcing', 'reviews', 'metadata']
+```
+
+Every model has `list_fields()`. It returns every field, inherited ones
+included, in the order the model writes them out; for a record that is its
+own fields first and the shared fields last. Unknown keys a particular object
+holds are not listed; they are in its `model_extra`. Pydantic's own
+`model_fields` has the same names in declaration order, inherited fields
+first.
+
+The same holds for your own subclasses: a `MyOrganization` whose body
+declares only two methods still has every Organization field, and
+`MyOrganization.list_fields()` shows them, along with any fields it adds.
+Most code editors also jump to a parent class with "go to definition".
+
+A field you add in a subclass is a declared field, typed and validated like
+any other. Only keys that no class declares go to `model_extra`:
+
+```python
+class MyOrganization(Organization):
+    my_app_id: str | None = None
+
+
+council = MyOrganization(
+    name="Seattle City Council",
+    created_at="2026-01-01T00:00:00Z",
+    my_app_id="A-1042",
+    color="blue",
+)
+"my_app_id" in MyOrganization.list_fields()  # True: a declared field
+council.model_extra                           # {'color': 'blue'}
+
+# Read by the published model, which does not declare my_app_id:
+Organization.model_validate(council.model_dump()).model_extra
+# {'my_app_id': 'A-1042', 'color': 'blue'}
+```
+
+## Timestamps: when a record changed
+
+Every record inherits three timestamps from `Record`. They describe the
+record itself, the data your application holds, not the real world:
+
+| Field | Default | Holds |
+|---|---|---|
+| `created_at` | required | When the record was first created. Set it once and keep it on every later update or re-import. |
+| `updated_at` | `None` | When the record's content last changed. |
+| `deleted_at` | `None` | When the record was soft-deleted; `None` while it is current. |
+
+Dates about the real world are separate fields on the models that need them:
+`accurate_asof` (when the facts were last checked) and `valid_from` /
+`valid_to` (when a government, seat, or boundary existed). A dissolved
+government gets `valid_to`, not `deleted_at`.
+
+### How applications use them
+
+- **Sync and incremental export.** A consumer asks for records with
+  `updated_at` after its last sync, instead of re-reading everything.
+- **Conflict checks.** Before overwriting a stored record, compare its
+  `updated_at` with the one your edit started from; if they differ, someone
+  else changed it first.
+- **Display and audit.** "Last updated" in a user interface, or a trail of
+  when each record changed.
+- **Soft delete.** Set `deleted_at` instead of removing the record, and filter
+  deleted records out of current views. Deletions then travel with the data:
+  a consumer that syncs on `updated_at` learns a record was removed (set
+  `updated_at` too when you delete), which it cannot learn from a record that
+  is simply gone. Clearing `deleted_at` restores the record.
+
+These work only if `updated_at` changes when the content changes and not
+otherwise. Saving or re-importing an unchanged record should keep its
+existing `updated_at`; otherwise every record looks new on every run, and
+consumers re-sync data that has not changed. Compare content without the
+timestamps to decide:
+
+```python
+from datetime import UTC, datetime
+
+from civic_schemas.organization import Organization
+
+TIMESTAMPS = {"created_at", "updated_at", "deleted_at"}
+
+
+def save(stored: Organization | None, incoming: Organization) -> Organization:
+    if stored is None:
+        return incoming
+    if stored.model_dump(exclude=TIMESTAMPS) == incoming.model_dump(exclude=TIMESTAMPS):
+        return stored  # unchanged: keep both timestamps
+    return incoming.model_copy(
+        update={"created_at": stored.created_at, "updated_at": datetime.now(UTC)}
+    )
+```
+
+Use timezone-aware UTC datetimes (`datetime.now(UTC)`, not
+`datetime.now()`). `model_dump(mode="json")` writes them as ISO 8601 strings,
+such as `2026-01-01T00:00:00Z`.
+
+### Defaulting to the current time
+
+`updated_at` and `deleted_at` default to `None` because the package cannot
+know when your application wrote a record. A default of "now" would stamp a
+record as changed every time it is built, including when you load stored
+data that has no `updated_at`, and two builds of the same record would not be
+equal.
+
+If your application stamps records as it creates them, default the
+timestamps to the current time in a subclass:
+
+```python
+from datetime import UTC, datetime
+
+from pydantic import Field
+
+from civic_schemas.organization import Organization
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+class MyOrganization(Organization):
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
+
+
+MyOrganization(name="Seattle City Council").updated_at  # the current time
+```
+
+A re-declared field keeps its place in the output, so `list_fields()` is
+unchanged. The default applies whenever the key is missing, including when
+you load a stored record without one; if that would give old records a
+misleading time, leave the default at `None` and set the timestamp where your
+application writes records. Leave `deleted_at` at `None` and set it when a
+record is deleted.
+
+## Pydantic's built-in helpers
+
+The models are [Pydantic](https://docs.pydantic.dev/) models, so Pydantic's
+own methods work on every one of them. The ones you will use most:
+
+| Helper | What it does |
+|---|---|
+| `Model.model_validate(data)` | Build a model from a dict (or an object), validating every field. This checks types and can apply custom validators you have added, too. Raises `ValidationError` if the data is invalid. |
+| `Model.model_validate_json(text)` | The same, from a JSON string. |
+| `obj.model_dump()` | The model as a dict of Python values (datetimes stay `datetime`, URLs stay URL objects). |
+| `obj.model_dump(mode="json")` | The model as a dict of JSON-safe values (datetimes and URLs become strings, enums their values). Use this before writing YAML or JSON yourself. |
+| `obj.model_dump_json()` | The model as a JSON string. |
+| `obj.model_copy(update={...})` | A copy with some fields changed. The update is **not** validated; to check it, run the copy back through `model_validate(copy.model_dump())`. |
+| `Model.model_fields` | Each field's definition: `.annotation` (its type), `.is_required()`, `.description`, `.default`. Names are in declaration order, inherited fields first. |
+| `obj.model_extra` | Keys in the input data that the model does not declare, as a dict. These are not fields of the model, but values passed in when reading data from another source; they are kept on the object and written back out by `model_dump`. Every model here sets Pydantic's `extra="allow"`; see [Extra data](https://docs.pydantic.dev/latest/concepts/models/#extra-data) in the Pydantic documentation, and [Fields the models do not declare](#fields-the-models-do-not-declare-extra-fields) in this guide. Hint: fields you add in a subclass are real fields, not extras; see them with `list_fields()` (see [Subclassing and inherited fields](#subclassing-and-inherited-fields)). |
+| `Model.model_json_schema()` | A JSON Schema for the model, for validating data in other languages or generating forms and docs. Use the default (validation) mode. |
+
+`model_dump` and `model_dump_json` take options that shape the output:
+
+- `exclude_none=True` drops fields whose value is `None`.
+- `exclude_unset=True` keeps only fields that were given a value (or set by
+  the model itself, such as a derived `id`).
+- `include={...}` / `exclude={...}` pick fields by name.
+
+Two helpers come from this package rather than Pydantic: `list_fields()`
+(see [Subclassing and inherited fields](#subclassing-and-inherited-fields))
+and the `from_app` / `to_app` mapping hooks (see
+[Mapping your own data](#mapping-your-own-data)).
+
+```python
+from pydantic import ValidationError
+
+from civic_schemas.jurisdiction import Jurisdiction
+
+seattle = Jurisdiction.model_validate(
+    {
+        "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+        "name": "City of Seattle",
+        "classification": "government",
+        "created_at": "2026-01-01T00:00:00Z",
+        "accurate_asof": "2026-01-01T00:00:00Z",
+        "my_app_id": "seattle",
+    }
+)
+seattle.model_extra                          # {'my_app_id': 'seattle'}
+seattle.model_dump(mode="json", exclude_none=True)
+[name for name, field in Jurisdiction.model_fields.items() if field.is_required()]
+# ['created_at', 'ocdid', 'name', 'classification', 'accurate_asof']
+
+try:
+    Jurisdiction.model_validate({"name": "No OCD ID"})
+except ValidationError as error:
+    [problem["loc"] for problem in error.errors()]
+    # [('created_at',), ('ocdid',), ('classification',), ('accurate_asof',)]
+```
+
+## Mapping your own data
+
+Every record, and every `Post`, `Vote`, and `LegislativeSession`, has two
+methods for your mapping code:
+
+- `from_app(data)`, a class method that builds the model from your
+  application's data;
+- `to_app()`, which converts the model back to your application's data.
+
+On the published models both are placeholders that raise
+`NotImplementedError`. [Subclass](#subclassing-and-inherited-fields) the model
+and override them. The subclass is
+still an instance of the published model, so any code written against
+`civic_schemas` accepts it.
+
+Whatever your data looks like, the conventions are the same:
+
+- Put your id for the object in `identifiers` under your application's
+  authority, so `to_app` (and other applications) can find it again.
+- Put facts with no field in `metadata` where the model has it; anything else
+  is kept as an extra field.
+- Build nested models with their own subclasses: an Organization's
+  `from_app` builds its posts with your Post subclass's `from_app`.
+
+### Example 1: Popolo data
+
+An application that stores [Popolo](https://www.popoloproject.com/specs/)
+JSON maps it like this, following
+[schema_alignment/popolo_alignment.md](schema_alignment/popolo_alignment.md).
+Popolo's `founding_date` / `dissolution_date` and `start_date` / `end_date`
+become `valid_from` / `valid_to`; a Post with an `area_id` is a district seat.
+Popolo keeps posts beside their organization, so the organization's
+`from_app` takes them as a second argument.
+
+```python
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
+from civic_schemas.organization import Organization
+from civic_schemas.post import Post
+
+APP = "my_popolo"
+
+
+class PopoloPost(Post):
+    @classmethod
+    def from_app(cls, data: dict[str, Any]) -> "PopoloPost":
+        area_id = data.get("area_id")
+        return cls(
+            label=data["label"],
+            role=data.get("role"),
+            classification="district" if area_id else "at_large",
+            division_id=area_id,
+            valid_from=data.get("start_date"),
+            valid_to=data.get("end_date"),
+            identifiers=[{"authority": APP, "id_type": "post", "value": data["id"]}],
+        )
+
+    def to_app(self, organization_id: str | None = None) -> dict[str, Any]:
+        popolo = {
+            "id": self.identifiers.get("post", authority=APP).value,
+            "label": self.label,
+            "role": self.role,
+            "organization_id": organization_id,
+            "area_id": self.division_id,
+            "start_date": self.valid_from.date().isoformat() if self.valid_from else None,
+            "end_date": self.valid_to.date().isoformat() if self.valid_to else None,
+        }
+        return {key: value for key, value in popolo.items() if value is not None}
+
+
+class PopoloOrganization(Organization):
+    @classmethod
+    def from_app(
+        cls, data: dict[str, Any], posts: Iterable[dict[str, Any]] = ()
+    ) -> "PopoloOrganization":
+        return cls(
+            name=data["name"],
+            classification=data.get("classification"),
+            other_names=[other["name"] for other in data.get("other_names", [])],
+            valid_from=data.get("founding_date"),
+            valid_to=data.get("dissolution_date"),
+            posts=[PopoloPost.from_app(post) for post in posts],
+            identifiers=[
+                {"authority": APP, "id_type": "organization", "value": data["id"]}
+            ],
+            created_at=datetime.now(UTC),
+        )
+
+    def to_app(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        popolo_id = self.identifiers.get("organization", authority=APP).value
+        popolo = {
+            "id": popolo_id,
+            "name": self.name,
+            "classification": self.classification.value if self.classification else None,
+            "other_names": [{"name": name} for name in self.other_names] or None,
+            "founding_date": self.valid_from.date().isoformat() if self.valid_from else None,
+            "dissolution_date": self.valid_to.date().isoformat() if self.valid_to else None,
+        }
+        organization = {key: value for key, value in popolo.items() if value is not None}
+        posts = [post.to_app(organization_id=popolo_id) for post in self.posts or []]
+        return organization, posts
+```
+
+```python
+council = PopoloOrganization.from_app(
+    {
+        "id": "ocd-organization/2f0c5e2b-9b0e-4c55-9a40-6a0d2f7f1c11",
+        "name": "Seattle City Council",
+        "classification": "legislature",
+        "other_names": [{"name": "City Council"}],
+    },
+    posts=[
+        {
+            "id": "seattle-council-district-1",
+            "label": "District 1",
+            "role": "Councilmember",
+            "area_id": "ocd-division/country:us/state:wa/place:seattle/council_district:1",
+        },
+    ],
+)
+council.posts[0].organization_id == council.id  # posts are linked to their body
+organization, posts = council.to_app()          # back to Popolo JSON; each post names its organization_id
+```
+
+An override may take extra arguments, like the posts above or a Post's
+`organization_id`, as long as the first argument is your data.
+
+### Example 2: My Civic Data App, with methods named for your app
+
+The hooks are a convention, not a limit. A subclass can carry conversions to
+and from your own models under names that say what they convert, which helps
+when one model has more than one source. Here My Civic Data App keeps
+councils in its own `Council` model and names its methods after itself; its
+`from_app` and `to_app` hand off to them, so code written against the hooks
+still works.
+
+```python
+from datetime import UTC, datetime
+
+from pydantic import BaseModel
+
+from civic_schemas.organization import Organization
+
+
+class Council(BaseModel):
+    """How My Civic Data App stores a council in its own database."""
+
+    council_id: int
+    title: str
+    website: str | None = None
+    theme_color: str = "blue"
+
+
+class MyOrganization(Organization):
+    @classmethod
+    def from_my_civic_data_app(cls, council: Council) -> "MyOrganization":
+        return cls(
+            name=council.title,
+            url=council.website,
+            identifiers=[
+                {
+                    "authority": "my_civic_data_app",
+                    "id_type": "council",
+                    "value": str(council.council_id),
+                }
+            ],
+            metadata={"theme_color": council.theme_color},
+            created_at=datetime.now(UTC),
+        )
+
+    def to_my_civic_data_app(self) -> Council:
+        council_id = self.identifiers.get("council", authority="my_civic_data_app")
+        return Council(
+            council_id=int(council_id.value),
+            title=self.name,
+            website=str(self.url) if self.url else None,
+            theme_color=self.metadata.model_extra["theme_color"],
+        )
+
+    @classmethod
+    def from_app(cls, data: Council) -> "MyOrganization":
+        return cls.from_my_civic_data_app(data)
+
+    def to_app(self) -> Council:
+        return self.to_my_civic_data_app()
+```
+
+The app's own id travels in `identifiers`, and `theme_color`, which has no
+field in the shared model, travels in `metadata`. Another application reading
+the record sees a standard Organization; My Civic Data App gets its `Council`
+back unchanged.
+
+### One model, several mappers
+
+A subclass can hold as many mappers as you need, one per source or
+destination. A common pattern is to import from a public dataset and export
+to your own models. Here a Division is imported from a row of the Census
+Bureau's Gazetteer places file and exported to My Civic Data App's `Place`
+model:
+
+```python
+from datetime import UTC, datetime
+
+from pydantic import BaseModel
+
+from civic_schemas.division import Division
+
+
+class Place(BaseModel):
+    """How My Civic Data App stores a place in its own database."""
+
+    geoid: str
+    name: str
+    ocd_id: str
+
+
+class MyDivision(Division):
+    @classmethod
+    def from_census(cls, row: dict[str, str], ocdid: str) -> "MyDivision":
+        """Import a row of the Census Gazetteer places file."""
+        return cls(
+            ocdid=ocdid,
+            country="us",
+            display_name=row["NAME"],
+            identifiers=[
+                {"authority": "census", "id_type": "geoid", "value": row["GEOID"]}
+            ],
+            accurate_asof=datetime.now(UTC),
+            created_at=datetime.now(UTC),
+        )
+
+    def to_my_civic_data_app(self) -> Place:
+        """Export to My Civic Data App's own Place model."""
+        return Place(
+            geoid=self.identifiers.get("geoid", authority="census").value,
+            name=self.display_name,
+            ocd_id=self.ocdid,
+        )
+```
+
+```python
+seattle = MyDivision.from_census(
+    {"GEOID": "5363000", "NAME": "Seattle city", "USPS": "WA"},
+    ocdid="ocd-division/country:us/state:wa/place:seattle",
+)
+place = seattle.to_my_civic_data_app()
+```
+
+Between the two steps `seattle` is an ordinary Division: you can validate it,
+share it, or pass it to other code that uses `civic_schemas`. Add a
+`from_<source>` or `to_<destination>` method for each further source or
+destination (a state open data portal, another application's API), and
+point `from_app` / `to_app` at whichever pair your application uses most.
+
+The same subclass can also be made "strict."; see
+[Making the models stricter](#making-the-models-stricter). This allows you to apply your own custom validations in your own data pipelines
+
+## Relationships: edges between governments
+
+Civic data rarely fits a clean hierarchy. Two governments are often connected
+without one being the parent of the other, and a place can lie in more than
+one county. `relationships` records those connections as edges: each entry
+names one target and the target's role.
+
+| Record | Records edges to | Roles |
+|---|---|---|
+| Jurisdiction, Organization | a Jurisdiction (by OCD ID), an Organization or a Person (by id) | the authority roles below |
+| Event | a Jurisdiction, an Organization or a Person | the Event roles below |
+| Division | another Division (by OCD ID) | the spatial roles below |
+
+Marin City, California shows why. Marin City is a census-designated place in
+Marin County: an unincorporated community with no city government.
+
+- **The hierarchy.** Its Division,
+  `ocd-division/country:us/state:ca/county:marin/cdp:marin_city`, sits under
+  Marin County in the OCD ID, and the County of Marin governs it as
+  unincorporated county territory.
+- **The government that serves it.** Local services are provided by the
+  Marin City Community Services District, an independent special district
+  with its own elected board. It is not part of county government, and the
+  county is not its parent. The Division's `jurisdiction_id` names the
+  district.
+- **The edge.** The Marin Local Agency Formation Commission (LAFCo) approves
+  the district's boundaries and the services it may provide. LAFCo neither
+  contains the district nor is contained by it, so the connection is a
+  Relationship on the district's record:
+
+```python
+from civic_schemas.jurisdiction import Jurisdiction
+
+csd = Jurisdiction.model_validate(
+    {
+        "ocdid": (
+            "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city"
+            "/special_district:marin_city_community_services_district"
+            "/special_purpose_district"
+        ),
+        "name": "Marin City Community Services District",
+        "classification": "special_purpose_district",
+        "created_at": "2026-01-01T00:00:00Z",
+        "accurate_asof": "2026-01-01T00:00:00Z",
+        "relationships": [
+            {
+                "relationship_type": "boundary_authority",
+                "target_jurisdiction_id": (
+                    "ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority"
+                ),
+                "description": "Marin LAFCo approves the district's boundaries and services.",
+            },
+        ],
+    }
+)
+```
+
+The district needs no edge saying it lies in Marin County: its OCD ID
+already sits under `county:marin`.
+
+- **The commission and the county.** LAFCo is itself a Jurisdiction, with
+  the classification `boundary_authority`. It covers the same area as the
+  County of Marin, so the two share the county's Division: LAFCo is
+  `ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority`,
+  beside the county's `…/county:marin/government`. The Division's
+  `jurisdiction_id` names only the county. LAFCo is an independent
+  commission, not a county department, yet it is tied to the county: the
+  Board of Supervisors appoints two of its commissioners, and the county pays
+  a share of its budget. Those ties are Relationships on LAFCo's record,
+  naming the county's roles. Sharing the county's Division already says the
+  two cover the same area, so no spatial edge is needed:
+
+```python
+lafco = Jurisdiction.model_validate(
+    {
+        "ocdid": "ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority",
+        "name": "Marin Local Agency Formation Commission",
+        "classification": "boundary_authority",
+        "created_at": "2026-01-01T00:00:00Z",
+        "accurate_asof": "2026-01-01T00:00:00Z",
+        "relationships": [
+            {
+                "relationship_type": "appointing_authority",
+                "target_jurisdiction_id": "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+                "description": "The Board of Supervisors appoints two of the commissioners.",
+            },
+            {
+                "relationship_type": "funder",
+                "target_jurisdiction_id": "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+                "description": "The county pays its share of the commission's budget.",
+            },
+        ],
+    }
+)
+```
+
+- **Record the edge once**, on the record it describes. `relationship_type`
+  names the target's role: LAFCo is the district's `boundary_authority`, and
+  the county is LAFCo's `appointing_authority` and `funder`. Neither LAFCo
+  nor the county lists these back.
+- **Roles between governments and bodies**: `legislative_authority`,
+  `funder`, `boundary_authority`, `appointing_authority`, and `member_of`. A
+  government that both legislates for and funds another is two entries.
+- **Roles on an Event**: `host`, `sponsor`, `funder`, `speaker`, `attendee`,
+  `invited`, and `subject`.
+
+### Spatial edges between Divisions
+
+An area's place in the OCD ID hierarchy already says which areas contain it:
+`…/county:marin/cdp:marin_city` lies in Marin County. A Division's
+`relationships` record what the hierarchy cannot, comparing its area with
+another Division's. Each entry names the other Division in
+`target_division_id`. The spatial roles use the OGC Simple Features
+predicate names that PostGIS, Shapely, and GeoPandas also use, and read
+holder, type, target: `within` on a Division means its area lies within the
+target's.
+
+| Type | The holder's area |
+|---|---|
+| `equals` | is the same as the target's (coextensive) |
+| `within` | lies entirely inside the target's |
+| `contains` | entirely encloses the target's; the inverse of `within` |
+| `overlaps` | shares part of the target's, and each extends beyond the other |
+| `touches` | shares a boundary with the target's but no area |
+
+- **Record only what the OCD ID does not say.** No edge is needed from a
+  Division to the areas above it in its OCD ID.
+- **Record the most specific type** (`equals` rather than `within`), and
+  record each pair once, on one of the two Divisions: `within` on the smaller,
+  or `contains` on the larger, not both.
+- Spatial roles are recorded only on Divisions, and a Division records only
+  spatial roles.
+
+The City of Atlanta lies mostly in Fulton County and partly in DeKalb County.
+Its OCD ID, `ocd-division/country:us/state:ga/place:atlanta`, sits under the
+state, because an OCD ID has one parent and cannot name both counties. The
+city's Division says how its area compares with each county's. It is not
+`within` either one, since part of the city lies outside each, so each edge
+is `overlaps`:
+
+```python
+from civic_schemas.division import Division
+
+atlanta = Division.model_validate(
+    {
+        "ocdid": "ocd-division/country:us/state:ga/place:atlanta",
+        "display_name": "Atlanta",
+        "country": "us",
+        "created_at": "2026-01-01T00:00:00Z",
+        "accurate_asof": "2026-01-01T00:00:00Z",
+        "relationships": [
+            {
+                "relationship_type": "overlaps",
+                "target_division_id": "ocd-division/country:us/state:ga/county:fulton",
+                "description": "Most of the city lies in Fulton County.",
+            },
+            {
+                "relationship_type": "overlaps",
+                "target_division_id": "ocd-division/country:us/state:ga/county:dekalb",
+                "description": "The eastern part of the city lies in DeKalb County.",
+            },
+        ],
+    }
+)
+```
+
+A place entirely inside one county whose OCD ID sits under the state records
+`within` that county instead.
+
+### Adding roles, and relationships on other models
+
+The roles are an Enum, `RelationshipType`, so that every application reads
+an edge the same way. Python does not allow subclassing an Enum that has
+members, so an application that needs its own role defines its own Enum and
+widens the model to accept it. Each model lists the roles it may record in
+`relationship_roles`:
+
+```python
+from enum import Enum
+
+from pydantic import Field
+
+from civic_schemas.jurisdiction import Jurisdiction
+from civic_schemas.shared.relationship import (
+    GOVERNMENT_ROLES,
+    Relationship,
+    RelationshipType,
+)
+
+
+class MyRelationshipType(str, Enum):
+    CONTRACTOR = "contractor"
+
+
+class MyRelationship(Relationship):
+    relationship_type: RelationshipType | MyRelationshipType
+
+
+class MyJurisdiction(Jurisdiction):
+    relationship_roles = GOVERNMENT_ROLES | {MyRelationshipType.CONTRACTOR}
+    relationships: list[MyRelationship] = Field(default_factory=list)
+```
+
+Jurisdiction, Organization, Event, and Division get `relationships` from the
+`RelationshipHolder` mixin. To give another model relationships, add the
+mixin, list the roles it may record, and declare the field:
+
+```python
+from civic_schemas.person import Person
+from civic_schemas.shared.relationship import RelationshipHolder
+
+
+class MyPerson(RelationshipHolder, Person):
+    relationship_roles = frozenset({RelationshipType.MEMBER_OF})
+    relationships: list[Relationship] = Field(default_factory=list)
+```
+
+The mixin fills each relationship's `id` from the record's id, and rejects a
+role the model does not list, a relationship that targets the record itself,
+and a role and target that repeat.
+
+If a role you need is widely used in civic data, we welcome a proposal: open
+an [issue](https://github.com/openstates/jurisdictions/issues) describing the
+role, an example, and where it is used.
+
+### Rules for every relationship
+
+- **Not for nesting**: a committee inside its council uses `parent_id`, and a
+  person's seat uses a Membership.
+- Each relationship gets a deterministic `id`; cite it under
+  `relationships.<id>` in `sourcing`. `valid_from` and `valid_to` date it.
+
+## schema.org and search engines
+
+[schema.org](https://schema.org/) is the vocabulary search engines read in
+structured data. When a web page includes a record as schema.org JSON-LD in a
+`<script type="application/ld+json">` tag, search engines such as Google can
+tell that the page describes a government, a public body, a person, or a
+meeting, not only text that mentions one. Google uses this structured data
+to understand pages and to show eligible pages as rich results; events, for
+example, can appear in Search's event listings with their date and location.
+
+The models line up with schema.org wherever schema.org has a matching type,
+so an export is a renaming of fields rather than a translation:
+
+- Division → `AdministrativeArea` (or `City`, `State`, `SchoolDistrict`)
+- Jurisdiction and Organization → `GovernmentOrganization`; parties →
+  `PoliticalParty`
+- Person → `Person`; Membership → `OrganizationRole`
+- Event → `Event`, with its `location` (a `Place`), `virtual_locations`,
+  `attendance_mode`, and `offers` taken from schema.org's own Event
+  properties
+- Image → `ImageObject`; ContactDetail → `ContactPoint`; Identifier →
+  `PropertyValue`
+
+Seats, elections, contests, and legislative votes have no schema.org type;
+those models follow Open Civic Data, Popolo, and NIST instead. The
+property-by-property mapping, including what each side has that the other
+does not, is in
+[schema_alignment/schemaorg_alignment.md](schema_alignment/schemaorg_alignment.md).
+
+## Making the models stricter
+
+The published models keep unknown keys and require only what identifies a
+record. An application that wants more checking subclasses the models it
+uses.
+
+```python
+from pydantic import ConfigDict, Field, model_validator
+
+from civic_schemas.organization import Organization
+from civic_schemas.post import Post
+
+
+class StrictPost(Post):
+    model_config = ConfigDict(extra="forbid")
+
+
+class StrictOrganization(Organization):
+    model_config = ConfigDict(extra="forbid")
+
+    description: str = Field(description="How the body's seats are made up.")
+    posts: list[StrictPost] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_sourcing(self) -> "StrictOrganization":
+        self.sourcing.check_paths(type(self))
+        uncited = self.sourcing.uncited_sources()
+        if uncited:
+            raise ValueError(f"Sources no field cites: {uncited}")
+        return self
+```
+
+- **Reject unknown keys** with `model_config = ConfigDict(extra="forbid")`.
+  Set it in the class body of every model you subclass. Pydantic merges the
+  configs of a class's bases from left to right, so a "forbid" set on a mixin
+  listed before the published model is overridden by the published model's
+  "allow".
+- **Strictness does not reach nested models on its own.** `StrictOrganization`
+  rejects unknown keys at its top level only. To reject them inside its seats,
+  subclass `Post` as well and re-declare the field that holds it
+  (`posts: list[StrictPost]`). Repeat for each nested model you want checked:
+  `Review`, `ContactDetail`, `Relationship`, and so on. Leave `Metadata`
+  open. Two containers need one more step:
+  - `Identifiers`: set the class variable `item_model` to your `Identifier`
+    and re-declare `root: dict[IdentifierKey, list[MyIdentifier]]`.
+  - `Sourcing`: set the class variable `source_model` to your `Source` and
+    re-declare `sources: dict[str, MySource]`.
+- **Require a field** by re-declaring it without a default, as with
+  `description` above. A re-declared field keeps its place in the serialized
+  order.
+- **Add your own rules** with a `model_validator`. For example, calling
+  `sourcing.check_paths` and `sourcing.uncited_sources` in one turns the
+  provenance checks on.
+- A strict subclass is still an instance of the published model, so code
+  written against `civic_schemas` accepts it.

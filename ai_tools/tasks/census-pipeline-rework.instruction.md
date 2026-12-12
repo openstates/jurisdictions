@@ -24,7 +24,7 @@ here:
 - Git safety and change control
 - Commands and environment (`uv run …`)
 - Testing rules (TDD, `tests/sample_output` immutability, `tests/integration` approval, no output hiding)
-- Data and model rules (Pydantic contracts in `src/models/`, OCD ID format)
+- Data and model rules (Pydantic contracts in `schemas/src/civic_schemas/` and `src/models/`, OCD ID format)
 - Logging, code style, and contributor workflow
 
 For this rework only, this instruction **supersedes** the generic workflow in

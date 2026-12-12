@@ -9,18 +9,16 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.admin_levels import governing_level
 from src.models.division import (
     Boundary,
     Division,
     Geometry,
 )
-from src.models.jurisdiction import (
-    ClassificationEnum,
-    Jurisdiction,
-)
+from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
-from src.models.shared.ocdid import OCDIdParsed
 from src.models.shared.source import Source, Sourcing
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import derive_jurisdiction_candidate

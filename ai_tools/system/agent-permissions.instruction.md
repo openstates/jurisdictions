@@ -62,7 +62,7 @@ Defines actions agents may take autonomously (whitelist) vs. actions that requir
 ## Blacklist (Human-in-the-Loop — Requires Explicit Approval)
 
 ### Data Contracts and Models
-- Modify any file in `src/models/` (`division.py`, `jurisdiction.py`, `ocdid.py`, `source.py`).
+- Modify any model file in `schemas/src/civic_schemas/` (the published `civic_schemas` package) or `src/models/` (strict pipeline subclasses).
 - Change Pydantic model field names, types, validators, or serialization behavior.
 - Alter the OCD ID format.
 - Change the Jurisdiction OCD ID schema (`ocd-jurisdiction/<division_id>/<classification>`).

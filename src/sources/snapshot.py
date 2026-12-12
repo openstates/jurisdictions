@@ -28,9 +28,10 @@ from datetime import datetime
 from logging import getLogger
 from pathlib import Path
 
+from civic_schemas.shared.source import SourceType
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
 from src.init_migration.downloader import AsyncDownloader
-from src.models.shared.source import Source, SourceType
+from src.models.shared.source import Source
 
 logger = getLogger(__name__)
 

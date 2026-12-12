@@ -18,13 +18,13 @@ Level definitions live in ``src.models.shared.administrative_level``.
 
 from pathlib import Path
 
-from src.models.shared.administrative_level import (
+from civic_schemas.shared.administrative_level import (
     REPRESENTATION_SUBDIVISIONS,
     US_SEGMENT_LEVELS,
     US_SEGMENT_PARENT_LEVELS,
     AdministrativeLevel,
 )
-from src.models.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.ocdid import OCDIdParsed
 
 KINDS = ("divisions", "jurisdictions")
 

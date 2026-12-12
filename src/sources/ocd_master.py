@@ -22,11 +22,12 @@ from logging import getLogger
 
 from rapidfuzz import fuzz
 
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
 from src.errors import OCDIdParsingError
 from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
 from src.init_migration.downloader import AsyncDownloader
-from src.models.shared.ocdid import OCDIdParsed
-from src.models.shared.source import Source, SourceType
+from src.models.shared.source import Source
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,

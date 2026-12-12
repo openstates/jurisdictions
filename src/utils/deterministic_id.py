@@ -10,7 +10,9 @@ affects it. UUID5 values cannot be decoded back to their input; use
 from __future__ import annotations
 
 from dataclasses import dataclass
-from uuid import NAMESPACE_URL, UUID, uuid5
+from uuid import UUID
+
+from civic_schemas.ids import generate_id
 
 
 @dataclass(frozen=True)
@@ -18,11 +20,6 @@ class DecodedID:
     identifier: str
     is_decodable: bool
     reason: str | None = None
-
-
-def generate_id(ocdid: str) -> UUID:
-    """Return the UUID5 identifier for an OCDid."""
-    return uuid5(NAMESPACE_URL, ocdid)
 
 
 def verify_id(identifier: str | UUID, ocdid: str) -> bool:

@@ -67,11 +67,11 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.administrative_level import REPRESENTATION_SUBDIVISIONS
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.admin_levels import governing_division_ocdid
 from src.data.lsad_mapper import LSADCode, get_lsad_map
-from src.models.jurisdiction import ClassificationEnum
-from src.models.shared.administrative_level import REPRESENTATION_SUBDIVISIONS
-from src.models.shared.ocdid import OCDIdParsed
 from src.special_districts import SPECIAL_DISTRICT_TYPES, classify_special_district
 from src.utils.ocdid import ocdid_parser
 

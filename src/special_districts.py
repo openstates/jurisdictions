@@ -7,8 +7,8 @@ returns a classification, the pipeline creates that Jurisdiction and the
 Division points at it.
 """
 
-from src.models.jurisdiction import ClassificationEnum
-from src.models.shared.administrative_level import DivisionClassificationEnum
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.administrative_level import DivisionClassificationEnum
 
 #: OCD segment types that name a special-purpose district.
 SPECIAL_DISTRICT_TYPES: frozenset[str] = frozenset(

@@ -14,9 +14,9 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.shared.ocdid import OCDIdParsed
 
 CanonicalRecord = Division | Jurisdiction
 

@@ -4,14 +4,15 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
 
+from civic_schemas.shared.identifiers import find_identifier
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.generate_division import (
     DivGenerator,
     _leaf_segment_display_name,
 )
 from src.init_migration.pipeline_models import GeneratorReq, OCDidIngestResp
 from src.models.division import Division
-from src.models.shared.identifiers import Identifiers, find_identifier
-from src.models.shared.ocdid import OCDIdParsed
+from src.models.shared.identifiers import Identifiers
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 

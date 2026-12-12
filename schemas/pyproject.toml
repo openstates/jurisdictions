@@ -1,0 +1,14 @@
+[project]
+name = "civic-schemas"
+version = "0.1.0"
+description = "Pydantic models for civic data: divisions, jurisdictions, organizations, posts, people, elections, and proceedings."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-only"
+dependencies = [
+    "pydantic>=2.11.9",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12"]
+build-backend = "uv_build"

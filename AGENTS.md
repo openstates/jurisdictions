@@ -33,7 +33,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - If a request maps to prompt-driven planning/review, load the relevant prompt from `ai_tools/prompts/`.
 
 ## Repository Scope
-- Data contracts: `src/models/division.py`, `src/models/jurisdiction.py`, `src/models/shared/ocdid.py`, `src/models/shared/source.py`
+- Data contracts: the `civic_schemas` package in `schemas/src/civic_schemas/` (published models; depends only on pydantic), and the strict pipeline subclasses in `src/models/` (`division.py`, `jurisdiction.py`, `organization.py`, `post.py`, `shared/`)
 - Output directories: `divisions/<state>/local/`, `jurisdictions/<state>/local/`
 
 ## Documentation Rules
@@ -88,17 +88,19 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - When debugging tests, run with one worker and no retries.
 
 ## Data and Model Rules
-- Do not modify core Pydantic model contracts in `src/models/` without explicit maintainer approval.
-- Models use one name per field. Do not add field aliases for other standards' names (for example `founding_date` / `dissolution_date` or `start_date` / `end_date` for `valid_from` / `valid_to`). Build schema mapping utilities that translate our fields to and from each standard (Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, schema.org), following the mappings in `docs/schema_alignment/`.
+- Do not modify core Pydantic model contracts in `schemas/src/civic_schemas/` or `src/models/` without explicit maintainer approval.
+- `civic_schemas` never imports from `src`. Model shape, relaxed rules, and model tests (`schemas/tests/`) go in the package; pipeline strictness (`extra="forbid"`, extra required fields, sourcing and citation checks, YAML load/dump) goes in `src/models/` subclasses.
+- Every `civic_schemas` model builds on `CivicModel` (`shared/base.py`), which sets `extra="allow"` and provides `list_fields()`; new models subclass it, not `BaseModel`. Every `src/models/` subclass sets `extra="forbid"` in its own class body; a mixin's config is overridden by the published model's.
+- Models use one name per field. Do not add field aliases for other standards' names (for example `founding_date` / `dissolution_date` or `start_date` / `end_date` for `valid_from` / `valid_to`). Build schema mapping utilities that translate our fields to and from each standard (Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, schema.org), following the mappings in `schemas/docs/schema_alignment/`.
 - Division OCD IDs must align with official OCD sources.
 - Jurisdiction OCD ID format must remain:
   - `ocd-jurisdiction/<division_id_without_prefix>/<classification>`
-- Use `src` package-root imports (for example `from src.models.division import Division`).
+- Use `src` package-root imports (for example `from src.models.division import Division`). Import models that `src/models/` does not tighten from `civic_schemas` (for example `from civic_schemas.person import Person`).
 
 ## OCD ID Parsing Rules
 - Always use `OCDIdParsed.parse_ocdid()` to parse raw OCDID strings:
   ```python
-  from src.models.shared.ocdid import OCDIdParsed
+  from civic_schemas.shared.ocdid import OCDIdParsed
   
   parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:ca/county:los_angeles")
   # Access components: parsed.state, parsed.county, parsed.place, parsed.type, etc.
@@ -106,7 +108,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - `OCDIdParsed` provides structured access to OCD ID components (type, country, state, county, place, subdivision)
 - Never parse OCD IDs with string splits or regex—use the parser for consistency and validation
 - The parser validates format and populates the `type` field automatically
-- Reference: `src/models/shared/ocdid.py` and `SCHEMAS.md` for field documentation
+- Reference: `schemas/src/civic_schemas/shared/ocdid.py` and `SCHEMAS.md` for field documentation
 
 ## Logging Rules
 - Use standard Python logging.
@@ -122,7 +124,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 - Keep comments minimal and purposeful.
 - Do not modify `__init__.py` unless explicitly requested.
 - Use modern typing (`|`, `Type | None`, typed list/dict annotations).
-- Record, message, configuration, and result types are Pydantic `BaseModel`s (frozen when immutable), matching `src/models/`. Do not introduce `@dataclass` types; serialize with `model_dump` / `model_validate`.
+- Record, message, configuration, and result types are Pydantic `BaseModel`s (frozen when immutable), matching `civic_schemas` and `src/models/`. Do not introduce `@dataclass` types; serialize with `model_dump` / `model_validate`.
 
 ## Contributor Workflow Rules
 1. Check for an existing issue before implementation.

@@ -15,6 +15,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 import pytest
 
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
 from src.init_migration.generate_jurisdiction import (
     JurGenerator,
     get_jurisdiction_filename,
@@ -22,8 +24,6 @@ from src.init_migration.generate_jurisdiction import (
 from src.init_migration.pipeline_models import GeneratorReq, OCDidIngestResp
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.shared.ocdid import OCDIdParsed
-from src.models.shared.source import SourceType
 from src.utils.yaml_manager import YamlManager
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)

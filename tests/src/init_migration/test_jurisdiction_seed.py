@@ -1,11 +1,11 @@
 import pytest
 
+from civic_schemas.jurisdiction import ClassificationEnum
 from src.init_migration.jurisdiction_seed import (
     derive_jurisdiction_ocdid,
     division_jurisdiction_id,
     infer_jurisdiction_seed,
 )
-from src.models.jurisdiction import ClassificationEnum
 
 
 def test_infer_jurisdiction_seed_rejects_unknown_lsad_code() -> None:

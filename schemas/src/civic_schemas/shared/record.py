@@ -1,0 +1,106 @@
+"""Fields every top-level business record carries."""
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
+
+from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.identifiers import Identifiers
+from civic_schemas.shared.mapping import AppMapping
+from civic_schemas.shared.metadata import Metadata
+from civic_schemas.shared.review import Review
+from civic_schemas.shared.source import Sourcing
+
+#: Timestamps this base adds, written after ``TIMESTAMP_ANCHOR`` when the
+#: record has it, otherwise before ``SHARED_FIELDS``.
+TIMESTAMP_FIELDS = ("created_at", "updated_at", "deleted_at")
+TIMESTAMP_ANCHOR = "accurate_asof"
+
+#: Fields this base adds, written after a record's own fields.
+SHARED_FIELDS = ("identifiers", "sourcing", "reviews", "metadata")
+
+
+class Record(CivicModel, AppMapping):
+    """Base for top-level business records: timestamps, identifiers, provenance, reviews, and metadata.
+
+    Pydantic places inherited fields first; serialization moves
+    ``TIMESTAMP_FIELDS`` after ``accurate_asof`` and ``SHARED_FIELDS`` after
+    the record's own fields, so every record ends with its external
+    identifiers, provenance, reviews, and metadata.
+
+    Timestamps describe the record itself, not the facts in it (those are
+    ``accurate_asof`` and the ``valid_*`` fields on models that have them).
+    ``created_at`` is required; ``updated_at`` and ``deleted_at`` default to
+    None, so building the same record twice gives equal records. An
+    application that stamps records as it writes them can default
+    ``created_at`` or ``updated_at`` to the current time in a subclass::
+
+        class MyDivision(Division):
+            updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    Leave ``deleted_at`` at None and set it when the record is deleted.
+    """
+
+    created_at: datetime = Field(
+        description="When the record was first created. Set once and kept on later updates.",
+    )
+    updated_at: datetime | None = Field(
+        default=None,
+        description="When the record's content last changed; None when not recorded. Rewriting an unchanged record keeps its value.",
+    )
+    deleted_at: datetime | None = Field(
+        default=None,
+        description="When the record was soft-deleted; None while it is current. Lets applications that keep deleted records mark them instead of removing them.",
+    )
+    identifiers: Identifiers | None = Field(
+        default=None,
+        description="Ids for this record in other systems, each an authority, an id type, and a value (e.g. authority 'census', id_type 'geoid').",
+    )
+    sourcing: Sourcing = Field(
+        default_factory=Sourcing,
+        description="Provenance for this record, indexed by dotted field path.",
+    )
+    reviews: list[Review] = Field(
+        default_factory=list,
+        description="Issues, warnings, and comments on this record, each with who gave it.",
+    )
+    metadata: Metadata | None = Field(
+        default=None,
+        description="Any other useful information that a researcher feels should be included.",
+    )
+
+    @model_serializer(mode="wrap")
+    def shared_fields_last(self, handler: SerializerFunctionWrapHandler) -> Any:
+        data = handler(self)
+        if not isinstance(data, dict):
+            return data
+        order = _serialized_order(list(data))
+        return {name: data[name] for name in order}
+
+    @classmethod
+    def list_fields(cls) -> list[str]:
+        """Field names in the order this record writes them, inherited fields included.
+
+        A record's own fields come first, then its timestamps (after
+        ``accurate_asof`` when it has one), then the shared fields. Unknown
+        keys a particular record holds are not listed; they are in its
+        ``model_extra``.
+        """
+        return _serialized_order(list(cls.model_fields))
+
+
+def _serialized_order(names: list[str]) -> list[str]:
+    timestamps = [name for name in TIMESTAMP_FIELDS if name in names]
+    shared = [name for name in SHARED_FIELDS if name in names]
+    own = [name for name in names if name not in timestamps and name not in shared]
+    if TIMESTAMP_ANCHOR in own:
+        at = own.index(TIMESTAMP_ANCHOR) + 1
+        own[at:at] = timestamps
+    else:
+        own.extend(timestamps)
+    return [*own, *shared]

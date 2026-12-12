@@ -4,8 +4,9 @@ from pathlib import Path
 import yaml
 
 import src.render_yaml as renderer
+from civic_schemas.jurisdiction import ClassificationEnum
 from src.models.division import Division
-from src.models.jurisdiction import ClassificationEnum, Jurisdiction
+from src.models.jurisdiction import Jurisdiction
 from src.render_yaml import (
     record_relative_path,
     render_yaml,

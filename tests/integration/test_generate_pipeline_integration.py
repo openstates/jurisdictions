@@ -25,13 +25,13 @@ from pathlib import Path
 import pytest
 import yaml
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.generate_pipeline import GeneratePipeline
 from src.init_migration.pipeline_models import (
     GeneratorReq,
     OCDidIngestResp,
     Status,
 )
-from src.models.shared.ocdid import OCDIdParsed
 from src.utils.deterministic_id import generate_id
 
 # Controlled inputs: the three tabs of the civicdata.tech validation sheet.

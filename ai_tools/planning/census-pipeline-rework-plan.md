@@ -136,8 +136,21 @@ proposals; raise a new issue if one needs to change.
 - **Model changes are approved one change at a time.** Approval of a goal
   ("make the sourcing change") is not approval of every model edit that
   follows. Any new or renamed field, new validator, or new model in
-  `src/models/` is proposed on its own with the tests that pin it, then
-  waits for an explicit OK. Tests may be written first.
+  `schemas/src/civic_schemas/` or `src/models/` is proposed on its own with
+  the tests that pin it, then waits for an explicit OK. Tests may be written
+  first.
+- **Models live in the `civic_schemas` package (#246).** The published
+  models are in `schemas/src/civic_schemas/` (distribution `civic-schemas`,
+  a uv workspace member) and depend only on pydantic. Every published model builds on `CivicModel`, which
+  sets `extra="allow"`, so unknown keys survive a round trip (decided
+  2026-12-12, replacing "ignore"), and requires only identity plus a name.
+  `src/models/` holds strict pipeline subclasses: `extra="forbid"` set in
+  each subclass's own body (base configs merge left to right, so the
+  published `allow` overrides a mixin), the pipeline's required fields,
+  sourcing-path and citation checks, the one-geometry-series rule, and YAML
+  load/dump. Models the pipeline does not tighten are imported straight
+  from `civic_schemas`. Required-field decisions per model are pending from
+  the maintainer; the pipeline follows them in `src/models/`.
 - **New record types are Pydantic.** Records, messages, configs, and results
   under `src/` are Pydantic `BaseModel`s (frozen when immutable), serialized
   with `model_dump`/`model_validate`. Do not add `@dataclass` types;
@@ -187,8 +200,9 @@ proposals; raise a new issue if one needs to change.
   `docs/how_to_use_this_data.md`, never as a class attribute, a
   `json_schema_extra` flag, or field-description text.
 - **Every record shares one base.** Stored records subclass `Record`:
-  required `created_at`, `updated_at`, optional `deleted_at`, plus
+  `created_at`, `updated_at`, optional `deleted_at`, plus `identifiers`,
   `sourcing`, `reviews`, and `metadata`, which serialize last.
+  `created_at` is required on pipeline records (`src/models/`).
 - **Reviews record who reviewed.** Issues, warnings, and comments on a
   record are `Review` entries with a `reviewer` and a `reviewer_type`
   (human, AI, or programmatic). CivicPatch `issues`, `comments`,
@@ -205,7 +219,7 @@ proposals; raise a new issue if one needs to change.
 - **One name per field.** Models do not carry aliases for other standards'
   names. Mappers translate to and from Open Civic Data, Popolo, Open States,
   CivicPatch, NIST, Google Civic Information, and schema.org, following
-  `docs/schema_alignment/`.
+  `schemas/docs/schema_alignment/`.
 
 ### Sequencing
 
@@ -220,7 +234,7 @@ proposals; raise a new issue if one needs to change.
 
 - **No process references in code, documentation, or new issues.** Code
   comments, docstrings, `Field(description=...)` text, `/docs` (including
-  `docs/schema_alignment/`), `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`,
+  `schemas/docs/`), `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`,
   and new GitHub issues describe the repository as it is, for someone who
   has never seen this plan: no phase/task numbers, plan section references,
   issue or PR numbers, commit SHAs, "Planned Changes" sections, "ahead of

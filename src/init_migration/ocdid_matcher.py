@@ -17,8 +17,8 @@ from uuid import NAMESPACE_URL, uuid5
 
 import duckdb
 
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.pipeline_models import OCDidIngestResp
-from src.models.shared.ocdid import OCDIdParsed
 from src.utils.ocdid import ocdid_parser
 
 logger = getLogger(__name__)

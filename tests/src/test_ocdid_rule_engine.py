@@ -1,8 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from src.models.shared.ocdid import OCDIdParsed
-from src.models.shared.source import Source, SourceType
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import (
     ExceptionCategory,

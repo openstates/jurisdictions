@@ -10,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from civic_schemas.shared.source import SourceType
 from src.models.division import (
     Boundary,
     Centroid,
@@ -18,7 +19,10 @@ from src.models.division import (
 )
 from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -70,7 +74,7 @@ def test_division_yaml_follows_model_field_order(tmp_path) -> None:
     written = division.dump_division(base_dir=tmp_path)
     keys = _keys_in_written_yaml(written)
 
-    assert keys == [name for name in Division.field_order() if name in keys]
+    assert keys == [name for name in Division.list_fields() if name in keys]
     assert keys != sorted(keys), "keys came out alphabetical; sort_keys=False lost"
 
 
@@ -87,7 +91,7 @@ def test_jurisdiction_yaml_follows_model_field_order(tmp_path) -> None:
     written = jurisdiction.dump_jurisdiction(base_dir=tmp_path)
     keys = _keys_in_written_yaml(written)
 
-    assert keys == [name for name in Jurisdiction.field_order() if name in keys]
+    assert keys == [name for name in Jurisdiction.list_fields() if name in keys]
     assert keys != sorted(keys), "keys came out alphabetical; sort_keys=False lost"
 
 

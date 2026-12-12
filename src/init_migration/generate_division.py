@@ -16,12 +16,17 @@ from uuid import UUID
 
 import yaml
 
+from civic_schemas.shared.identifiers import find_identifier
+from civic_schemas.shared.source import SourceType
 from src.admin_levels import resolve_area_root, resolve_output_dir
 from src.init_migration.jurisdiction_seed import division_jurisdiction_id
 from src.init_migration.pipeline_models import GeneratorReq
 from src.models.division import Division
-from src.models.shared.identifiers import Identifier, find_identifier
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.identifiers import Identifier
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 from src.utils.ocdid import ocdid_parser
 from src.utils.place_name import coerce_lsad_code, namelsad_to_display_name
 from src.utils.state_lookup import load_state_code_lookup

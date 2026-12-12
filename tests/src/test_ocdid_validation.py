@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from src.models.shared.source import Source, SourceType
+from civic_schemas.shared.source import SourceType
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import (

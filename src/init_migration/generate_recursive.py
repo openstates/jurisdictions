@@ -18,6 +18,13 @@ from pathlib import Path
 
 import yaml
 
+from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.administrative_level import (
+    UNIT_SEGMENTS,
+    AdministrativeLevel,
+)
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
 from src.admin_levels import (
     classify_level,
     governing_level,
@@ -26,14 +33,12 @@ from src.admin_levels import (
 )
 from src.init_migration.pipeline_models import REPO_URL
 from src.models.division import Division
-from src.models.jurisdiction import ClassificationEnum, Jurisdiction
-from src.models.shared.administrative_level import (
-    UNIT_SEGMENTS,
-    AdministrativeLevel,
-)
+from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
-from src.models.shared.ocdid import OCDIdParsed
-from src.models.shared.source import Source, SourceType, Sourcing
+from src.models.shared.source import (
+    Source,
+    Sourcing,
+)
 from src.organizations import resolve_organizations
 from src.utils.state_lookup import load_state_code_lookup
 from src.utils.yaml_manager import find_ocdid_paths

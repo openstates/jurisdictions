@@ -6,9 +6,9 @@ from pathlib import Path
 import httpx
 import pytest
 
+from civic_schemas.shared.source import SourceType
 from src.init_migration.download_manager import DownloadManager
 from src.init_migration.downloader import AsyncDownloader
-from src.models.shared.source import SourceType
 from src.sources.ocd_master import (
     OCDMasterIndex,
     OCDRowError,

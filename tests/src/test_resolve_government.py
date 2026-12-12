@@ -1,7 +1,8 @@
 import csv
 from pathlib import Path
 
-from src.models.shared.source import Source, SourceType
+from civic_schemas.shared.source import SourceType
+from src.models.shared.source import Source
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
