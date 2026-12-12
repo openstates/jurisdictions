@@ -56,7 +56,7 @@ Open States has no Division record; it names Divisions by OCD ID.
 | Same idea | `State.jurisdiction_id`, `name`, `url` = Jurisdiction `ocdid`, `name`, `url` |
 | Local governments | Open States accepts local Jurisdiction IDs of the form `ocd-jurisdiction/country:us/state:<st>/(place\|county):<name>/government`, the same IDs openstates/jurisdictions generates for city and county governments |
 | Only in Open States | `capital`, `capital_tz`, `unicameral` (derived here from the legislature's chambers) |
-| Only here | Every other kind of government (school systems, special districts, transit authorities), `administrative_levels`, `classification`, `contact_details`, `identifiers`, `governing_charter`, `relationships`, validity dates, `sourcing` |
+| Only here | Every other kind of government (school systems, special districts, transit authorities), `administrative_level`, `classification`, `contact_details`, `identifiers`, `governing_charter`, `relationships`, validity dates, `sourcing` |
 
 ### Organization ↔ `State` bodies, `Chamber`, `Committee`
 

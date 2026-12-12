@@ -51,9 +51,38 @@ Vote ───────► VoteEvent, voter (Person), group (Organization, e.
 Speech ─────► Event, creator (Person speaking), audience (Person addressed)
 ```
 
-Any record that holds `relationships` (Division, Jurisdiction, Organization,
-Event) can also link to any other record by `target_model` and `target_id`;
-see [Relationships](how_to_use_this_package.md#relationships-edges-between-governments).
+## Relationships
+
+The link fields below record the hierarchy: what an area's government is, which
+body a seat belongs to. A `Relationship` records the other connections, such as
+a county that funds a district, a city that belongs to a council of
+governments, two Divisions whose areas overlap, or a speaker at an Event.
+
+Division, Jurisdiction, Organization, and Event hold a `relationships` list.
+Each entry names its target by model and id, and names the target's role:
+
+```
+holder ── relationships[] ──► Relationship
+                                 ├── relationship_type   the target's role, e.g. funder
+                                 ├── target_model        the target's model, e.g. Jurisdiction
+                                 ├── target_id           the target's id
+                                 └── valid_from / valid_to
+```
+
+The target can be any model with an `id`. The link is recorded once, on the
+holder; the target does not list it back. A Division's or Jurisdiction's `id`
+is built from its OCD ID, so `civic_schemas.ids.generate_id(ocdid)` gives its
+`target_id`.
+
+| Holder | Roles it can record | Target |
+|---|---|---|
+| Jurisdiction, Organization | `legislative_authority`, `funder`, `boundary_authority`, `appointing_authority`, `member_of` | Any model, except a Division |
+| Event | `host`, `sponsor`, `funder`, `speaker`, `attendee`, `invited`, `subject` | Any model, except a Division |
+| Division | `equals`, `within`, `contains`, `overlaps`, `touches` (how the two areas compare) | A Division |
+
+Applications can add roles, target models, or the `relationships` list to
+other models; see
+[Relationships](how_to_use_this_package.md#relationships-edges-between-governments).
 
 ## Link fields
 
@@ -81,10 +110,12 @@ see [Relationships](how_to_use_this_package.md#relationships-edges-between-gover
 | VoteEvent | `motion_id` | The Motion voted on |
 | Vote | `vote_event_id`, `voter_id`, `group_id` | The VoteEvent, the voter, and the group they voted with |
 | Speech | `event_id`, `creator_id`, `audience_id` | The Event, the Person speaking, and the Person addressed |
+| Division, Jurisdiction, Organization, Event | `relationships[].target_model`, `relationships[].target_id` | Any record, with its role (see [Relationships](#relationships)) |
 
 Fields that point at a Division or Jurisdiction take its OCD ID, or its `id`
 when it has none; see [Open Civic Data IDs](ocd_ids.md). Every other link is
-an `id`.
+an `id`, including a Relationship's `target_id`, even when the target is a
+Division or Jurisdiction.
 
 ## Shared parts
 

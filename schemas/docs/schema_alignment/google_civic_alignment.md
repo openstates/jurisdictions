@@ -15,8 +15,8 @@ return; only fields in public responses are mapped here.
 - **Division IDs are shared.** The API identifies divisions by OCD ID, so a
   Division's `ocdid` is the key the API returns for it.
 - **Administrative levels** use the API's `levels` vocabulary exactly. The API
-  puts levels on an office; here they are on the Jurisdiction, which can have
-  more than one (see [Administrative levels](#administrative-levels)).
+  puts levels on an office; here a Jurisdiction has one
+  `administrative_level` (see [Administrative levels](#administrative-levels)).
 - **Offices are Posts.** An API office corresponds to a Post, or to a group of
   at-large Posts that share a Division.
 - **Structure differs.** The API returns flat lists keyed by index (an office
@@ -55,15 +55,15 @@ The segment-to-level map is `US_SEGMENT_LEVELS`.
 
 | | API | Here |
 |---|---|---|
-| Where levels live | On each office | On the Jurisdiction. A Post's levels come from the government it serves. |
-| How many | One or more per office | One or more per Jurisdiction. A consolidated city-county such as San Francisco or Denver is at `locality` and `administrativeArea2`; the District of Columbia is at `locality`, `administrativeArea2`, and `administrativeArea1`. |
+| Where levels live | On each office | On the Jurisdiction, as `administrative_level`. A Post's level is its government's. |
+| How many | One or more per office | At most one per Jurisdiction. A government the API lists at several levels, such as a consolidated city-county (`locality` and `administrativeArea2`), records one of them. |
 | Order | Unordered | Ordered by depth (`country` = 1), so levels can be compared and Posts ordered from the broadest government to the narrowest. `special` sorts last because it lies across the hierarchy rather than below it. |
 | Governing unit | Not present | Each level records whether a Division at that level can have a government of its own (`is_governing_unit`). |
 
-A Jurisdiction's first level comes from its OCD ID: the level of the
-deepest governing unit in the ID, so a city ward's government is at
-`locality` and a county council district's at `administrativeArea2`. A
-consolidated city-county lists its further levels alongside it.
+`administrative_level` is optional, and the package does not fill it from the
+OCD ID. To find the level for an OCD ID, look up the type of its deepest
+governing segment in `US_SEGMENT_LEVELS`: a city ward's government is at
+`locality`, and a county council district's at `administrativeArea2`.
 
 ## Model-by-model mapping
 
@@ -87,7 +87,7 @@ and its other facts (name, website, contact details) do not appear at all.
 
 | | |
 |---|---|
-| Same idea | `administrative_levels` = an office's `levels` |
+| Same idea | `administrative_level` = an office's `levels` (one of them) |
 | Only here | Everything else: `ocdid`, `name`, `classification`, `url`, `contact_details`, `identifiers` (Census GUS PID), `governing_charter`, `relationships` |
 
 ### Organization ↔ `AdministrativeBody` (election administration only)
@@ -108,7 +108,7 @@ describes election offices as `AdministrativeBody`, returned by
 | | |
 |---|---|
 | Same idea | `name` = `role` and `label` (e.g. "Seattle City Council Member, District 1"); `divisionId` = `division_id`; `sources` = `sourcing` |
-| Levels | An office carries `levels`. A Post has no level of its own; it takes its levels from its Organization's Jurisdiction. |
+| Levels | An office carries `levels`. A Post has no level of its own; its level is its Organization's Jurisdiction's `administrative_level`. |
 | Seats | One office can stand for several seats: an at-large office lists every official holding it. Here that is several Posts, or one Post with `maximum_memberships` above 1. |
 | Only in the API | `roles`, a fixed vocabulary (`headOfState`, `headOfGovernment`, `deputyHeadOfGovernment`, `governmentOfficer`, `executiveCouncil`, `legislatorUpperBody`, `legislatorLowerBody`, `highestCourtJudge`, `judge`, `schoolBoard`, `specialPurposeOfficer`, `otherRole`). A Post's `role` is free text. |
 | Only here | `organization_id`, `classification` (district or at-large), `selection` (elected or appointed), `is_partisan`, `maximum_memberships`, `term`, `concurrent`, validity dates |
@@ -141,7 +141,7 @@ RetentionContest, and PartyContest.
 | Same idea | `ballotTitle` = `ballot_title`; `district.id` (an OCD ID) = `division_id`; `numberElected` = `number_elected`; `numberVotingFor` = `votes_allowed`; `ballotPlacement` = `sequence_order`; `primaryParties` → `primary_party_ids`; `special` → `previous_term_unexpired`; `office` → `posts` |
 | Ballot measures | `referendumTitle` = `name`; `referendumSubtitle` = `ballot_subtitle`; `referendumText` = `description`; `referendumBrief` = `summary_text`; `referendumPassageThreshold` = `passage_threshold`; `referendumBallotResponses` = `options` |
 | Retention | A retention contest is a `Contest` with a judge's office. Here it is a RetentionContest naming the Membership being retained. |
-| Levels and roles | A contest carries `level` and `roles`. Here they come from the contest's Posts. |
+| Levels and roles | A contest carries `level` and `roles`. Here the level comes from the government of the contest's Posts; a Post's `role` is free text. |
 | Only in the API | `district.scope` (`statewide`, `congressional`, `cityCouncil`, ...; Divisions are classified by OCD segment type instead); `referendumProStatement`, `referendumConStatement`, `referendumEffectOfAbstain`, `referendumUrl` |
 | Only here | `runoff_for_contest_id`, `number_runoff`, `vote_variation`, PartyContest, results (`ContestResult`; the API returns no results) |
 
