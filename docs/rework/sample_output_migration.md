@@ -76,11 +76,64 @@ Geometry windows and DCGIS source provenance follow the decisions logged in
   ocdid. `tests/sample_data/testing_ocd_sample.csv` still carries a
   `governing_board` variant; not changed.
 
+### Follow-up value fixes from the sample-output review (2026-12-12)
+
+Maintainer-approved, from `ai_tools/planning/rework-sample-output-review.md`:
+
+- **Sausalito Division (`EXPECTED_NEW_FIELD`):** `census/placefp` `70364`
+  added (review PASS; matches `tests/fixtures/sources/civicdata_divisions.csv`),
+  cited to civicdata.tech.
+- **Tacoma Division (`EXPECTED_NEW_FIELD`):** `census/placefp` `70000`
+  added (review PASS; matches the same fixture), covered by the existing
+  `identifiers` citation.
+- **Austin Council District 8 Division, D10 (`SOURCE_CORRECTION`):** the
+  Austin CCD codes `census/geoid` `4845390165`, `census/lsad` `22`, and
+  `census/namelsad` `Austin city: council district 8` removed; the
+  district's own id `city_of_austin/council_district` `8` added, cited to
+  the City of Austin ArcGIS Hub. Identifier citations are now per
+  identifier. The parent city's codes (GEOID `4805000`, PLACEFP `05000`,
+  LSAD `25`) are not added: `identifiers` describes the Division itself,
+  and the parent city is named by the ocdid's `place:austin` segment. The
+  remaining state, county, and legislative identifiers are unchanged (D12
+  is still open).
+- **Tacoma City Council, D16:** "Term limit: no more than ten consecutive
+  years on the council, as councilmember, mayor, or both (City Charter
+  §2.3.5)." appended to `term_rules`, which already cites the Tacoma City
+  Charter.
+
+### Golden Divisions added for disambiguation (2026-12-12)
+
+Eight maintainer-approved Divisions, added to `div_list` in
+`tests/fixtures/divisions_sample.py`. Census values were checked against
+TIGERweb, DC values against DCGIS, on 2026-12-12.
+
+- Parents of existing golden children: Austin city TX (`place:austin`,
+  4805000), Seattle city (`place:seattle`, 5363000), ANC 1A
+  (`district:dc/anc:1a`, DCGIS 2023 ANC layer), Marin County
+  (`county:marin`, 06041).
+- Name collisions: Austin city MN (`state:mn/place:austin`, 2702908) and
+  Austin township, Mower County MN (`state:mn/county:mower/place:austin`,
+  cousub 2709902926, LSAD 44).
+- Overlap: Sausalito Marin City School District
+  (`county:marin/school_district:sausalito_marin_city`, TIGER "Sausalito
+  Elementary School District", 0636000, CDS 2165474), with `contains`
+  relationships to Sausalito and Marin City; both lie wholly inside its
+  TIGER boundary.
+- Retired id: ANC 1A district 11 (`anc:1a/council_district:11`, DCGIS 2013
+  SMD 1A11), `valid_from` 2013-01-01, `valid_to` 2023-01-01, matching the
+  retire entry in `config/ocd_master_overrides.yaml` (#223).
+
+`test_regenerate_from_fixtures_writes_twelve_files_and_nothing_under_golden`
+in `tests/integration/golden/test_golden_harness.py` still expects 12 files
+and fails with 20; changing it needs maintainer approval.
+
 ### Not addressed
 
 Review findings D03–D25 other than those above remain open, including the
-Austin and Seattle district identifiers that describe the parent city
-(D10, D11) and ANC 1A's commission-wide geometry layer (D08).
+Seattle district identifiers that describe the parent city (D11), ANC 1A's
+commission-wide geometry layer and district id (D08, D09), Austin's term
+limit wording (D15), and the Austin validation fixture's parent-city codes
+in `tests/fixtures/sources/civicdata_divisions.csv` (D21).
 
 ## Task 2.4 — External identifiers (2026-08-15)
 

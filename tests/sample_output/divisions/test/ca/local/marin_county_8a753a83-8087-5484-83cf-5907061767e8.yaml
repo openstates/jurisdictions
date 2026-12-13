@@ -1,0 +1,55 @@
+id: 8a753a83-8087-5484-83cf-5907061767e8
+ocdid: ocd-division/country:us/state:ca/county:marin
+country: us
+display_name: Marin County
+other_names: []
+classification: county
+geometries:
+- valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+  boundary:
+    centroid: null
+    extent: null
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=GEOID%3D%2706041%27&outFields=*&outSR=4326&f=geojson
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-12T00:00:00Z'
+created_at: '2026-12-12T00:00:00Z'
+updated_at: '2026-12-12T00:00:00Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/government
+relationships: []
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: Marin County
+- authority: census
+  id_type: statefp
+  value: '06'
+- authority: census
+  id_type: lsad
+  value: '06'
+- authority: census
+  id_type: geoid
+  value: '06041'
+- authority: census
+  id_type: countyfp
+  value: '041'
+sourcing:
+  sources:
+    census_tiger_line_2025:
+      source_name: Census TIGER/Line
+      source_type: human_researched
+      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer
+      source_description: null
+      dataset: null
+      release: '2025'
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+  fields:
+    geometries:
+    - census_tiger_line_2025
+    identifiers:
+    - census_tiger_line_2025
+reviews: []
+metadata: null

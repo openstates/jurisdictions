@@ -1,0 +1,61 @@
+id: d7043b5c-3c85-5ca8-8cea-79d50e0b357f
+ocdid: ocd-division/country:us/state:wa/place:seattle
+country: us
+display_name: Seattle
+other_names: []
+classification: place
+geometries:
+- valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+  boundary:
+    centroid: null
+    extent: null
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D%275363000%27&outFields=*&outSR=4326&f=geojson
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-12T00:00:00Z'
+created_at: '2026-12-12T00:00:00Z'
+updated_at: '2026-12-12T00:00:00Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+relationships: []
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: Seattle city
+- authority: census
+  id_type: statefp
+  value: '53'
+- authority: census
+  id_type: lsad
+  value: '25'
+- authority: census
+  id_type: geoid
+  value: '5363000'
+- authority: census
+  id_type: placefp
+  value: '63000'
+- authority: census
+  id_type: countyfp
+  value: '033'
+- authority: census
+  id_type: county_names
+  value: King
+sourcing:
+  sources:
+    census_tiger_line_2025:
+      source_name: Census TIGER/Line
+      source_type: human_researched
+      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
+      source_description: null
+      dataset: null
+      release: '2025'
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+  fields:
+    geometries:
+    - census_tiger_line_2025
+    identifiers:
+    - census_tiger_line_2025
+reviews: []
+metadata: null

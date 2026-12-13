@@ -1,0 +1,105 @@
+id: cc90a197-b1ee-5e7e-af04-5d1fc36ce2b6
+ocdid: ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city
+country: us
+display_name: Sausalito Marin City School District
+other_names:
+- Sausalito Elementary School District
+classification: school_district
+geometries:
+- valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+  boundary:
+    centroid: null
+    extent: null
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer/2/query?where=GEOID%3D%270636000%27&outFields=*&outSR=4326&f=geojson
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-12T00:00:00Z'
+created_at: '2026-12-12T00:00:00Z'
+updated_at: '2026-12-12T00:00:00Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/school_district:sausalito_marin_city/school_system
+relationships:
+- id: e681f2e3-9866-5b63-a847-ce1361b86c0a
+  relationship_type: contains
+  target_model: Division
+  target_id: c5c62304-e506-54bd-ab72-e4e14d62bba1
+  description: Sausalito lies entirely within the school district.
+  valid_from: null
+  valid_to: null
+- id: 37902915-3238-5d13-a05b-b3a814786079
+  relationship_type: contains
+  target_model: Division
+  target_id: 90ae7478-23af-54cb-b444-aa8e5e1d8db5
+  description: Marin City lies entirely within the school district.
+  valid_from: null
+  valid_to: null
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: Sausalito Elementary School District
+- authority: census
+  id_type: statefp
+  value: '06'
+- authority: census
+  id_type: lsad
+  value: '00'
+- authority: census
+  id_type: geoid
+  value: '0636000'
+- authority: census
+  id_type: countyfp
+  value: '041'
+- authority: census
+  id_type: county_names
+  value: Marin
+- authority: nces
+  id_type: lea
+  value: '0636000'
+- authority: cde
+  id_type: cds_code
+  value: '2165474'
+sourcing:
+  sources:
+    census_tiger_line_2025:
+      source_name: Census TIGER/Line
+      source_type: human_researched
+      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer
+      source_description: null
+      dataset: null
+      release: '2025'
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+    ocd_master:
+      source_name: Open Civic Data
+      source_type: human_researched
+      source_url: https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv
+      source_description: null
+      dataset: ocd-division-ids/identifiers/country-us.csv
+      release: master
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+  fields:
+    geometries:
+    - census_tiger_line_2025
+    relationships:
+    - census_tiger_line_2025
+    identifiers.census.namelsad:
+    - census_tiger_line_2025
+    identifiers.census.statefp:
+    - census_tiger_line_2025
+    identifiers.census.lsad:
+    - census_tiger_line_2025
+    identifiers.census.geoid:
+    - census_tiger_line_2025
+    identifiers.census.countyfp:
+    - census_tiger_line_2025
+    identifiers.census.county_names:
+    - census_tiger_line_2025
+    identifiers.nces.lea:
+    - census_tiger_line_2025
+    - ocd_master
+    identifiers.cde.cds_code:
+    - ocd_master
+reviews: []
+metadata: null

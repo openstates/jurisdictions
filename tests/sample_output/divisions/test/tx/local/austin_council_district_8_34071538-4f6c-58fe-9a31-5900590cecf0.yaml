@@ -14,18 +14,12 @@ deleted_at: null
 jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
 relationships: []
 identifiers:
-- authority: census
-  id_type: namelsad
-  value: 'Austin city: council district 8'
+- authority: city_of_austin
+  id_type: council_district
+  value: '8'
 - authority: census
   id_type: statefp
   value: '48'
-- authority: census
-  id_type: lsad
-  value: '22'
-- authority: census
-  id_type: geoid
-  value: '4845390165'
 - authority: census
   id_type: sldust
   value: '25'
@@ -76,7 +70,17 @@ sourcing:
   fields:
     geometries:
     - city_of_austin_arcgis_hub
-    identifiers:
+    identifiers.city_of_austin.council_district:
+    - city_of_austin_arcgis_hub
+    identifiers.census.statefp:
+    - civicdata_tech
+    identifiers.census.sldust:
+    - civicdata_tech
+    identifiers.census.sldlst:
+    - civicdata_tech
+    identifiers.census.countyfp:
+    - civicdata_tech
+    identifiers.census.county_names:
     - civicdata_tech
 reviews: []
 metadata:

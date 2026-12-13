@@ -40,6 +40,20 @@ SAUSALITO_DIVISION = _BY_OCDID["ocd-division/country:us/state:ca/place:sausalito
 MARIN_CITY_DIVISION = _BY_OCDID[
     "ocd-division/country:us/state:ca/county:marin/cdp:marin_city"
 ]
+AUSTIN_CITY_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/place:austin"]
+SEATTLE_CITY_DIVISION = _BY_OCDID["ocd-division/country:us/state:wa/place:seattle"]
+AUSTIN_MN_DIVISION = _BY_OCDID["ocd-division/country:us/state:mn/place:austin"]
+AUSTIN_TOWNSHIP_MN_DIVISION = _BY_OCDID[
+    "ocd-division/country:us/state:mn/county:mower/place:austin"
+]
+MARIN_COUNTY_DIVISION = _BY_OCDID["ocd-division/country:us/state:ca/county:marin"]
+SAUSALITO_MARIN_CITY_SCHOOL_DIVISION = _BY_OCDID[
+    "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
+]
+ANC_1A_COMMISSION_DIVISION = _BY_OCDID["ocd-division/country:us/district:dc/anc:1a"]
+ANC_1A_11_DIVISION = _BY_OCDID[
+    "ocd-division/country:us/district:dc/anc:1a/council_district:11"
+]
 
 div_list = [
     SEATTLE_DIVISION,
@@ -48,4 +62,12 @@ div_list = [
     ANC_1A_DIVISION,
     SAUSALITO_DIVISION,
     MARIN_CITY_DIVISION,
+    AUSTIN_CITY_DIVISION,
+    SEATTLE_CITY_DIVISION,
+    AUSTIN_MN_DIVISION,
+    AUSTIN_TOWNSHIP_MN_DIVISION,
+    MARIN_COUNTY_DIVISION,
+    SAUSALITO_MARIN_CITY_SCHOOL_DIVISION,
+    ANC_1A_COMMISSION_DIVISION,
+    ANC_1A_11_DIVISION,
 ]

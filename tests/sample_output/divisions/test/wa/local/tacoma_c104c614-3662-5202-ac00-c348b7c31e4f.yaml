@@ -27,6 +27,9 @@ identifiers:
   id_type: geoid
   value: '5370000'
 - authority: census
+  id_type: placefp
+  value: '70000'
+- authority: census
   id_type: sldust
   value: '027'
 - authority: census

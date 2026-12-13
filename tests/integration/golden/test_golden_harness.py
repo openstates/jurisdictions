@@ -18,8 +18,10 @@ from src.normalize_government import GovernmentType
 from src.resolve_government import ResolutionStatus
 from tests.integration.golden.harness import (
     ABSENT,
+    DIVISIONS,
     FILE_PATH_FIELD,
     GOLDEN_ROOT,
+    JURISDICTIONS,
     compare_records,
     compare_trees,
     diff_structures,
@@ -207,14 +209,20 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
 
 
 @pytest.mark.integration
-def test_regenerate_from_fixtures_writes_twelve_files_and_nothing_under_golden(
+def test_regenerate_from_fixtures_writes_every_golden_file_and_nothing_under_golden(
     tmp_path,
 ):
     before = _tree_digest(GOLDEN_ROOT)
+    golden_files = [
+        path
+        for kind in (DIVISIONS, JURISDICTIONS)
+        for path in (GOLDEN_ROOT / kind).rglob("*.yaml")
+    ]
 
     written = regenerate_from_fixtures(tmp_path)
 
-    assert len(written) == 12
+    assert golden_files
+    assert len(written) == len(golden_files)
     assert all(tmp_path in p.parents for p in written)
     assert _tree_digest(GOLDEN_ROOT) == before
 

@@ -1,0 +1,68 @@
+id: cf77c36f-66b6-592f-a638-9788071ecc65
+ocdid: ocd-division/country:us/district:dc/anc:1a/council_district:11
+country: us
+display_name: ANC 1A District 11
+other_names:
+- SMD 1A11
+classification: council_district
+geometries:
+- valid_from: '2013-01-01T00:00:00Z'
+  valid_to: '2023-01-01T00:00:00Z'
+  boundary:
+    centroid: null
+    extent: null
+  url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/21/query?where=SMD_ID=%271A11%27&outFields=*&f=geojson
+valid_from: '2013-01-01T00:00:00Z'
+valid_to: '2023-01-01T00:00:00Z'
+accurate_asof: '2026-12-12T00:00:00Z'
+created_at: '2026-12-12T00:00:00Z'
+updated_at: '2026-12-12T00:00:00Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+relationships: []
+identifiers:
+- authority: dcgis
+  id_type: smd_id
+  value: 1A11
+- authority: dcgis
+  id_type: anc_id
+  value: 1A
+- authority: census
+  id_type: statefp
+  value: '11'
+- authority: census
+  id_type: countyfp
+  value: '001'
+sourcing:
+  sources:
+    dcgis_single_member_district_2013:
+      source_name: DCGIS
+      source_type: human_researched
+      source_url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/21
+      source_description: Single Member District boundaries approved by the DC Council
+        in May 2012 for the official 2013 SMDs.
+      dataset: Single Member District - 2013
+      release: '2013'
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+    anc_boundaries_act_2022:
+      source_name: DC Office of the Chief Financial Officer
+      source_type: human_researched
+      source_url: https://app.cfo.dc.gov/services/fiscal_impact/pdf/spring09/FIS%20Advisory%20Neighborhood%20Commission%20Boundaries%20Act%20of%202022.pdf
+      source_description: Fiscal impact statement for the Advisory Neighborhood Commission
+        Boundaries Act of 2022, which set the SMDs in effect from 2023-01-01.
+      dataset: Advisory Neighborhood Commission Boundaries Act of 2022
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+  fields:
+    geometries:
+    - dcgis_single_member_district_2013
+    identifiers:
+    - dcgis_single_member_district_2013
+    valid_from:
+    - dcgis_single_member_district_2013
+    valid_to:
+    - anc_boundaries_act_2022
+reviews: []
+metadata: null

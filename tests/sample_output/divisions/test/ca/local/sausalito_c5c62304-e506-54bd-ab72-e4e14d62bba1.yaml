@@ -33,6 +33,9 @@ identifiers:
   id_type: geoid
   value: '0670364'
 - authority: census
+  id_type: placefp
+  value: '70364'
+- authority: census
   id_type: sldust
   value: '002'
 - authority: census
@@ -76,6 +79,8 @@ sourcing:
     identifiers.census.geoid:
     - civicdata_tech
     - census_tiger_line_2025
+    identifiers.census.placefp:
+    - civicdata_tech
     identifiers.census.sldust:
     - civicdata_tech
     identifiers.census.sldlst:

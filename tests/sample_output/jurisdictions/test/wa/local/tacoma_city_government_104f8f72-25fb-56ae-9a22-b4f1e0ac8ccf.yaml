@@ -23,9 +23,10 @@ organizations:
   other_names: []
   description: null
   image: null
-  term_rules: The City Council consists of the Mayor and eight Council Members elected
+  term_rules: 'The City Council consists of the Mayor and eight Council Members elected
     to four-year terms. Five positions are elected from council districts and three
-    positions are elected at large.
+    positions are elected at large. Term limit: no more than ten consecutive years
+    on the council, as councilmember, mayor, or both (City Charter §2.3.5).'
   url: null
   contact_details: []
   posts: null

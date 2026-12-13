@@ -1,0 +1,73 @@
+id: 29ce5e12-d1c1-5ba6-94bd-edfb836956bd
+ocdid: ocd-division/country:us/state:tx/place:austin
+country: us
+display_name: Austin
+other_names: []
+classification: place
+geometries:
+- valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+  boundary:
+    centroid: null
+    extent: null
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D%274805000%27&outFields=*&outSR=4326&f=geojson
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-12T00:00:00Z'
+created_at: '2026-12-12T00:00:00Z'
+updated_at: '2026-12-12T00:00:00Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
+relationships: []
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: Austin city
+- authority: census
+  id_type: statefp
+  value: '48'
+- authority: census
+  id_type: lsad
+  value: '25'
+- authority: census
+  id_type: geoid
+  value: '4805000'
+- authority: census
+  id_type: placefp
+  value: '05000'
+- authority: census
+  id_type: countyfp
+  value: '209'
+- authority: census
+  id_type: countyfp
+  value: '453'
+- authority: census
+  id_type: countyfp
+  value: '491'
+- authority: census
+  id_type: county_names
+  value: Hays
+- authority: census
+  id_type: county_names
+  value: Travis
+- authority: census
+  id_type: county_names
+  value: Williamson
+sourcing:
+  sources:
+    census_tiger_line_2025:
+      source_name: Census TIGER/Line
+      source_type: human_researched
+      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
+      source_description: null
+      dataset: null
+      release: '2025'
+      publication_date: null
+      retrieval_date: '2026-12-12T00:00:00Z'
+  fields:
+    geometries:
+    - census_tiger_line_2025
+    identifiers:
+    - census_tiger_line_2025
+reviews: []
+metadata: null
