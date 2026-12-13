@@ -1,7 +1,7 @@
 """A seat in an Organization and the term it carries.
 
-A Post is either a district seat, tied to a Division, or an at-large seat.
-Its Term is set by charter or statute. Shapes follow the Popolo post.
+A Post is a seat that represents either a district, tied to a Division, or
+the whole jurisdiction (at-large), such as a mayor's seat. Its Term is set by charter or statute. Shapes follow the Popolo post.
 """
 
 from uuid import UUID
@@ -96,7 +96,7 @@ class Post(CivicModel, AppMapping):
     )
     classification: PostClassificationEnum | None = Field(
         default=None,
-        description="'district' when the seat represents a district (division_id recommended); 'at_large' when it represents the whole jurisdiction (no division_id). None when not recorded.",
+        description="'district' when the seat represents a district (division_id recommended); 'at_large' when it represents the whole jurisdiction, e.g. a mayor's seat (no division_id). None when not recorded.",
     )
     division_id: DivisionRef | None = Field(
         default=None,

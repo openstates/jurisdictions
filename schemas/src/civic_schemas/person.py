@@ -1,4 +1,4 @@
-"""A person who holds or has held a seat.
+"""A person who holds or has held a seat or is a candidate for a seat.
 
 People are dynamic data that attach to the stable records (Posts,
 Organizations) through Memberships. Field names follow the Popolo and Open Civic Data
