@@ -82,7 +82,7 @@ ISO 8601 timestamps:
 
 | Field | Meaning |
 | --- | --- |
-| `source` | Cache directory key: `census_governments`, `census_gus`, `tiger`, `ocd_master`. |
+| `source` | Cache directory key: `census_governments`, `census_gus`, `tiger`, `ocd_master`, `census_codes`, `nces_edge`. |
 | `source_name` | Provider name as it appears in `SourceObj.source_name`. |
 | `dataset` | Product within the provider (`SourceObj.dataset`). |
 | `release` | Provider release, vintage, or version (`SourceObj.release`). |
@@ -313,6 +313,24 @@ Fixtures under `tests/fixtures/tiger/` are attribute-table excerpts, one
 CSV per layer, with no geometry. National layers cite the exact zip; the
 per-state layers cite the layer directory and name the state files the
 rows came from in `dataset`.
+
+### 7.3 County links (`src/sources/county_links.py`)
+
+TIGER/Line place and school district rows carry no county, and either can
+lie in several counties. Two reference files list every county each one
+lies in:
+
+| Geography | File | Snapshot key | Format |
+| --- | --- | --- | --- |
+| Place, CDPs included | `https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt` | `census_codes` | Pipe-delimited; one row per place per county; `STATEFP` + `PLACEFP` is the place GEOID |
+| School district | `https://nces.ed.gov/programs/edge/data/GRF25.zip` (`grf25_lea_county.xlsx` inside) | `nces_edge` | Workbook; one row per district per county; `LEAID` is the district GEOID, `STCOUNTY` the county GEOID |
+
+County subdivisions take their county from their own TIGER/Line row. County
+names come from the TIGER/Line county layer's `NAME`. The place file is the
+2020 vintage, the newest the Census Bureau publishes; a place incorporated
+since then has no county link and lists no county. Fixtures:
+`tests/fixtures/census_codes/` holds a place-by-county excerpt; the NCES zip
+is built in the test.
 
 ## 8. What this layer does not do
 

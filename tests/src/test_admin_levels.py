@@ -321,6 +321,13 @@ def test_jurisdiction_division_ocdid_drops_the_classification():
             "ocd-jurisdiction/country:us/state:ca/county:marin/government",
             True,
         ),
+        # A state-level CDP's county is not in its OCD ID, so the hierarchy
+        # alone cannot show the county governs it.
+        (
+            "ocd-division/country:us/state:ca/cdp:marin_city",
+            "ocd-jurisdiction/country:us/state:ca/county:marin/government",
+            False,
+        ),
         (
             "ocd-division/country:us/state:wa/place:seattle/council_district:1",
             "ocd-jurisdiction/country:us/state:wa/place:tacoma/government",

@@ -21,6 +21,7 @@ from src.sources.census_tiger import (
 from src.sources.census_tiger import (
     geometry_url as tiger_geometry_url,
 )
+from src.sources.county_links import CountyLookup
 
 
 class ResolutionStatus(str, Enum):
@@ -28,6 +29,21 @@ class ResolutionStatus(str, Enum):
     NO_GEOGRAPHY = "no_geography"
     DIVISION_NOT_FOUND = "division_not_found"
     AMBIGUOUS = "ambiguous"
+
+
+class DivisionCounties(BaseModel):
+    """The counties a geography lies in, sorted by county FIPS code.
+
+    A county lists itself. ``names`` holds the names found for those codes,
+    in the same order; a county lists no name for itself.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    countyfp: list[str]
+    names: list[str] = []
+    countyfp_source: Source
+    names_source: Source | None = None
 
 
 class CensusDivisionRecord(BaseModel):
@@ -45,7 +61,7 @@ class CensusDivisionRecord(BaseModel):
     namelsad: str | None = None
 
     state_fips: str
-    county_fips: str | None = None
+    counties: DivisionCounties | None = None
     place_fips: str | None = None
     cousub_fips: str | None = None
     lea: str | None = None
@@ -189,11 +205,53 @@ def _candidate_records(
     return []
 
 
+def _counties(
+    record: TigerRecord,
+    *,
+    tiger_source: Source,
+    county_lookup: CountyLookup,
+) -> DivisionCounties | None:
+    if record.geography == "county" and record.countyfp:
+        return DivisionCounties(countyfp=[record.countyfp], countyfp_source=tiger_source)
+
+    if record.geography == "county_subdivision" and record.countyfp:
+        codes, source = [record.countyfp], tiger_source
+    elif record.geography == "place" and county_lookup.places is not None:
+        codes = county_lookup.places.counties_for(record.geoid)
+        source = county_lookup.places.source
+    elif (
+        record.geography == "school_district"
+        and county_lookup.school_districts is not None
+    ):
+        codes = county_lookup.school_districts.counties_for(record.geoid)
+        source = county_lookup.school_districts.source
+    else:
+        return None
+
+    if not codes or source is None:
+        return None
+
+    names: list[str] = []
+    if county_lookup.names is not None:
+        names = [
+            name
+            for code in codes
+            if (name := county_lookup.names.name_for(record.statefp, code))
+        ]
+    return DivisionCounties(
+        countyfp=codes,
+        names=names,
+        countyfp_source=source,
+        names_source=county_lookup.names.source if names else None,
+    )
+
+
 def _division(
     record: TigerRecord,
     *,
     config: TigerConfig,
     tiger_source: Source,
+    county_lookup: CountyLookup,
 ) -> CensusDivisionRecord:
     return CensusDivisionRecord(
         layer=record.layer,
@@ -203,7 +261,9 @@ def _division(
         name=record.name,
         namelsad=record.namelsad,
         state_fips=record.statefp,
-        county_fips=record.countyfp,
+        counties=_counties(
+            record, tiger_source=tiger_source, county_lookup=county_lookup
+        ),
         place_fips=record.placefp,
         cousub_fips=record.cousubfp,
         lea=record.lea,
@@ -223,8 +283,13 @@ def resolve_government(
     config: TigerConfig,
     tiger_source: Source,
     school_nces_ids: Mapping[str, str] | None = None,
+    county_lookup: CountyLookup | None = None,
 ) -> ResolutionResult:
-    """Resolve one government to TIGER geography without fuzzy matching."""
+    """Resolve one government to TIGER geography without fuzzy matching.
+
+    ``county_lookup`` lists the counties a place or school district lies in;
+    without it, only counties and county subdivisions list a county.
+    """
 
     if government.government_type is GovernmentType.SPECIAL_DISTRICT:
         return ResolutionResult(status=ResolutionStatus.NO_GEOGRAPHY)
@@ -243,6 +308,7 @@ def resolve_government(
             record,
             config=config,
             tiger_source=tiger_source,
+            county_lookup=county_lookup or CountyLookup(),
         )
         for record in matches
     ]

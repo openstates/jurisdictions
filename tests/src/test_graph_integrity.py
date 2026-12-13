@@ -186,6 +186,85 @@ def test_division_pointing_at_a_government_on_another_branch() -> None:
     )
 
 
+CA = "ocd-division/country:us/state:ca"
+MARIN = f"{CA}/county:marin"
+SONOMA = f"{CA}/county:sonoma"
+MARIN_CITY = f"{CA}/cdp:marin_city"
+SAUSALITO = f"{CA}/place:sausalito"
+CA_GOV = "ocd-jurisdiction/country:us/state:ca/government"
+MARIN_GOV = "ocd-jurisdiction/country:us/state:ca/county:marin/government"
+SONOMA_GOV = "ocd-jurisdiction/country:us/state:ca/county:sonoma/government"
+SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
+
+
+def _census_division(
+    ocdid: str, jurisdiction_id: str | None, statefp: str, *countyfp: str
+) -> Division:
+    return Division(
+        ocdid=ocdid,
+        country="us",
+        display_name=ocdid.rsplit(":", 1)[-1],
+        jurisdiction_id=jurisdiction_id,
+        identifiers=[
+            {"authority": "census", "id_type": "statefp", "value": statefp},
+            *(
+                {"authority": "census", "id_type": "countyfp", "value": code}
+                for code in countyfp
+            ),
+        ],
+        accurate_asof=ASOF,
+        created_at=ASOF,
+    )
+
+
+def _county_corpus(cdp_jurisdiction: str, *cdp_counties: str):
+    divisions = [
+        _division(CA, CA_GOV),
+        _census_division(MARIN, MARIN_GOV, "06", "041"),
+        _census_division(SONOMA, SONOMA_GOV, "06", "097"),
+        _census_division(SAUSALITO, SAUSALITO_GOV, "06", "041"),
+        _census_division(MARIN_CITY, cdp_jurisdiction, "06", *cdp_counties),
+    ]
+    jurisdictions = [
+        _jurisdiction(CA_GOV, administrative_levels=["administrativeArea1"]),
+        _jurisdiction(MARIN_GOV, administrative_levels=["administrativeArea2"]),
+        _jurisdiction(SONOMA_GOV, administrative_levels=["administrativeArea2"]),
+        _jurisdiction(SAUSALITO_GOV, administrative_levels=["locality"]),
+    ]
+    return divisions, jurisdictions
+
+
+def test_a_county_governs_a_cdp_the_census_places_in_it() -> None:
+    assert check_integrity(*_county_corpus(MARIN_GOV, "041")) == []
+
+
+def test_a_county_does_not_govern_a_cdp_in_another_county() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, MARIN_CITY) in _kinds(
+        check_integrity(*_county_corpus(SONOMA_GOV, "041"))
+    )
+
+
+def test_a_county_does_not_govern_a_cdp_with_no_county_identifiers() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, MARIN_CITY) in _kinds(
+        check_integrity(*_county_corpus(MARIN_GOV))
+    )
+
+
+def test_a_place_does_not_govern_a_cdp_that_shares_its_county() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, MARIN_CITY) in _kinds(
+        check_integrity(*_county_corpus(SAUSALITO_GOV, "041"))
+    )
+
+
+def test_a_county_code_matches_only_within_its_own_state() -> None:
+    divisions, jurisdictions = _county_corpus(MARIN_GOV, "041")
+    divisions[-1] = _census_division(MARIN_CITY, MARIN_GOV, "48", "041")
+
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, MARIN_CITY) in _kinds(
+        check_integrity(divisions, jurisdictions)
+    )
+
+
 def test_division_with_a_missing_parent() -> None:
     divisions, jurisdictions = _corpus()
     divisions = [d for d in divisions if d.ocdid != SEATTLE]

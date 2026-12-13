@@ -18,7 +18,7 @@ from src.ocdid_validation import (
     OCDIDValidationResult,
     OCDIDValidationStatus,
 )
-from src.resolve_government import CensusDivisionRecord
+from src.resolve_government import CensusDivisionRecord, DivisionCounties
 from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import missing_flagged_fields
 
@@ -66,7 +66,6 @@ def _division(**overrides) -> CensusDivisionRecord:
         "name": "Sausalito",
         "namelsad": "Sausalito city",
         "state_fips": "06",
-        "county_fips": None,
         "place_fips": "70364",
         "cousub_fips": None,
         "lea": None,
@@ -148,6 +147,55 @@ def test_build_division_carries_external_identifiers_and_geometry() -> None:
     assert geometry_source.dataset == "TIGER/Line"
     [geoid_source] = division.sourcing.sources_for("identifiers.census.geoid")
     assert geoid_source == geometry_source
+
+
+def test_build_division_lists_each_county_cited_to_its_source() -> None:
+    place_counties = _source(dataset="National Place by County")
+    county_names = _source(dataset="TIGER/Line Shapefiles, COUNTY")
+    division = build_division(
+        division=_division(
+            geoid="4805000",
+            counties=DivisionCounties(
+                countyfp=["209", "453", "491"],
+                names=["Hays", "Travis", "Williamson"],
+                countyfp_source=place_counties,
+                names_source=county_names,
+            ),
+        ),
+        validation=_verified(),
+    )
+
+    census = [
+        (identifier.id_type, identifier.value)
+        for identifier in division.identifiers or []
+        if identifier.id_type in ("countyfp", "county_names")
+    ]
+    assert census == [
+        ("countyfp", "209"),
+        ("countyfp", "453"),
+        ("countyfp", "491"),
+        ("county_names", "Hays"),
+        ("county_names", "Travis"),
+        ("county_names", "Williamson"),
+    ]
+    assert division.sourcing.sources_for("identifiers.census.countyfp") == [
+        place_counties
+    ]
+    assert division.sourcing.sources_for("identifiers.census.county_names") == [
+        county_names
+    ]
+    assert division.sourcing.uncited_sources() == []
+
+
+def test_build_division_without_counties_lists_no_county_identifiers() -> None:
+    division = build_division(division=_division(), validation=_verified())
+
+    assert not [
+        identifier
+        for identifier in division.identifiers or []
+        if identifier.id_type in ("countyfp", "county_names")
+    ]
+    assert division.sourcing.sources_for("identifiers.census.countyfp") == []
 
 
 def test_build_division_leaves_geometry_undated_without_release() -> None:
@@ -264,7 +312,6 @@ def test_school_government_uses_school_system_jurisdiction_classification() -> N
             name="Austin Independent School District",
             namelsad=None,
             state_fips="48",
-            county_fips=None,
             place_fips=None,
             lea="08940",
         ),

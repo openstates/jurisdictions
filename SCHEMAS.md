@@ -453,7 +453,7 @@ Census counts both incorporated places and CDPs as places. OCD IDs distinguish t
 
 Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`.
 
-**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. An incorporated city has its own Jurisdiction.
+**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. A CDP's OCD ID does not name its county, so when the county governs it, the CDP's `census.countyfp` and `census.statefp` identifiers must match the county's own. An incorporated city has its own Jurisdiction.
 
 **For detailed information:**
 - [FAQ: What is a place?](FAQ.md#what-is-a-place)

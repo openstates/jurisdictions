@@ -81,14 +81,19 @@ def _source_observation_time(source: Source, *, label: str):
     return observed_at
 
 
+COUNTY_ID_TYPES = ("countyfp", "county_names")
+
+
 def _division_identifiers(
     division: CensusDivisionRecord,
 ) -> list[Identifier]:
+    counties = division.counties
     values: list[tuple[str, str, str | None]] = [
         ("census", "geoid", division.geoid),
         ("census", "geoidfq", division.geoidfq),
         ("census", "statefp", division.state_fips),
-        ("census", "countyfp", division.county_fips),
+        *(("census", "countyfp", code) for code in (counties.countyfp if counties else [])),
+        *(("census", "county_names", name) for name in (counties.names if counties else [])),
         ("census", "placefp", division.place_fips),
         ("census", "cousubfp", division.cousub_fips),
         ("nces", "lea", division.lea),
@@ -139,6 +144,25 @@ def build_division(
         url=division.geometry_url,
     )
 
+    sourcing = _cite(
+        division.geometry_source,
+        [
+            "display_name",
+            *dict.fromkeys(
+                f"identifiers.{identifier.authority}.{identifier.id_type}"
+                for identifier in identifiers
+                if identifier.id_type not in COUNTY_ID_TYPES
+            ),
+            "geometries",
+        ],
+    )
+    if division.counties is not None:
+        sourcing.add("identifiers.census.countyfp", division.counties.countyfp_source)
+        if division.counties.names and division.counties.names_source is not None:
+            sourcing.add(
+                "identifiers.census.county_names", division.counties.names_source
+            )
+
     return Division(
         ocdid=canonical_ocdid,
         country=parsed.country,
@@ -148,17 +172,7 @@ def build_division(
             display_name=display_name,
         ),
         geometries=[geometry],
-        sourcing=_cite(
-            division.geometry_source,
-            [
-                "display_name",
-                *(
-                    f"identifiers.{identifier.authority}.{identifier.id_type}"
-                    for identifier in identifiers
-                ),
-                "geometries",
-            ],
-        ),
+        sourcing=sourcing,
         identifiers=identifiers,
         jurisdiction_id=None,
         accurate_asof=_source_observation_time(

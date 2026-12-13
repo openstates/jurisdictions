@@ -15,6 +15,12 @@ from src.sources.census_tiger import (
     load_tiger_config,
     parse_csv_snapshot,
 )
+from src.sources.county_links import (
+    CountyLinks,
+    CountyLookup,
+    county_names_from_tiger,
+    parse_place_by_county_snapshot,
+)
 from src.sources.government_units import GovernmentKind
 from src.sources.snapshot import load_snapshot, source_from_snapshot
 
@@ -142,7 +148,10 @@ def test_county_resolves_by_state_and_county_fips():
     assert result.division is not None
     assert result.division.geography_type == "county"
     assert result.division.geoid == "06041"
-    assert result.division.county_fips == "041"
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["041"]
+    assert result.division.counties.names == []
+    assert result.division.counties.countyfp_source == _source()
 
 
 def test_municipality_resolves_by_state_and_place_fips():
@@ -837,3 +846,174 @@ def test_resolved_division_carries_census_classification_codes():
     assert result.division.classfp == "C1"
     assert result.division.mtfcc == "G4110"
     assert result.division.funcstat == "A"
+
+
+def _county_source(dataset: str) -> Source:
+    return _source().model_copy(update={"dataset": dataset})
+
+
+def _county_lookup() -> CountyLookup:
+    return CountyLookup(
+        places=parse_place_by_county_snapshot(
+            load_snapshot(FIXTURES / "census_codes" / "national_place_by_county2020.txt")
+        ),
+        school_districts=CountyLinks(
+            counties={"4808940": ["453"]},
+            source=_county_source("School District Geographic Relationship Files"),
+        ),
+        names=county_names_from_tiger(
+            _fixture_tiger("county", "tl_2025_us_county.csv")[1]
+            + [
+                _tiger(layer="county", geography="county", geoid="48021",
+                       name="Bastrop", statefp="48", countyfp="021"),
+                _tiger(layer="county", geography="county", geoid="48209",
+                       name="Hays", statefp="48", countyfp="209"),
+                _tiger(layer="county", geography="county", geoid="48491",
+                       name="Williamson", statefp="48", countyfp="491"),
+                _tiger(layer="county", geography="county", geoid="36101",
+                       name="Steuben", statefp="36", countyfp="101"),
+            ],
+            source=_county_source("TIGER/Line Shapefiles, COUNTY"),
+        ),
+    )
+
+
+def test_place_lists_every_county_it_lies_in_with_names() -> None:
+    lookup = _county_lookup()
+    austin = next(
+        record
+        for record in _fixture_governments()
+        if record.census_government_id == "176394"
+    )
+    config, tiger_records, source = _fixture_tiger("place", "tl_2025_place.csv")
+
+    result = resolve_government(
+        austin,
+        tiger_records,
+        config=config,
+        tiger_source=source,
+        county_lookup=lookup,
+    )
+
+    assert result.division is not None
+    counties = result.division.counties
+    assert counties is not None
+    assert counties.countyfp == ["021", "209", "453", "491"]
+    assert counties.names == ["Bastrop", "Hays", "Travis", "Williamson"]
+    assert counties.countyfp_source == lookup.places.source
+    assert counties.names_source == lookup.names.source
+
+
+def test_county_subdivision_lists_its_own_county_with_its_name() -> None:
+    government = _government(
+        government_type=GovernmentType.TOWNSHIP_MCD,
+        government_subtype="3 - TOWNSHIP",
+        state_fips="36",
+        county_fips="101",
+        place_fips="18256",
+    )
+    tiger = _tiger(
+        layer="county_subdivision",
+        geography="county_subdivision",
+        geoid="3610118256",
+        statefp="36",
+        countyfp="101",
+        placefp=None,
+        cousubfp="18256",
+        classfp="T1",
+        funcstat="A",
+    )
+
+    result = resolve_government(
+        government,
+        [tiger],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        county_lookup=_county_lookup(),
+    )
+
+    assert result.division is not None
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["101"]
+    assert result.division.counties.names == ["Steuben"]
+    assert result.division.counties.countyfp_source == _source()
+
+
+def test_school_district_lists_its_counties_from_the_relationship_file() -> None:
+    lookup = _county_lookup()
+    government = _government(
+        census_government_id="213227",
+        government_type=GovernmentType.SCHOOL_DISTRICT,
+        government_subtype="03 - ELEMENTARY AND SECONDARY",
+        state_fips="48",
+        county_fips="453",
+        place_fips=None,
+    )
+    tiger = _tiger(
+        layer="school_district_unified",
+        geography="school_district",
+        geoid="4808940",
+        statefp="48",
+        placefp=None,
+        lea="08940",
+    )
+
+    result = resolve_government(
+        government,
+        [tiger],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        school_nces_ids={"213227": "4808940"},
+        county_lookup=lookup,
+    )
+
+    assert result.division is not None
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["453"]
+    assert result.division.counties.names == ["Travis"]
+    assert result.division.counties.countyfp_source == lookup.school_districts.source
+
+
+def test_place_missing_from_the_county_file_lists_no_county() -> None:
+    tiger = _tiger(geoid="0699999", placefp="99999")
+
+    result = resolve_government(
+        _government(place_fips="99999"),
+        [tiger],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        county_lookup=_county_lookup(),
+    )
+
+    assert result.division is not None
+    assert result.division.counties is None
+
+
+def test_place_without_a_county_lookup_lists_no_county() -> None:
+    result = resolve_government(
+        _government(),
+        [_tiger()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.division is not None
+    assert result.division.counties is None
+
+
+def test_a_county_without_a_known_name_keeps_its_code() -> None:
+    lookup = _county_lookup().model_copy(update={"names": None})
+
+    result = resolve_government(
+        _government(),
+        [_tiger()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        county_lookup=lookup,
+    )
+
+    assert result.division is not None
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["041"]
+    assert result.division.counties.names == []
+    assert result.division.counties.names_source is None

@@ -59,6 +59,35 @@ def _is_country(ocdid: str) -> bool:
     return len(OCDIdParsed.parse_ocdid(ocdid).get_segments()) == 1
 
 
+def _census_values(division: Division, id_type: str) -> set[str]:
+    return {
+        identifier.value
+        for identifier in division.identifiers or []
+        if identifier.authority == "census" and identifier.id_type == id_type
+    }
+
+
+def _county_contains(county: Division | None, division: Division) -> bool:
+    """Whether the Census places ``division`` in ``county``.
+
+    A CDP's OCD ID does not name its county, so a county governing a CDP is
+    confirmed by the CDP's ``census.countyfp`` and ``census.statefp``
+    identifiers matching the county's own.
+    """
+    if county is None:
+        return False
+    if OCDIdParsed.parse_ocdid(county.ocdid).get_segments()[-1][0] != "county":
+        return False
+    state = _census_values(county, "statefp")
+    code = _census_values(county, "countyfp")
+    return (
+        len(state) == 1
+        and len(code) == 1
+        and state == _census_values(division, "statefp")
+        and code <= _census_values(division, "countyfp")
+    )
+
+
 def check_integrity(
     divisions: Iterable[Division],
     jurisdictions: Iterable[Jurisdiction],
@@ -84,6 +113,7 @@ def check_integrity(
     divisions = list(divisions)
     jurisdictions = list(jurisdictions)
     division_ids = {division.ocdid for division in divisions}
+    division_by_id = {division.ocdid: division for division in divisions}
     jurisdiction_ids = {jurisdiction.ocdid for jurisdiction in jurisdictions}
     issues: list[IntegrityIssue] = []
 
@@ -114,7 +144,12 @@ def check_integrity(
                     reference=division.jurisdiction_id,
                 )
             )
-        if not jurisdiction_governs_division(division.jurisdiction_id, division.ocdid):
+        if not jurisdiction_governs_division(
+            division.jurisdiction_id, division.ocdid
+        ) and not _county_contains(
+            division_by_id.get(jurisdiction_division_ocdid(division.jurisdiction_id)),
+            division,
+        ):
             issues.append(
                 IntegrityIssue(
                     kind=IssueKind.JURISDICTION_DOES_NOT_GOVERN,

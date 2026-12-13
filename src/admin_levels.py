@@ -131,8 +131,9 @@ def jurisdiction_governs_division(jurisdiction_ocdid: str, division_ocdid: str) 
 
     The jurisdiction's division and the division's governing division must
     lie on one branch of the hierarchy: equal (a city and its council
-    district), above (a county governing a CDP), or below (a special district
-    serving a CDP).
+    district), above (a county governing a CDP nested under it), or below (a
+    special district serving a CDP). A state-level CDP's county is not in its
+    OCD ID; ``graph_integrity`` confirms it from Census identifiers.
     """
     governed = _segments(governing_division_ocdid(division_ocdid))
     jurisdiction = _segments(jurisdiction_ocdid)

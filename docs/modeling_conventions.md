@@ -68,9 +68,15 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   - `namelsad` (the Census legal name) is recorded only for areas the Census
     defines, such as incorporated places and census-designated places. It is
     not recorded for council districts or single-member districts.
-  - `countyfp` and `county_names` are recorded for every division. A place
-    takes the county containing its internal point. A district takes every
-    county whose area overlaps its boundary.
+  - `countyfp` and `county_names` list every county a division lies in, one
+    identifier per county, sorted by county FIPS code. Places, including
+    census-designated places, take their counties from the Census national
+    place-by-county file; school districts from the NCES EDGE school district
+    geographic relationship file (LEA to county); county subdivisions from
+    their own TIGER/Line record. A district takes every county whose area
+    overlaps its boundary. `county_names` are the TIGER/Line county names,
+    such as "Travis" rather than "Travis County". A county records its own
+    `countyfp` and no `county_names`.
   - State legislative districts (`sldust`, `sldlst`) include every district
     whose area overlaps the division's boundary. No minimum overlap is
     applied.
