@@ -864,12 +864,6 @@ def _county_lookup() -> CountyLookup:
         names=county_names_from_tiger(
             _fixture_tiger("county", "tl_2025_us_county.csv")[1]
             + [
-                _tiger(layer="county", geography="county", geoid="48021",
-                       name="Bastrop", statefp="48", countyfp="021"),
-                _tiger(layer="county", geography="county", geoid="48209",
-                       name="Hays", statefp="48", countyfp="209"),
-                _tiger(layer="county", geography="county", geoid="48491",
-                       name="Williamson", statefp="48", countyfp="491"),
                 _tiger(layer="county", geography="county", geoid="36101",
                        name="Steuben", statefp="36", countyfp="101"),
             ],

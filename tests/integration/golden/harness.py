@@ -68,6 +68,11 @@ from src.resolve_government import (
 )
 from src.sources import census_gus, census_tiger
 from src.sources.census_tiger import load_tiger_config
+from src.sources.county_links import (
+    CountyLookup,
+    county_names_from_tiger,
+    parse_place_by_county_snapshot,
+)
 from src.sources.government_units import GovernmentKind
 from src.sources.ocd_master import OCDMasterIndex
 from src.sources.snapshot import load_snapshot, source_from_snapshot
@@ -364,9 +369,37 @@ def load_normalized_government_fixtures() -> NormalizationResult:
     )
 
 
+def load_golden_county_lookup() -> CountyLookup:
+    """County links for the fixture places, with TIGER county names."""
+    county_snapshot = load_snapshot(FIXTURES_ROOT / "tiger" / "tl_2025_us_county.csv")
+    counties = census_tiger.parse_csv_snapshot(
+        county_snapshot, load_tiger_config(), "county"
+    )
+    if counties.metadata is None or counties.errors:
+        raise ValueError(f"TIGER county fixture is unusable: {counties.errors}")
+    places = parse_place_by_county_snapshot(
+        load_snapshot(
+            FIXTURES_ROOT / "census_codes" / "national_place_by_county2020.txt"
+        )
+    )
+    if places.errors:
+        raise ValueError(f"place-by-county fixture carried row errors: {places.errors}")
+    return CountyLookup(
+        places=places,
+        names=county_names_from_tiger(
+            counties.records,
+            source=source_from_snapshot(
+                counties.metadata,
+                source_description="TIGER county names",
+            ),
+        ),
+    )
+
+
 def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
     """Run normalized municipal fixtures through the Phase 6 TIGER resolver."""
     normalized = load_normalized_government_fixtures()
+    county_lookup = load_golden_county_lookup()
 
     config = load_tiger_config()
     snapshot = load_snapshot(
@@ -393,6 +426,7 @@ def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
             parsed.records,
             config=config,
             tiger_source=tiger_source,
+            county_lookup=county_lookup,
         )
         for government in normalized.records
         if government.government_type is GovernmentType.MUNICIPAL

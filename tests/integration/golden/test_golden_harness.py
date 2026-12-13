@@ -311,6 +311,44 @@ def test_resolver_layer_reaches_golden_cities():
     assert dc.division is None
 
 
+def _golden_county_identifiers(geoid: str) -> tuple[list[str], list[str]]:
+    division = next(
+        division
+        for division in load_division_fixtures()
+        if any(
+            identifier.id_type == "geoid" and identifier.value == geoid
+            for identifier in division.identifiers or []
+        )
+    )
+    values = [
+        (identifier.id_type, identifier.value)
+        for identifier in division.identifiers or []
+        if identifier.authority == "census"
+    ]
+    return (
+        [value for id_type, value in values if id_type == "countyfp"],
+        [value for id_type, value in values if id_type == "county_names"],
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("census_id, geoid", [
+    ("161205", "0670364"),
+    ("176394", "4805000"),
+    ("184255", "5363000"),
+    ("176868", "5370000"),
+])
+def test_resolver_lists_the_golden_counties_of_each_city(census_id, geoid):
+    division = resolve_golden_government_fixtures()[census_id].division
+
+    assert division is not None
+    assert division.counties is not None
+    assert (
+        division.counties.countyfp,
+        division.counties.names,
+    ) == _golden_county_identifiers(geoid)
+
+
 @pytest.mark.integration
 def test_ocdid_validation_quarantines_unknown_golden_candidates():
     results, quarantines = validate_golden_government_fixtures()
