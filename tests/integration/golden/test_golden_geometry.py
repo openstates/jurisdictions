@@ -67,7 +67,7 @@ def test_geometry_serializes_with_validity_window_and_provenance(
     [geometry_source] = division.sourcing.sources_for("geometries")
     assert (geometry_source.source_name, geometry_source.release) == source
     authority, id_type, value = identifier
-    assert division.government_identifiers.get(id_type, authority).value == value
+    assert division.identifiers.get(id_type, authority).value == value
 
     # Reading the dump back reproduces the geometry, so nothing is lost on disk.
     assert Division(**data).geometries == division.geometries

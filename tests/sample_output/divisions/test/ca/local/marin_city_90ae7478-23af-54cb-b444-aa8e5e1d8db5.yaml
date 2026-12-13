@@ -1,0 +1,108 @@
+id: 90ae7478-23af-54cb-b444-aa8e5e1d8db5
+ocdid: ocd-division/country:us/state:ca/county:marin/cdp:marin_city
+country: us
+display_name: Marin City
+other_names:
+- Marin City Census Designated Place
+classification: cdp
+geometries:
+- valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+  boundary:
+    centroid: null
+    extent: null
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/5/query?where=GEOID%3D%270645820%27&outFields=*&outSR=4326&f=geojson
+valid_from: null
+valid_to: null
+accurate_asof: '2025-10-27T01:29:51Z'
+created_at: '2025-10-27T01:29:51Z'
+updated_at: '2025-10-27T01:29:51Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
+relationships: []
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: Marin City CDP
+- authority: census
+  id_type: statefp
+  value: '06'
+- authority: census
+  id_type: lsad
+  value: '57'
+- authority: census
+  id_type: geoid
+  value: 0645820
+- authority: census
+  id_type: placefp
+  value: '45820'
+- authority: census
+  id_type: sldust
+  value: '002'
+- authority: census
+  id_type: sldlst
+  value: '012'
+- authority: census
+  id_type: countyfp
+  value: '041'
+- authority: census
+  id_type: county_names
+  value: Marin
+sourcing:
+  sources:
+    census_tiger_line_2025:
+      source_name: Census TIGER/Line
+      source_type: human_researched
+      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
+      source_description: null
+      dataset: null
+      release: '2025'
+      publication_date: null
+      retrieval_date: null
+    census_2020_decennial_census:
+      source_name: Census 2020 Decennial Census
+      source_type: human_researched
+      source_url: https://data.census.gov/profile/Marin_City_CDP,_California?g=160XX00US0645820
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+    civicdata_tech:
+      source_name: civicdata.tech
+      source_type: human_researched
+      source_url: https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/edit?usp=drive_web&ouid=105992325138979778362
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    geometries:
+    - census_tiger_line_2025
+    metadata.population:
+    - census_2020_decennial_census
+    identifiers.census.namelsad:
+    - civicdata_tech
+    identifiers.census.statefp:
+    - civicdata_tech
+    identifiers.census.lsad:
+    - civicdata_tech
+    identifiers.census.geoid:
+    - civicdata_tech
+    - census_tiger_line_2025
+    identifiers.census.placefp:
+    - civicdata_tech
+    identifiers.census.sldust:
+    - civicdata_tech
+    identifiers.census.sldlst:
+    - civicdata_tech
+    identifiers.census.countyfp:
+    - civicdata_tech
+    identifiers.census.county_names:
+    - civicdata_tech
+reviews: []
+metadata:
+  population:
+    value: 2993
+    as_of: '2020-04-01T00:00:00Z'

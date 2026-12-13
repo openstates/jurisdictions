@@ -1,0 +1,98 @@
+id: 69a2420e-4e10-5d98-8a7b-07c9b40811b1
+ocdid: ocd-jurisdiction/country:us/state:tx/place:austin/government
+administrative_level: null
+name: City of Austin
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.austintexas.gov/
+classification: government
+feature_flags: []
+valid_from: null
+valid_to: null
+accurate_asof: '2025-10-27T01:29:51Z'
+created_at: '2025-10-27T01:29:51Z'
+updated_at: '2025-10-27T01:29:51Z'
+deleted_at: null
+organizations:
+- id: e05a33aa-93ca-5fe8-8873-176975f0491b
+  jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
+  parent_id: null
+  name: Austin City Council
+  classification: legislature
+  other_names: []
+  description: null
+  image: null
+  term_rules: 'The regular term of the mayor and council members is four years. Council
+    terms shall be staggered so that a general election is held every two years, and
+    half, or as near to half as is practical, of the council is elected at each election.
+    The term "council member(s)" includes the mayor unless otherwise provided. Term
+    limit: 2 consecutive terms.'
+  url: null
+  contact_details: []
+  posts: null
+  total_seats: 11
+  number_of_employees: null
+  legislative_sessions: []
+  relationships: []
+  valid_from: null
+  valid_to: null
+  created_at: '2025-10-27T01:29:51Z'
+  updated_at: '2025-10-27T01:29:51Z'
+  deleted_at: null
+  identifiers: null
+  sourcing:
+    sources:
+      austin_code_of_ordinances:
+        source_name: Austin Code of Ordinances
+        source_type: human_researched
+        source_url: https://library.municode.com/tx/austin/codes/code_of_ordinances?nodeId=CH_ARTIIIEL_S2ELDACOTEELMARFEL
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+      austin_code_of_ordinances_2:
+        source_name: Austin Code of Ordinances
+        source_type: human_researched
+        source_url: https://library.municode.com/tx/austin/codes/code_of_ordinances?nodeId=CH_ARTIITHCO_S5TELI
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+    fields:
+      total_seats:
+      - austin_code_of_ordinances
+      - austin_code_of_ordinances_2
+      term_rules:
+      - austin_code_of_ordinances
+      - austin_code_of_ordinances_2
+  reviews: []
+  metadata: null
+governing_charter: null
+relationships: []
+identifiers: null
+sourcing:
+  sources:
+    city_of_austin_arcgis_hub:
+      source_name: City of Austin ArcGIS Hub
+      source_type: human_researched
+      source_url: https://services.arcgis.com/0L95CJ0VTaxqcmED/ArcGIS/rest/services/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    url:
+    - city_of_austin_arcgis_hub
+reviews: []
+metadata:
+  urls:
+  - url_type: meetings
+    description: null
+    url: https://www.austintexas.gov/department/city-council/council/council_meeting_info_center.htm
+  - url_type: people
+    description: null
+    url: https://www.austintexas.gov/government

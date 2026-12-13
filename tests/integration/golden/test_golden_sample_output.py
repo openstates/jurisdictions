@@ -2,11 +2,7 @@
 
 Each file under ``tests/sample_output/`` is regenerated from its fixture
 object into a temporary directory and compared field by field, including
-its relative path. The checked-in files were written under an earlier model
-contract, so every comparison is expected to fail until a maintainer
-regenerates them; ``xfail(strict=True)`` keeps the suite green now and turns
-into a loud failure the moment a file starts matching, which is the signal
-to drop the marker for that file.
+its relative path.
 """
 
 from __future__ import annotations
@@ -28,22 +24,6 @@ from tests.integration.golden.harness import (
     regenerate_from_fixtures,
 )
 
-PREDATES_MODELS = (
-    "checked-in file predates the current models; awaiting approved regeneration"
-)
-NO_FIXTURE_OBJECT = (
-    "fixture object does not construct: its OCDid ends in a segment that is not a "
-    "classification value, so there is no regenerated counterpart; the checked-in "
-    "file also predates the current models"
-)
-
-
-def _reason(relative: Path) -> str:
-    if "marin_city_community_services_district" in relative.name:
-        return NO_FIXTURE_OBJECT
-    return PREDATES_MODELS
-
-
 # Division and Jurisdiction records regenerate from fixture objects; quarantine
 # records are produced by the pipeline and have their own test.
 GOLDEN_FILES = sorted(
@@ -62,17 +42,7 @@ def regenerated(tmp_path_factory):
 
 @pytest.mark.integration
 @pytest.mark.golden
-@pytest.mark.parametrize(
-    "relative",
-    [
-        pytest.param(
-            rel,
-            id=str(rel),
-            marks=pytest.mark.xfail(strict=True, reason=_reason(rel)),
-        )
-        for rel in GOLDEN_FILES
-    ],
-)
+@pytest.mark.parametrize("relative", GOLDEN_FILES, ids=str)
 def test_golden_file_matches_regenerated_record(relative: Path, regenerated):
     expected = yaml.safe_load((GOLDEN_ROOT / relative).read_text())
     key = (relative.parts[0], expected["ocdid"])

@@ -1,0 +1,96 @@
+id: 104f8f72-25fb-56ae-9a22-b4f1e0ac8ccf
+ocdid: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
+administrative_level: null
+name: Tacoma City Government
+display_name: null
+other_names: []
+contact_details: []
+url: https://tacoma.gov/
+classification: government
+feature_flags: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-03-07T00:00:00Z'
+created_at: '2026-03-07T00:00:00Z'
+updated_at: '2026-03-07T00:00:00Z'
+deleted_at: null
+organizations:
+- id: 9ba7db55-e7b5-5989-8d83-32d4b849ff7f
+  jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
+  parent_id: null
+  name: Tacoma City Council
+  classification: legislature
+  other_names: []
+  description: null
+  image: null
+  term_rules: The City Council consists of the Mayor and eight Council Members elected
+    to four-year terms. Five positions are elected from council districts and three
+    positions are elected at large.
+  url: null
+  contact_details: []
+  posts: null
+  total_seats: 9
+  number_of_employees: null
+  legislative_sessions: []
+  relationships: []
+  valid_from: null
+  valid_to: null
+  created_at: '2026-03-07T00:00:00Z'
+  updated_at: '2026-03-07T00:00:00Z'
+  deleted_at: null
+  identifiers: null
+  sourcing:
+    sources:
+      tacoma_city_charter:
+        source_name: Tacoma City Charter
+        source_type: human_researched
+        source_url: https://cms.tacoma.gov/cityclerk/Files/Documents/CityCharter.pdf
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+      tacoma_council:
+        source_name: Tacoma Council
+        source_type: human_researched
+        source_url: https://tacoma.gov/government/departments/city-council/
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+    fields:
+      total_seats:
+      - tacoma_city_charter
+      - tacoma_council
+      term_rules:
+      - tacoma_city_charter
+      - tacoma_council
+  reviews: []
+  metadata: null
+governing_charter: null
+relationships: []
+identifiers: null
+sourcing:
+  sources:
+    tacoma_official_site:
+      source_name: Tacoma Official Site
+      source_type: human_researched
+      source_url: https://tacoma.gov/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    url:
+    - tacoma_official_site
+reviews: []
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://tacoma.gov/government/departments/city-council/
+  - url_type: meetings
+    description: null
+    url: https://cityoftacoma.legistar.com/Calendar.aspx

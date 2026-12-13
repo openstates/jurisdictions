@@ -1,0 +1,83 @@
+id: 34071538-4f6c-58fe-9a31-5900590cecf0
+ocdid: ocd-division/country:us/state:tx/place:austin/council_district:8
+country: us
+display_name: Austin Council District 8
+other_names: []
+classification: council_district
+geometries: []
+valid_from: null
+valid_to: null
+accurate_asof: '2025-10-27T01:29:51Z'
+created_at: '2025-10-27T01:29:51Z'
+updated_at: '2025-10-27T01:29:51Z'
+deleted_at: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
+relationships: []
+identifiers:
+- authority: census
+  id_type: namelsad
+  value: 'Austin city: council district 8'
+- authority: census
+  id_type: statefp
+  value: '48'
+- authority: census
+  id_type: lsad
+  value: '22'
+- authority: census
+  id_type: geoid
+  value: '4845390165'
+- authority: census
+  id_type: sldust
+  value: '25'
+- authority: census
+  id_type: sldlst
+  value: '047'
+- authority: census
+  id_type: sldlst
+  value: 048
+- authority: census
+  id_type: countyfp
+  value: '209'
+- authority: census
+  id_type: countyfp
+  value: '453'
+- authority: census
+  id_type: countyfp
+  value: '491'
+- authority: census
+  id_type: county_names
+  value: Hays
+- authority: census
+  id_type: county_names
+  value: Travis
+- authority: census
+  id_type: county_names
+  value: Williamson
+sourcing:
+  sources:
+    city_of_austin_arcgis_hub:
+      source_name: City of Austin ArcGIS Hub
+      source_type: human_researched
+      source_url: https://services.arcgis.com/0L95CJ0VTaxqcmED/ArcGIS/rest/services/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+    civicdata_tech:
+      source_name: civicdata.tech
+      source_type: human_researched
+      source_url: https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/edit?usp=drive_web&ouid=105992325138979778362
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    geometries:
+    - city_of_austin_arcgis_hub
+    identifiers:
+    - civicdata_tech
+reviews: []
+metadata:
+  population: null

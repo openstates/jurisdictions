@@ -1,0 +1,129 @@
+id: a598df3f-3f39-55a6-bb32-fe9e77b835e2
+ocdid: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+administrative_level: null
+name: ANC 1A Government
+display_name: null
+other_names: []
+contact_details: []
+url: https://oanc.dc.gov/anc-profile/anc-1a
+classification: government
+feature_flags: []
+valid_from: null
+valid_to: null
+accurate_asof: '2025-10-27T01:29:51Z'
+created_at: '2025-10-27T01:29:51Z'
+updated_at: '2025-10-27T01:29:51Z'
+deleted_at: null
+organizations:
+- id: de87d19b-59be-5055-801e-c46dda7605d3
+  jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+  parent_id: null
+  name: Advisory Neighborhood Commission 1A
+  classification: commission
+  other_names: []
+  description: null
+  image: null
+  term_rules: Each member of an Advisory Neighborhood Commission serves a term of
+    2 years, beginning at noon on January 2 following the election (or the day after
+    certification, whichever is later). ANC 1A is composed of Single Member District
+    (SMD) commissioners (currently SMDs 1A01 through 1A10).
+  url: https://anc1a.org/
+  contact_details:
+  - type: address
+    value: '3400 11th Street NW, Suite #200, Washington, DC 20010'
+    label: null
+    note: null
+    valid_from: null
+    valid_to: null
+  posts: null
+  total_seats: 10
+  number_of_employees: null
+  legislative_sessions: []
+  relationships: []
+  valid_from: null
+  valid_to: null
+  created_at: '2025-10-27T01:29:51Z'
+  updated_at: '2025-10-27T01:29:51Z'
+  deleted_at: null
+  identifiers: null
+  sourcing:
+    sources:
+      dc_code:
+        source_name: DC Code
+        source_type: human_researched
+        source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-309.06
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+      openanc:
+        source_name: OpenANC
+        source_type: human_researched
+        source_url: https://openanc.org/map_2022/ancs/1A.html
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+      anc_1a:
+        source_name: ANC 1A
+        source_type: human_researched
+        source_url: https://anc1a.org/
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+    fields:
+      total_seats:
+      - dc_code
+      - openanc
+      term_rules:
+      - dc_code
+      - openanc
+      url:
+      - anc_1a
+      contact_details:
+      - anc_1a
+  reviews: []
+  metadata: null
+governing_charter: null
+relationships: []
+identifiers: null
+sourcing:
+  sources:
+    office_of_advisory_neighborhood_commissions:
+      source_name: Office of Advisory Neighborhood Commissions
+      source_type: human_researched
+      source_url: https://oanc.dc.gov/anc-profile/anc-1a
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+    anc_1a:
+      source_name: ANC 1A
+      source_type: human_researched
+      source_url: https://anc1a.org/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    url:
+    - office_of_advisory_neighborhood_commissions
+    metadata:
+    - anc_1a
+    metadata.urls:
+    - anc_1a
+reviews: []
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://openanc.org/map_2022/ancs/1A.html
+  - url_type: meetings
+    description: null
+    url: https://oanc.dc.gov/anc-meetings

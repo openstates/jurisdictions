@@ -1,0 +1,98 @@
+id: dd83c671-f854-59c5-bee3-21223377228f
+ocdid: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+administrative_level: null
+name: Seattle City Government
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.seattle.gov/
+classification: government
+feature_flags: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-03-07T00:00:00Z'
+created_at: '2026-03-07T00:00:00Z'
+updated_at: '2026-03-07T00:00:00Z'
+deleted_at: null
+organizations:
+- id: 5fa2f3e3-a677-5e9e-aa9e-75dddd2fdff5
+  jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+  parent_id: null
+  name: Seattle City Council
+  classification: legislature
+  other_names: []
+  description: null
+  image: null
+  term_rules: Seattle City Council consists of nine councilmembers serving four-year
+    terms. Seven members are elected by district and two members are elected at-large,
+    per the Seattle City Charter.
+  url: null
+  contact_details: []
+  posts: null
+  total_seats: 9
+  number_of_employees: null
+  legislative_sessions: []
+  relationships: []
+  valid_from: null
+  valid_to: null
+  created_at: '2026-03-07T00:00:00Z'
+  updated_at: '2026-03-07T00:00:00Z'
+  deleted_at: null
+  identifiers: null
+  sourcing:
+    sources:
+      seattle_city_clerk:
+        source_name: Seattle City Clerk
+        source_type: human_researched
+        source_url: https://www.seattle.gov/cityclerk/agendas-and-legislative-resources/terms-of-office-for-elected-officials
+        source_description: null
+        dataset: null
+        release: null
+        publication_date: null
+        retrieval_date: null
+    fields:
+      total_seats:
+      - seattle_city_clerk
+      term_rules:
+      - seattle_city_clerk
+  reviews: []
+  metadata: null
+governing_charter: null
+relationships: []
+identifiers: null
+sourcing:
+  sources:
+    seattle_official_site:
+      source_name: Seattle Official Site
+      source_type: human_researched
+      source_url: https://www.seattle.gov/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+    seattle_council:
+      source_name: Seattle Council
+      source_type: human_researched
+      source_url: https://www.seattle.gov/council
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+  fields:
+    url:
+    - seattle_official_site
+    metadata:
+    - seattle_council
+    metadata.urls:
+    - seattle_council
+reviews: []
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://www.seattle.gov/council/meet-the-council
+  - url_type: meetings
+    description: null
+    url: https://www.seattle.gov/cityclerk/agendas-and-legislative-resources/city-council-agendas
