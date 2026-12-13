@@ -7,13 +7,13 @@ other_names:
 classification: council_district
 geometries:
 - valid_from: '2013-01-01T00:00:00Z'
-  valid_to: '2023-01-01T00:00:00Z'
+  valid_to: '2022-12-31T00:00:00Z'
   boundary:
     centroid: null
     extent: null
   url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/21/query?where=SMD_ID=%271A11%27&outFields=*&f=geojson
 valid_from: '2013-01-01T00:00:00Z'
-valid_to: '2023-01-01T00:00:00Z'
+valid_to: '2022-12-31T00:00:00Z'
 accurate_asof: '2026-12-12T00:00:00Z'
 created_at: '2026-12-12T00:00:00Z'
 updated_at: '2026-12-12T00:00:00Z'

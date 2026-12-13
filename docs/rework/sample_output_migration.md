@@ -120,12 +120,13 @@ TIGERweb, DC values against DCGIS, on 2026-12-12.
   relationships to Sausalito and Marin City; both lie wholly inside its
   TIGER boundary.
 - Retired id: ANC 1A district 11 (`anc:1a/council_district:11`, DCGIS 2013
-  SMD 1A11), `valid_from` 2013-01-01, `valid_to` 2023-01-01, matching the
-  retire entry in `config/ocd_master_overrides.yaml` (#223).
+  SMD 1A11), `valid_from` 2013-01-01, `valid_to` 2022-12-31. The end date
+  matches the retire entry's `valid_through` in
+  `config/ocd_master_overrides.yaml` (#223), OCD's last-valid-day
+  convention, which the pipeline copies from `validThrough` into `valid_to`.
 
-`test_regenerate_from_fixtures_writes_twelve_files_and_nothing_under_golden`
-in `tests/integration/golden/test_golden_harness.py` still expects 12 files
-and fails with 20; changing it needs maintainer approval.
+The harness test that expected 12 regenerated files now compares the count
+with the golden tree (maintainer-approved).
 
 ### Not addressed
 
