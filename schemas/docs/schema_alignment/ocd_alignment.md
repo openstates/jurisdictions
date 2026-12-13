@@ -51,14 +51,11 @@ ocd-division/country:us/state:pa/place:centerville_borough_~crawford_county~
 ocd-division/country:us/state:mn/place:st_anthony_~hennepin~ramsey_counties~
 ```
 
-openstates/jurisdictions follows the same rule for every Division it names.
-
 ### Divisions the master list does not cover
 
 | Kind | OCD ID here |
 |---|---|
-| Census-designated place | `state:<st>/cdp:<name>`, e.g. `ocd-division/country:us/state:ca/cdp:marin_city`. Proposed to OCD. |
-| Metropolitan or micropolitan statistical area (CBSA) | Directly under the country, because a CBSA can cross state lines. Defined by openstates/jurisdictions. |
+| Census-designated place | `state:<st>/cdp:<name>`, e.g. `ocd-division/country:us/state:ca/cdp:marin_city`. |
 
 ## Models derived from OCD
 

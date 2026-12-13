@@ -451,9 +451,7 @@ Census counts both incorporated places and CDPs as places. OCD IDs distinguish t
 | Town or township (county subdivision) | `state:<st>/county:<county>/place:<name>`; in CT, MA, ME, NH, RI, and VT, `state:<st>/place:<name>` | `ocd-division/country:us/state:ks/county:sedgwick/place:delano` (Delano township) |
 | Census-designated place (CDP) | `state:<st>/cdp:<name>` | `ocd-division/country:us/state:ca/cdp:marin_city` |
 
-Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`. When two places of the same kind in a state share a name, the county is added to the name segment, following the [Open Civic Data rule for repeated names](schemas/docs/schema_alignment/ocd_alignment.md#repeated-names), e.g. `state:pa/place:centerville_borough_~crawford_county~`. Every CDP Division records its Census place GEOID, and each county it intersects as a `census.countyfp` identifier.
-
-When a CDP incorporates, its Division gets a `valid_to` and a new `place:` Division is created; the Census place GEOID links the two.
+Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`.
 
 **Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. An incorporated city has its own Jurisdiction.
 
