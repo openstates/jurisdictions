@@ -163,8 +163,14 @@ def get_ocdid_type(raw_ocdid: OCDIdStr) -> OCDIdType:
 
 class OCDIdParsed(CivicModel):
     """
-    Parsed OCDid used for string matching on import records. Handles Division
-    OCDids, not Jurisdiction OCDids (which have a slightly different structure)
+    A Division or Jurisdiction OCD ID split into its parts.
+
+    Only ``ocd-division`` and ``ocd-jurisdiction`` ids are supported, because
+    only they are built from ``type:id`` segments. A Jurisdiction id's trailing
+    classification (``/government``) is dropped from ``base_ocdid`` and the
+    segment fields. Other Open Civic Data ids (``ocd-person/<uuid>``,
+    ``ocd-organization/<uuid>``, and so on) are a prefix and a UUID with nothing
+    to parse, and ``parse_ocdid`` rejects them.
 
     Examples:
         - ocd-division/country:us/state:ca

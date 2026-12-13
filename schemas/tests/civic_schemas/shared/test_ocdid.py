@@ -1,6 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
+from civic_schemas.errors import OCDIdParsingError
 from civic_schemas.shared.ocdid import (
     OCDIdParsed,
     OCDIdStr,
@@ -30,6 +31,19 @@ def test_validate_ocdid_accepts_non_us_country_root() -> None:
 def test_validate_ocdid_rejects_invalid_prefix() -> None:
     with pytest.raises(ValueError, match="must start with"):
         validate_ocdid("country:us/state:wa/place:seattle")
+
+
+@pytest.mark.parametrize(
+    "raw_ocdid",
+    [
+        "ocd-person/2f0c5e2b-9b0e-4c55-9a40-6a0d2f7f1c11",
+        "ocd-organization/2f0c5e2b-9b0e-4c55-9a40-6a0d2f7f1c11",
+        "ocd-bill/2f0c5e2b-9b0e-4c55-9a40-6a0d2f7f1c11",
+    ],
+)
+def test_parse_ocdid_supports_only_division_and_jurisdiction_ids(raw_ocdid) -> None:
+    with pytest.raises(OCDIdParsingError, match="must start with 'ocd-division/'"):
+        OCDIdParsed.parse_ocdid(raw_ocdid)
 
 
 def test_validate_ocdid_rejects_malformed_country_root() -> None:

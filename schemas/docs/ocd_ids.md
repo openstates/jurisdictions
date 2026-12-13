@@ -150,9 +150,12 @@ OCD ID (see
 
 ## Parsing: `OCDIdParsed`
 
-`civic_schemas.shared.ocdid.OCDIdParsed` breaks an OCD ID into its parts.
-Build one with `OCDIdParsed.parse_ocdid(raw)` rather than splitting the
-string by hand:
+`civic_schemas.shared.ocdid.OCDIdParsed` breaks a Division or Jurisdiction
+OCD ID into its parts. These are the only two types it supports, because
+they are the only OCD IDs built from `type:id` segments. Other OCD IDs, such
+as `ocd-person/<uuid>`, are a prefix and a UUID with nothing to parse (see
+[Other OCD IDs](#other-ocd-ids)). Build one with `OCDIdParsed.parse_ocdid(raw)`
+rather than splitting the string by hand:
 
 ```python
 from civic_schemas.shared.ocdid import OCDIdParsed
