@@ -146,7 +146,7 @@ def test_derive_jurisdiction_ocdid_strips_every_representation_subdivision() -> 
             "ocd-jurisdiction/country:us/state:tx/place:austin/government",
         ),
         # A statistical CDP has no government of its own.
-        ("ocd-division/country:us/state:ca/county:marin/cdp:marin_city", "57", None),
+        ("ocd-division/country:us/state:ca/cdp:marin_city", "57", None),
         # An unclassified special district needs review; no jurisdiction is assumed.
         (
             "ocd-division/country:us/state:wa/county:king/special_district:port_of_seattle",

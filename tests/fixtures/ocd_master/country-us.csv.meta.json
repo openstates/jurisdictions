@@ -4,8 +4,8 @@
   "publication_date": null,
   "release": "master",
   "retrieved_at": "2026-09-15T23:23:56+00:00",
-  "sha256": "063cc8a422a20ff0157bee073e283213c9ffc3788e82d871331043e960666fe4",
-  "size_bytes": 772,
+  "sha256": "49ea2c6a11b9ff01daabba7f82e21b92567a700d07ba8c54e65c954e05a82404",
+  "size_bytes": 759,
   "source": "ocd_master",
   "source_name": "Open Civic Data",
   "url": "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv"

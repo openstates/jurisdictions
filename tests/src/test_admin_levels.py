@@ -308,9 +308,9 @@ def test_jurisdiction_division_ocdid_drops_the_classification():
         ),
         # A special district serving a CDP sits below it.
         (
-            "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+            "ocd-division/country:us/state:ca/cdp:marin_city",
             (
-                "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city/"
+                "ocd-jurisdiction/country:us/state:ca/cdp:marin_city/"
                 "special_district:marin_city_csd/governing_board"
             ),
             True,

@@ -246,7 +246,7 @@ def test_run_pipeline_roster_statuses(tmp_path):
     runs = {r.ocdid: r for r in run_pipeline(load_roster(), tmp_path, ASOF)}
 
     quarantined = {
-        "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+        "ocd-division/country:us/state:ca/cdp:marin_city",
         "ocd-division/country:us/district:dc/anc:1a/council_district:1",
     }
     for ocdid, run in runs.items():

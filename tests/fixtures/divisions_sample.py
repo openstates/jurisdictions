@@ -38,7 +38,7 @@ ANC_1A_DIVISION = _BY_OCDID[
 ]
 SAUSALITO_DIVISION = _BY_OCDID["ocd-division/country:us/state:ca/place:sausalito"]
 MARIN_CITY_DIVISION = _BY_OCDID[
-    "ocd-division/country:us/state:ca/county:marin/cdp:marin_city"
+    "ocd-division/country:us/state:ca/cdp:marin_city"
 ]
 AUSTIN_CITY_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/place:austin"]
 SEATTLE_CITY_DIVISION = _BY_OCDID["ocd-division/country:us/state:wa/place:seattle"]

@@ -43,7 +43,7 @@ SAUSALITO_JURISDICTION = _BY_OCDID[
     "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
 ]
 MARIN_CITY_CSD_JURISDICTION = _BY_OCDID[
-    "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city"
+    "ocd-jurisdiction/country:us/state:ca/cdp:marin_city"
     "/special_district:marin_city_community_services_district/special_purpose_district"
 ]
 

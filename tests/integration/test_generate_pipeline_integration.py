@@ -56,7 +56,7 @@ SAMPLE_OCDIDS = [
     },
     {
         "id": "marin_city_ca",
-        "ocdid": "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+        "ocdid": "ocd-division/country:us/state:ca/cdp:marin_city",
         "expected_geoid": None,  # May not have GEOID
         "expected_status": Status.PARTIAL,  # Quarantine
         "description": "Marin City CDP (CA) — ambiguous or no validation match",
@@ -452,7 +452,7 @@ async def test_generate_pipeline_quarantine_tracking(tmp_path, validation_csv_fi
 
     # Test the two quarantine cases
     quarantine_ocdids = [
-        "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",  # Ambiguous
+        "ocd-division/country:us/state:ca/cdp:marin_city",  # Ambiguous
         "ocd-division/country:us/district:dc/anc:1a/council_district:1",  # No match
     ]
 

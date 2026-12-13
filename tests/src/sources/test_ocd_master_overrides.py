@@ -13,8 +13,7 @@ from src.sources.ocd_master_overrides import (
 
 ANC_1A_11 = "ocd-division/country:us/district:dc/anc:1a/council_district:11"
 ANC_1A_12 = "ocd-division/country:us/district:dc/anc:1a/council_district:12"
-MARIN_CITY = "ocd-division/country:us/state:ca/county:marin/cdp:marin_city"
-MARIN_CITY_CDP = "ocd-division/country:us/state:ca/cdp:marin_city"
+MARIN_CITY = "ocd-division/country:us/state:ca/cdp:marin_city"
 TRACKING = "https://github.com/openstates/jurisdictions/issues/223"
 CDP_TRACKING = "https://github.com/openstates/jurisdictions/issues/233"
 SOURCE = "https://oanc.dc.gov/anc-profile/anc-1a"
@@ -52,7 +51,7 @@ class TestShippedFile:
             assert str(override.tracking_issue) == TRACKING
 
     def test_adds_marin_city_cdp_with_its_census_geoid(self):
-        override = {o.ocdid: o for o in load_overrides()}[MARIN_CITY_CDP]
+        override = {o.ocdid: o for o in load_overrides()}[MARIN_CITY]
         assert override.action is OverrideAction.ADD
         assert override.name == "Marin City CDP"
         assert override.census_geoid == "place-0645820"

@@ -29,7 +29,7 @@ CASES = [
         "https://tigerweb.geo.census.gov/",
     ),
     (
-        "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
+        "ocd-division/country:us/state:ca/cdp:marin_city",
         ("census", "geoid", "0645820"),
         "2025-01-01T00:00:00Z",
         ("Census TIGER/Line", "2025"),

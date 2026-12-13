@@ -10,7 +10,7 @@ tests/sample_data/WA_TX_OH_sample.csv
 ocd-division/country:us/state:ca/place:sausalito
 ocd-jurisdiction/country:us/state:ca/place:sausalito/legislature
 
-ocd-division/country:us/state:ca/county:marin/cdp:marin_city 
+ocd-division/country:us/state:ca/cdp:marin_city 
 ocd-jurisdiction/country:us/state:ca/county:marin/special_district:marin_city_community_services_district/governing_board
 
 ocd-division/country:us/district:dc/anc:1a/council_district:1

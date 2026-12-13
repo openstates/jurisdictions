@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from civic_schemas.jurisdiction import Jurisdiction
 
 OCDID = (
-    "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city/"
+    "ocd-jurisdiction/country:us/state:ca/cdp:marin_city/"
     "special_district:marin_city_community_services_district/special_purpose_district"
 )
 

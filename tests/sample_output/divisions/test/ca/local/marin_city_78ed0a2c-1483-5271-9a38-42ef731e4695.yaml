@@ -1,5 +1,5 @@
-id: 90ae7478-23af-54cb-b444-aa8e5e1d8db5
-ocdid: ocd-division/country:us/state:ca/county:marin/cdp:marin_city
+id: 78ed0a2c-1483-5271-9a38-42ef731e4695
+ocdid: ocd-division/country:us/state:ca/cdp:marin_city
 country: us
 display_name: Marin City
 other_names:
@@ -18,7 +18,7 @@ accurate_asof: '2025-10-27T01:29:51Z'
 created_at: '2025-10-27T01:29:51Z'
 updated_at: '2025-10-27T01:29:51Z'
 deleted_at: null
-jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
+jurisdiction_id: ocd-jurisdiction/country:us/state:ca/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
 relationships: []
 identifiers:
 - authority: census

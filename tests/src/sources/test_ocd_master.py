@@ -28,7 +28,7 @@ FIXTURE = Path("tests/fixtures/ocd_master/country-us.csv")
 RETRIEVED_AT = datetime(2026, 9, 18, tzinfo=UTC)
 
 SAUSALITO = "ocd-division/country:us/state:ca/place:sausalito"
-MARIN_CITY = "ocd-division/country:us/state:ca/county:marin/cdp:marin_city"
+MARIN_CITY = "ocd-division/country:us/state:ca/cdp:marin_city"
 ANC_1A_1 = "ocd-division/country:us/district:dc/anc:1a/council_district:1"
 AUSTIN_CD8 = "ocd-division/country:us/state:tx/place:austin/council_district:8"
 SEATTLE_CD1 = "ocd-division/country:us/state:wa/place:seattle/council_district:1"
@@ -260,14 +260,14 @@ class TestOverrides:
         assert len(index) == 7
 
     def test_add_carries_the_census_geoid(self):
-        cdp = "ocd-division/country:us/state:ca/cdp:marin_city"
+        cdp = "ocd-division/country:us/state:ca/cdp:example"
         override = _override(
-            action="add", ocdid=cdp, name="Marin City CDP", census_geoid="place-0645820"
+            action="add", ocdid=cdp, name="Example CDP", census_geoid="place-0600000"
         )
         index = OCDMasterIndex.from_snapshots(
             load_snapshot(FIXTURE), overrides=[override]
         )
-        assert index.get(cdp).attributes["census_geoid"] == "place-0645820"
+        assert index.get(cdp).attributes["census_geoid"] == "place-0600000"
 
     def test_redundant_override_is_logged_and_skipped(self, caplog):
         override = _override(action="add", ocdid=TACOMA, name="Tacoma")
