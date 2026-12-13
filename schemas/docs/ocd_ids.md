@@ -118,9 +118,8 @@ below.
 A `place:` segment names an incorporated place (a city, town, or village), as
 `state:<st>/place:<name>`, or a town or township that is a county
 subdivision, as `state:<st>/county:<county>/place:<name>`. A census-designated
-place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See
-[What is a place?](../../FAQ.md#what-is-a-place) and the Census Bureau's
-[Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
+place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See the
+Census Bureau's [Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
 
 ## Fields that hold an OCD ID
 

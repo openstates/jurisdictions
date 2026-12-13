@@ -1,7 +1,6 @@
 """Unit tests for ``civic_schemas.shared.source``."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 import yaml
@@ -12,8 +11,6 @@ from civic_schemas.jurisdiction import ClassificationEnum, Jurisdiction
 from civic_schemas.shared.source import Source, SourceType, Sourcing
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
-
-GOLDEN_DIR = Path(__file__).resolve().parents[3] / "tests" / "sample_output"
 
 _REQUIRED = {
     "source_name": "civicdata.tech",

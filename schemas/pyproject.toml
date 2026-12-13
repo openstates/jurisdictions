@@ -5,8 +5,28 @@ description = "Pydantic models for civic data: divisions, jurisdictions, organiz
 readme = "README.md"
 requires-python = ">=3.12"
 license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = [
     "pydantic>=2.11.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.2",
+    "hypothesis>=6.151.11",
+    "jsonschema>=4.26.0",
+    "pyyaml>=6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = [
+    # importlib mode lets test files in different folders share a name.
+    "--import-mode=importlib",
+    "--strict-markers",
 ]
 
 [build-system]

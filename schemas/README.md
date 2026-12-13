@@ -101,6 +101,20 @@ Only the fields a record cannot do without are required: here, the `name` and an
 
 [How the models relate](docs/model_relationships.md) maps the models and the fields that link them, and each field is described in its model's field descriptions. Mappings to Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, and schema.org are in [docs/schema_alignment/](docs/schema_alignment/).
 
+## Run the tests
+
+The tests and their settings live in this directory. From `schemas/`:
+
+```bash
+uv run --group dev pytest
+```
+
+With pip, install `pytest`, `hypothesis`, `jsonschema`, and `pyyaml` (the `dev` group in `pyproject.toml`), then run `pytest` from `schemas/`.
+
+## License
+
+AGPL-3.0-only. See [LICENSE](LICENSE).
+
 ## Versioning
 
 The package follows semantic versioning. A breaking change is one that makes previously valid data invalid, or changes the meaning or serialized shape of a field: removing or renaming a field or enum value, making an optional field required, or changing how an id is derived. Adding an optional field or an enum value is a minor change. While the version is 0.x, a minor release may contain breaking changes.
