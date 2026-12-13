@@ -3,6 +3,25 @@
     - calls parent pipeline (ocdid_pipline.py)
         - parent pipeline calls child pipeline (generate_pipeline.py)
 
+## Corrections to the Open Civic Data roster
+
+The upstream roster can lag behind official changes, such as a redistricting
+that ends some ids. `config/ocd_master_overrides.yaml` lists temporary
+corrections, each tied to an open upstream issue that makes the same change:
+
+- `retire` sets `validThrough` on an id upstream still lists as current.
+- `add` puts an id upstream lacks into the roster, with its name,
+  `census_geoid` and `validFrom`, the columns an upstream pull request needs.
+  Census-designated places, which upstream lacks, are added here as they are
+  found, in the state-level form `state:<st>/cdp:<name>`.
+
+The pipeline (`src/init_migration/main.py`) passes the file to
+`DownloadManager`, which applies it to `master_ocdids` after each load.
+`OCDMasterIndex.from_snapshots` applies the overrides it is given. Neither
+applies overrides unless they are passed in. Once upstream carries a change, the entry is skipped and logged as
+`ocd master override redundant`; delete it from the file then. The model and
+loader are in `src/sources/ocd_master_overrides.py`.
+
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)
     Pipeline will run by state:

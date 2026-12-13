@@ -42,6 +42,7 @@ from src.init_migration.pipeline_models import (
     STATES_SHEET_CSV_URL,
     GeneratorReq,
 )
+from src.sources.ocd_master_overrides import load_overrides
 from src.utils.parquet import export_to_parquet
 from src.utils.state_lookup import load_state_code_lookup
 
@@ -253,7 +254,7 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
 
     # Phase 1: Download and load
     phase1_start = time.perf_counter()
-    dm = DownloadManager(states=states)
+    dm = DownloadManager(states=states, overrides=load_overrides())
     download_stats = await dm.run_downloads(force=args.force)
     phase1_elapsed = time.perf_counter() - phase1_start
     logger.info(

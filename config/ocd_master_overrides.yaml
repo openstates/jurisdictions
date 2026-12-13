@@ -1,0 +1,56 @@
+# Temporary corrections to the Open Civic Data division-id roster
+# (ocd-division-ids identifiers/country-us.csv).
+#
+# Use this file only for an id the upstream roster has wrong or lacks, and only
+# while an issue or pull request to make the same change upstream is open.
+# Every entry names that issue in tracking_issue. When upstream carries the
+# change, the pipeline logs the entry as redundant and skips it; delete the
+# entry then.
+#
+# Census-designated places are missing from the upstream roster. Add each one
+# as it is found, in the state-level form
+# ocd-division/country:us/state:<st>/cdp:<name>, with the Census name and
+# census_geoid, so the entries can become rows in the upstream pull request.
+#
+# Fields:
+#   action          add | retire
+#   ocdid           an ocd-division id
+#   name            roster name (required for add)
+#   census_geoid    upstream census_geoid column, such as place-0645820 (add)
+#   valid_from      first day the id is valid (add, optional)
+#   valid_through   last day the id is valid (required for retire)
+#   reason          why upstream is wrong
+#   sources         official sources for the change (at least one URL)
+#   tracking_issue  issue or pull request tracking the same change upstream
+
+overrides:
+  # Census-designated places.
+  - action: add
+    ocdid: ocd-division/country:us/state:ca/cdp:marin_city
+    name: Marin City CDP
+    census_geoid: place-0645820
+    reason: Census-designated places are not in the upstream roster.
+    sources:
+      - https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/233
+
+  # The Advisory Neighborhood Commission Boundaries Act of 2022 cut ANC 1A
+  # from 12 single-member districts to 10, effective 2023-01-01.
+  - action: retire
+    ocdid: ocd-division/country:us/district:dc/anc:1a/council_district:11
+    valid_through: 2022-12-31
+    reason: ANC 1A has had 10 single-member districts since 2023-01-01.
+    sources:
+      - https://oanc.dc.gov/anc-profile/anc-1a
+      - https://code.dccouncil.gov/us/dc/council/code/sections/1-309.01
+      - https://app.cfo.dc.gov/services/fiscal_impact/pdf/spring09/FIS%20Advisory%20Neighborhood%20Commission%20Boundaries%20Act%20of%202022.pdf
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/223
+  - action: retire
+    ocdid: ocd-division/country:us/district:dc/anc:1a/council_district:12
+    valid_through: 2022-12-31
+    reason: ANC 1A has had 10 single-member districts since 2023-01-01.
+    sources:
+      - https://oanc.dc.gov/anc-profile/anc-1a
+      - https://code.dccouncil.gov/us/dc/council/code/sections/1-309.01
+      - https://app.cfo.dc.gov/services/fiscal_impact/pdf/spring09/FIS%20Advisory%20Neighborhood%20Commission%20Boundaries%20Act%20of%202022.pdf
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/223

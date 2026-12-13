@@ -16,7 +16,7 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from logging import getLogger
 
@@ -28,6 +28,14 @@ from src.errors import OCDIdParsingError
 from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
 from src.init_migration.downloader import AsyncDownloader
 from src.models.shared.source import Source
+from src.sources.ocd_master_overrides import (
+    CENSUS_GEOID,
+    VALID_FROM,
+    VALID_THROUGH,
+    OCDMasterOverride,
+    OverrideAction,
+    redundancy,
+)
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
@@ -209,6 +217,55 @@ def parse_local_csv(
     return rows, errors
 
 
+def apply_overrides(
+    entries: Iterable[OCDMasterEntry], overrides: Iterable[OCDMasterOverride]
+) -> list[OCDMasterEntry]:
+    """Apply local roster corrections to parsed master entries.
+
+    A retire sets the entry's ``validThrough``; an add appends a new entry.
+    An override upstream no longer needs is skipped with a warning.
+    """
+    by_id = {entry.ocdid: entry for entry in entries}
+    for override in overrides:
+        current = by_id.get(override.ocdid)
+        reason = redundancy(override, current.attributes if current else None)
+        if reason is not None:
+            logger.warning(
+                "ocd master override redundant",
+                extra={
+                    "ocdid": override.ocdid,
+                    "redundancy": reason,
+                    "tracking_issue": str(override.tracking_issue),
+                },
+            )
+            continue
+        if override.action is OverrideAction.RETIRE and current is not None:
+            by_id[override.ocdid] = replace(
+                current,
+                attributes={
+                    **current.attributes,
+                    VALID_THROUGH: override.valid_through.isoformat(),
+                },
+            )
+        elif override.action is OverrideAction.ADD:
+            by_id[override.ocdid] = OCDMasterEntry(
+                ocdid=override.ocdid,
+                name=override.name or "",
+                parsed=OCDIdParsed.parse_ocdid(override.ocdid),
+                attributes={
+                    CENSUS_GEOID: override.census_geoid or "",
+                    VALID_FROM: (
+                        override.valid_from.isoformat() if override.valid_from else ""
+                    ),
+                },
+            )
+        logger.info(
+            "ocd master override applied",
+            extra={"ocdid": override.ocdid, "action": override.action.value},
+        )
+    return list(by_id.values())
+
+
 class OCDMasterIndex:
     """Exact membership over the master roster, with optional local files."""
 
@@ -234,9 +291,15 @@ class OCDMasterIndex:
         cls,
         master: Snapshot,
         local: Mapping[str, Snapshot] | None = None,
+        overrides: Iterable[OCDMasterOverride] = (),
     ) -> OCDMasterIndex:
-        """Build the index from a master snapshot and per-state local snapshots."""
+        """Build the index from a master snapshot and per-state local snapshots.
+
+        ``overrides`` are applied to the master entries; see
+        ``apply_overrides``.
+        """
         entries, errors = parse_master_csv(master.read_text(), master.path.name)
+        entries = apply_overrides(entries, overrides)
         local_ids: dict[str, list[str]] = {}
         for state, snapshot in (local or {}).items():
             rows, local_errors = parse_local_csv(

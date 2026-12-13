@@ -9,6 +9,7 @@ Responsibilities:
 
 import asyncio
 import tempfile
+from collections.abc import Iterable
 from logging import getLogger
 from pathlib import Path
 
@@ -22,6 +23,12 @@ from rich.progress import (
 )
 
 from src.init_migration.downloader import AsyncDownloader, DownloaderConfig
+from src.sources.ocd_master_overrides import (
+    VALID_THROUGH,
+    OCDMasterOverride,
+    OverrideAction,
+    redundancy,
+)
 
 logger = getLogger(__name__)
 
@@ -39,9 +46,13 @@ class DownloadManager:
         self,
         states: list[str],
         db_path: str = DEFAULT_DB_PATH,
+        overrides: Iterable[OCDMasterOverride] = (),
     ) -> None:
+        """``overrides`` are roster corrections applied to each master load;
+        the pipeline passes ``load_overrides()``."""
         self.states = [s.lower() for s in states]
         self.db_path = db_path
+        self.overrides = tuple(overrides)
 
     def master_url(self) -> str:
         """Return the URL for the national master CSV."""
@@ -74,11 +85,69 @@ class DownloadManager:
         finally:
             Path(tmp_path).unlink(missing_ok=True)
 
+    def _apply_master_overrides(self, conn: duckdb.DuckDBPyConnection) -> None:
+        """Apply the roster overrides to ``master_ocdids``.
+
+        A retire sets ``validThrough``; an add inserts the id, name,
+        ``census_geoid`` and ``validFrom``. An override upstream no longer
+        needs is skipped with a warning.
+        """
+        conn.execute(
+            "ALTER TABLE master_ocdids ADD COLUMN IF NOT EXISTS census_geoid VARCHAR"
+        )
+        conn.execute(
+            'ALTER TABLE master_ocdids ADD COLUMN IF NOT EXISTS "validFrom" VARCHAR'
+        )
+        conn.execute(
+            'ALTER TABLE master_ocdids ADD COLUMN IF NOT EXISTS "validThrough" VARCHAR'
+        )
+
+        for override in self.overrides:
+            row = conn.execute(
+                'SELECT CAST("validThrough" AS VARCHAR) FROM master_ocdids '
+                "WHERE id = ?",
+                [override.ocdid],
+            ).fetchone()
+            upstream = None if row is None else {VALID_THROUGH: row[0] or ""}
+            reason = redundancy(override, upstream)
+            if reason is not None:
+                logger.warning(
+                    "ocd master override redundant",
+                    extra={
+                        "ocdid": override.ocdid,
+                        "redundancy": reason,
+                        "tracking_issue": str(override.tracking_issue),
+                    },
+                )
+                continue
+            if override.action is OverrideAction.RETIRE:
+                conn.execute(
+                    'UPDATE master_ocdids SET "validThrough" = ? WHERE id = ?',
+                    [override.valid_through, override.ocdid],
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO master_ocdids "
+                    '(id, name, census_geoid, "validFrom") VALUES (?, ?, ?, ?)',
+                    [
+                        override.ocdid,
+                        override.name,
+                        override.census_geoid,
+                        override.valid_from,
+                    ],
+                )
+            logger.info(
+                "ocd master override applied",
+                extra={"ocdid": override.ocdid, "action": override.action.value},
+            )
+
     def load_master_csv(self, csv_bytes: bytes) -> int:
         """Load master CSV bytes into DuckDB master_ocdids table.
 
+        The roster overrides are applied after the load.
+
         Returns:
-            Number of rows loaded.
+            Number of rows loaded, overrides included.
         """
         conn = duckdb.connect(self.db_path)
         try:
@@ -88,6 +157,7 @@ class DownloadManager:
                 "CREATE OR REPLACE TABLE master_ocdids AS "
                 "SELECT * FROM read_csv_auto(?csv_path?, ignore_errors=true)",
             )
+            self._apply_master_overrides(conn)
             count = conn.execute("SELECT COUNT(*) FROM master_ocdids").fetchone()[0]
             logger.info(f"Loaded {count} rows into master_ocdids")
             return count

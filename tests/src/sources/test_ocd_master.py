@@ -21,6 +21,7 @@ from src.sources.ocd_master import (
     parse_local_csv,
     parse_master_csv,
 )
+from src.sources.ocd_master_overrides import OCDMasterOverride
 from src.sources.snapshot import SnapshotStore, load_snapshot
 
 FIXTURE = Path("tests/fixtures/ocd_master/country-us.csv")
@@ -219,6 +220,69 @@ class TestLocalFiles:
         )
         index = OCDMasterIndex.from_snapshots(load_snapshot(FIXTURE), {"wa": local})
         assert [e.file for e in index.errors] == ["state-wa-local_gov.csv"]
+
+
+def _override(**data) -> OCDMasterOverride:
+    return OCDMasterOverride.model_validate(
+        {
+            "reason": "r",
+            "sources": ["https://oanc.dc.gov/anc-profile/anc-1a"],
+            "tracking_issue": "https://github.com/openstates/jurisdictions/issues/223",
+        }
+        | data
+    )
+
+
+class TestOverrides:
+    def test_retire_sets_valid_through_and_keeps_the_id(self):
+        override = _override(action="retire", ocdid=ANC_1A_1, valid_through="2022-12-31")
+        index = OCDMasterIndex.from_snapshots(
+            load_snapshot(FIXTURE), overrides=[override]
+        )
+        entry = index.get(ANC_1A_1)
+        assert entry.attributes["validThrough"] == "2022-12-31"
+        assert entry.name.startswith("Washington DC Advisory Neighborhood Commission")
+        assert len(index) == 6
+
+    def test_add_indexes_a_new_id(self):
+        smd = "ocd-division/country:us/district:dc/anc:1a/smd:1a01"
+        override = _override(
+            action="add", ocdid=smd, name="ANC 1A SMD 01", valid_from="2023-01-01"
+        )
+        index = OCDMasterIndex.from_snapshots(
+            load_snapshot(FIXTURE), overrides=[override]
+        )
+        entry = index.get(smd)
+        assert entry.name == "ANC 1A SMD 01"
+        assert entry.attributes["validFrom"] == "2023-01-01"
+        assert entry.attributes["census_geoid"] == ""
+        assert entry.parsed.model_extra["district"] == "dc"
+        assert len(index) == 7
+
+    def test_add_carries_the_census_geoid(self):
+        cdp = "ocd-division/country:us/state:ca/cdp:marin_city"
+        override = _override(
+            action="add", ocdid=cdp, name="Marin City CDP", census_geoid="place-0645820"
+        )
+        index = OCDMasterIndex.from_snapshots(
+            load_snapshot(FIXTURE), overrides=[override]
+        )
+        assert index.get(cdp).attributes["census_geoid"] == "place-0645820"
+
+    def test_redundant_override_is_logged_and_skipped(self, caplog):
+        override = _override(action="add", ocdid=TACOMA, name="Tacoma")
+        with caplog.at_level("WARNING"):
+            index = OCDMasterIndex.from_snapshots(
+                load_snapshot(FIXTURE), overrides=[override]
+            )
+        assert index.get(TACOMA).name == "Tacoma city"
+        record = next(r for r in caplog.records if r.msg == "ocd master override redundant")
+        assert record.ocdid == TACOMA
+        assert record.redundancy == "already_upstream"
+
+    def test_no_overrides_by_default(self, fixture_index):
+        assert "validThrough" in fixture_index.get(ANC_1A_1).attributes
+        assert fixture_index.get(ANC_1A_1).attributes["validThrough"] == ""
 
 
 class TestSpecsAndFetch:

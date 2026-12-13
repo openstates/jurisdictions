@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from src.init_migration.download_manager import DownloadManager
+from src.sources.ocd_master_overrides import OCDMasterOverride, load_overrides
 
 # --- URL Building ---
 
@@ -169,6 +170,129 @@ def test_load_local_csv_replaces_existing_state_rows(tmp_path):
         ("ocd-division/country:us/state:wa/place:seattle",),
         ("ocd-division/country:us/state:wa/place:spokane",),
     ]
+
+
+MASTER_HEADER = b"id,name,validThrough,validFrom\n"
+ANC_1A = "ocd-division/country:us/district:dc/anc:1a"
+ANC_1A_11 = f"{ANC_1A}/council_district:11"
+ANC_1A_12 = f"{ANC_1A}/council_district:12"
+
+
+def _override(**data) -> OCDMasterOverride:
+    return OCDMasterOverride.model_validate(
+        {
+            "reason": "r",
+            "sources": ["https://oanc.dc.gov/anc-profile/anc-1a"],
+            "tracking_issue": "https://github.com/openstates/jurisdictions/issues/223",
+        }
+        | data
+    )
+
+
+def _master_rows(db_path: str) -> dict[str, tuple]:
+    conn = duckdb.connect(db_path)
+    rows = conn.execute(
+        "SELECT id, name, CAST(validThrough AS VARCHAR), CAST(validFrom AS VARCHAR) "
+        "FROM master_ocdids"
+    ).fetchall()
+    conn.close()
+    return {row[0]: row[1:] for row in rows}
+
+
+def test_load_master_csv_applies_the_shipped_overrides(tmp_path):
+    """The DC ANC 1A districts 11 and 12 ended when the 2023 map took effect."""
+    db_path = str(tmp_path / "test.duckdb")
+    dm = DownloadManager(states=["dc"], db_path=db_path, overrides=load_overrides())
+    dm.load_master_csv(
+        MASTER_HEADER
+        + f"{ANC_1A}/council_district:1,District 1,,\n".encode()
+        + f"{ANC_1A_11},District 11,,\n{ANC_1A_12},District 12,,\n".encode()
+    )
+
+    rows = _master_rows(db_path)
+    assert rows[ANC_1A_11][1] == "2022-12-31"
+    assert rows[ANC_1A_12][1] == "2022-12-31"
+    assert rows[f"{ANC_1A}/council_district:1"][1] is None
+    assert rows["ocd-division/country:us/state:ca/cdp:marin_city"][0] == (
+        "Marin City CDP"
+    )
+
+
+def test_no_overrides_by_default(tmp_path):
+    db_path = str(tmp_path / "test.duckdb")
+    dm = DownloadManager(states=["dc"], db_path=db_path)
+    assert dm.overrides == ()
+    assert dm.load_master_csv(MASTER_HEADER + f"{ANC_1A_11},District 11,,\n".encode()) == 1
+    assert _master_rows(db_path)[ANC_1A_11][1] is None
+
+
+def test_load_master_csv_retire_adds_a_missing_valid_through_column(tmp_path):
+    db_path = str(tmp_path / "test.duckdb")
+    override = _override(action="retire", ocdid=ANC_1A_11, valid_through="2022-12-31")
+    dm = DownloadManager(states=["dc"], db_path=db_path, overrides=[override])
+    dm.load_master_csv(f"id,name\n{ANC_1A_11},District 11\n".encode())
+
+    conn = duckdb.connect(db_path)
+    row = conn.execute(
+        "SELECT CAST(validThrough AS VARCHAR) FROM master_ocdids WHERE id = ?",
+        [ANC_1A_11],
+    ).fetchone()
+    conn.close()
+    assert row == ("2022-12-31",)
+
+
+def test_load_master_csv_add_inserts_a_row(tmp_path):
+    db_path = str(tmp_path / "test.duckdb")
+    smd = f"{ANC_1A}/smd:1a01"
+    override = _override(
+        action="add", ocdid=smd, name="ANC 1A SMD 01", valid_from="2023-01-01"
+    )
+    dm = DownloadManager(states=["dc"], db_path=db_path, overrides=[override])
+    count = dm.load_master_csv(MASTER_HEADER + f"{ANC_1A_11},District 11,,\n".encode())
+
+    assert count == 2
+    assert _master_rows(db_path)[smd] == ("ANC 1A SMD 01", None, "2023-01-01")
+
+
+def test_load_master_csv_add_writes_the_census_geoid(tmp_path):
+    db_path = str(tmp_path / "test.duckdb")
+    cdp = "ocd-division/country:us/state:ca/cdp:marin_city"
+    override = _override(
+        action="add", ocdid=cdp, name="Marin City CDP", census_geoid="place-0645820"
+    )
+    dm = DownloadManager(states=["ca"], db_path=db_path, overrides=[override])
+    dm.load_master_csv(MASTER_HEADER + f"{ANC_1A_11},District 11,,\n".encode())
+
+    conn = duckdb.connect(db_path)
+    row = conn.execute(
+        "SELECT name, census_geoid FROM master_ocdids WHERE id = ?", [cdp]
+    ).fetchone()
+    conn.close()
+    assert row == ("Marin City CDP", "place-0645820")
+
+
+def test_load_master_csv_skips_and_logs_a_redundant_override(tmp_path, caplog):
+    db_path = str(tmp_path / "test.duckdb")
+    override = _override(action="retire", ocdid=ANC_1A_11, valid_through="2022-12-31")
+    dm = DownloadManager(states=["dc"], db_path=db_path, overrides=[override])
+    with caplog.at_level("WARNING"):
+        dm.load_master_csv(
+            MASTER_HEADER + f"{ANC_1A_11},District 11,2022-12-30,\n".encode()
+        )
+
+    assert _master_rows(db_path)[ANC_1A_11][1] == "2022-12-30"
+    record = next(
+        r for r in caplog.records if r.msg == "ocd master override redundant"
+    )
+    assert record.ocdid == ANC_1A_11
+    assert record.redundancy == "already_retired_upstream"
+
+
+def test_load_master_csv_with_no_overrides(tmp_path):
+    db_path = str(tmp_path / "test.duckdb")
+    dm = DownloadManager(states=["dc"], db_path=db_path, overrides=[])
+    dm.load_master_csv(MASTER_HEADER + f"{ANC_1A_11},District 11,,\n".encode())
+    assert _master_rows(db_path)[ANC_1A_11][1] is None
 
 
 def test_load_local_csv_keeps_previous_rows_when_reload_fails(tmp_path):
