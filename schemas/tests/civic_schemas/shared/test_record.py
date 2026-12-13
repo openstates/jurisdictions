@@ -68,8 +68,8 @@ def test_records_round_trip_with_shared_fields_last(record) -> None:
 
 
 @pytest.mark.parametrize("model", TOP_LEVEL, ids=lambda cls: cls.__name__)
-def test_created_at_is_required(model) -> None:
-    assert model.model_fields["created_at"].is_required()
+def test_created_at_is_optional(model) -> None:
+    assert not model.model_fields["created_at"].is_required()
 
 
 @pytest.mark.parametrize("record", _records(), ids=lambda record: type(record).__name__)

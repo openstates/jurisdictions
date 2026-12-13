@@ -69,8 +69,8 @@ def test_person_keeps_an_explicit_id() -> None:
     assert renamed.id == first.id
 
 
-@pytest.mark.parametrize("value", ["WA", "w", "wash", "1a"])
-def test_person_id_state_is_a_lowercase_two_letter_code(value) -> None:
+@pytest.mark.parametrize("value", ["w", "wash", "1a"])
+def test_person_id_state_is_a_two_letter_code(value) -> None:
     with pytest.raises(ValidationError, match="id_state"):
         _person(id_state=value)
 

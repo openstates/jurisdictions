@@ -1,16 +1,16 @@
 """Review notes on a record: issues, warnings, and comments, and who gave them."""
 
-from datetime import datetime
-from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel, Field, HttpUrl, model_validator
+from pydantic import BaseModel, Field, model_validator
 
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.base import CivicEnum, CivicModel
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.source import SourceType, _path_exists
+from civic_schemas.shared.url import WebUrl
 
 
-class ReviewKind(str, Enum):
+class ReviewKind(CivicEnum):
     """What a review note is."""
 
     ISSUE = (
@@ -48,18 +48,23 @@ class Review(CivicModel):
         default=None,
         description="For a note proposing a change: the value it should become. Any type, e.g. a string, number, list, or object.",
     )
-    url: HttpUrl | None = Field(
+    url: WebUrl | None = Field(
         default=None,
         description="Link to where the note is tracked or discussed, e.g. an issue, pull request, or discussion thread in a code repository.",
     )
-    reviewer: str = Field(
-        description="Who gave the review: a person's name or handle, an organization, or the program or AI model that produced it.",
+    reviewer: str | None = Field(
+        default=None,
+        description="Who gave the review: a person's name or handle, an organization, or the program or AI model that produced it; None when not recorded.",
     )
-    reviewer_type: SourceType = Field(
-        description="How the review was produced: human_researched, ai_generated, or programmatically_generated.",
+    reviewer_type: SourceType | str | None = Field(
+        default=None,
+        union_mode="left_to_right",
+        description="How the review was produced: human_researched, ai_generated, programmatically_generated, or another value.",
     )
-    created_at: datetime = Field(description="When the review was given.")
-    resolved_at: datetime | None = Field(
+    created_at: CivicDateTime | None = Field(
+        default=None, description="When the review was given; None when not recorded."
+    )
+    resolved_at: CivicDateTime | None = Field(
         default=None,
         description="When the issue or warning was resolved; None while it is open.",
     )
@@ -68,8 +73,9 @@ class Review(CivicModel):
         """Raise ValueError if ``field`` is set and ``model`` does not have it.
 
         Paths are checked the way ``Sourcing.check_paths`` checks them: a
-        model that keeps unknown keys accepts any field name, and a path
-        through a plain value (``name.first``) is rejected.
+        path must name declared fields, any key is accepted under
+        ``Metadata``, and a path through a plain value (``name.first``) is
+        rejected.
         """
         if self.field is not None and not _path_exists(model, self.field):
             raise ValueError(f"Review field {self.field!r} is not on {model.__name__}")
@@ -78,6 +84,10 @@ class Review(CivicModel):
     def check_review(self) -> "Review":
         if self.code is None and self.description is None:
             raise ValueError("a review needs a code or description")
-        if self.resolved_at is not None and self.resolved_at < self.created_at:
+        if (
+            self.resolved_at is not None
+            and self.created_at is not None
+            and self.resolved_at < self.created_at
+        ):
             raise ValueError("resolved_at cannot be before created_at")
         return self

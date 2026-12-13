@@ -1,15 +1,9 @@
 """External identifiers shared by every record type."""
 
 from collections.abc import Iterator
-from typing import Any, ClassVar
+from typing import Any
 
-from pydantic import (
-    BaseModel,
-    Field,
-    RootModel,
-    model_serializer,
-    model_validator,
-)
+from pydantic import BaseModel, Field, RootModel, model_validator
 
 from civic_schemas.shared.base import CivicModel
 
@@ -36,64 +30,67 @@ class Identifier(CivicModel):
 IdentifierKey = tuple[str, str]
 
 
-class Identifiers(RootModel[dict[IdentifierKey, list[Identifier]]]):
-    """External identifiers indexed by ``(authority, id_type)``.
+class Identifiers(RootModel[list[Identifier]]):
+    """A record's external identifiers, as a list in the order they were given.
 
-    Validates from and serializes to a flat list of ``Identifier``, so the
-    serialized shape is a list. A key may hold several entries (e.g. a division
-    carrying two ``sldlst`` codes); entries sharing a key serialize
-    together, in first-seen key order.
+    A single identifier may be given without a list. Several entries may
+    share an authority and id type (e.g. a division carrying two ``sldlst``
+    codes). Look one up with ``get(id_type, authority)``.
     """
 
-    #: The model each entry validates as; a subclass that narrows ``root``
-    #: sets it to the same type.
-    item_model: ClassVar[type[Identifier]] = Identifier
-
-    root: dict[IdentifierKey, list[Identifier]] = Field(default_factory=dict)
+    root: list[Identifier] = Field(default_factory=list)
 
     @model_validator(mode="before")
     @classmethod
-    def index_by_key(cls, data: Any) -> Any:
-        if isinstance(data, dict):
-            return data
-        indexed: dict[IdentifierKey, list[Identifier]] = {}
-        for item in data:
-            identifier = cls.item_model.model_validate(
+    def accept_one_or_many(cls, data: Any) -> Any:
+        if data is None:
+            return []
+        if isinstance(data, Identifiers):
+            data = data.root
+        if isinstance(data, (dict, BaseModel)):
+            data = [data]
+        if isinstance(data, (list, tuple)):
+            return [
                 item.model_dump() if isinstance(item, BaseModel) else item
-            )
-            key = (identifier.authority, identifier.id_type)
-            indexed.setdefault(key, []).append(identifier)
-        return indexed
-
-    @model_serializer
-    def serialize_as_list(self) -> list[Identifier]:
-        return list(self)
+                for item in data
+            ]
+        return data
 
     def __iter__(self) -> Iterator[Identifier]:  # type: ignore[override]
-        for entries in self.root.values():
-            yield from entries
+        return iter(self.root)
 
     def __len__(self) -> int:
-        return sum(len(entries) for entries in self.root.values())
+        return len(self.root)
 
-    def __getitem__(self, key: IdentifierKey) -> list[Identifier]:
-        return self.root[key]
+    def __getitem__(self, index: int) -> Identifier:
+        return self.root[index]
 
-    def __contains__(self, key: object) -> bool:
-        return key in self.root
+    def get(self, id_type: str, authority: str) -> Identifier | None:
+        """Return the first entry for ``authority`` and ``id_type``, or None."""
+        return next(
+            (
+                item
+                for item in self.root
+                if item.authority == authority and item.id_type == id_type
+            ),
+            None,
+        )
 
-    def get(self, id_type: str, authority: str = "census") -> Identifier | None:
-        """Return the first entry for ``(authority, id_type)``, or None."""
-        entries = self.root.get((authority, id_type))
-        return entries[0] if entries else None
+    def get_all(self, id_type: str, authority: str) -> list[Identifier]:
+        """Return every entry for ``authority`` and ``id_type``, in order."""
+        return [
+            item
+            for item in self.root
+            if item.authority == authority and item.id_type == id_type
+        ]
 
 
 def find_identifier(
     identifiers: Identifiers | list[Identifier] | None,
     id_type: str,
-    authority: str = "census",
+    authority: str,
 ) -> str | None:
-    """Return the matching identifier value, or None."""
+    """Return the value of the first identifier for ``authority`` and ``id_type``, or None."""
     if not identifiers:
         return None
     indexed = (

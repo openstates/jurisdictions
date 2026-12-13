@@ -289,8 +289,8 @@ class TestGenerateJurisdiction:
             geometries=[],
             jurisdiction_id="ocd-jurisdiction/country:us/state:ca/place:seattle/government",
         )
-        # Now set it to None to test the error condition
-        bad_division.ocdid = None
+        # Assignment is validated, so copy without validation to build the bad state
+        bad_division = bad_division.model_copy(update={"ocdid": None})
         with pytest.raises(ValueError):
             jur_generator.generate_jurisdiction(
                 division=bad_division, uuid=jur_generator.uuid

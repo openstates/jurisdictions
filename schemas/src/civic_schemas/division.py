@@ -4,39 +4,53 @@ A Division holds the area's boundary geometry (with its centroid and extent)
 and population. Shapes follow the Open Civic Data division.
 """
 
-from datetime import datetime
 from enum import Enum
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
 from pydantic import (
     Field,
-    HttpUrl,
+    ValidationInfo,
+    field_validator,
     model_validator,
 )
 
 from civic_schemas.ids import generate_id
 from civic_schemas.shared.administrative_level import DivisionClassificationEnum
 from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.metadata import Metadata
-from civic_schemas.shared.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
+from civic_schemas.shared.ocdid import JurisdictionRef, OCDIdParsed, OCDIdStr
 from civic_schemas.shared.record import Record
 from civic_schemas.shared.relationship import (
     SPATIAL_ROLES,
     Relationship,
     RelationshipHolder,
 )
+from civic_schemas.shared.url import LongWebUrl
 
 
 class Centroid(CivicModel):
+    """The center of a geometry, as a GeoJSON position."""
+
     geo_type: str = Field(default="Point")
     coordinates: list[float] = Field(
         ...,
         min_length=2,
-        max_length=2,
-        description="[longitude, latitude] of the centroid (center) of the geometry. Example: [-176.59989528409687, 51.88215100813731]",
+        max_length=3,
+        description="[longitude, latitude] of the centroid (center) of the geometry, with an optional elevation third, as in GeoJSON. Longitude is between -180 and 180, latitude between -90 and 90. Example: [-176.59989528409687, 51.88215100813731]",
     )
+
+    @field_validator("coordinates")
+    @classmethod
+    def check_range(cls, coordinates: list[float]) -> list[float]:
+        longitude, latitude = coordinates[0], coordinates[1]
+        if not -180 <= longitude <= 180:
+            raise ValueError(f"longitude {longitude} is not between -180 and 180")
+        if not -90 <= latitude <= 90:
+            raise ValueError(f"latitude {latitude} is not between -90 and 90")
+        return coordinates
 
 
 class Extent(CivicModel):
@@ -60,7 +74,7 @@ class Population(CivicModel):
     """
 
     value: int | None = Field(default=None, description="Number of residents.")
-    as_of: datetime | None = Field(
+    as_of: CivicDateTime | None = Field(
         default=None,
         description="Date the count describes, e.g. the estimate or census year.",
     )
@@ -81,20 +95,20 @@ class Geometry(CivicModel):
     Provenance is cited in the Division's sourcing under ``geometries``.
     """
 
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None,
         description="Best approximation of the date this boundary became effective. None for an open-ended start.",
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None,
         description="Best approximation of the date this boundary was replaced or made obsolete. None for a current boundary.",
     )
     boundary: Boundary = Field(
         ..., description="The centroid and extent of the geometry."
     )
-    url: HttpUrl | None = Field(
+    url: LongWebUrl | None = Field(
         default=None,
-        description="Provider-neutral retrieval URL for this geometry (e.g. a GeoJSON query endpoint). Ideally granular to the layer defined by the division id.",
+        description="Provider-neutral retrieval URL for this geometry (e.g. a GeoJSON query endpoint), of any length. Ideally granular to the layer defined by the division id.",
     )
 
     @model_validator(mode="after")
@@ -125,10 +139,12 @@ class Division(Record, RelationshipHolder):
     )
     ocdid: OCDIdStr | None = Field(
         default=None,
-        description="The canonical OpenCivicData id for the political geo division. Recommended. Should be sourced from the Open Civic Data repo (https://github.com/opencivicdata/ocd-division-ids). Example: ocd-division/country:us/state:wa/place:seattle/",
+        description="The canonical OpenCivicData id for the political geo division. Recommended. Should be sourced from the Open Civic Data repo (https://github.com/opencivicdata/ocd-division-ids). Example: ocd-division/country:us/state:wa/place:seattle. Stored trimmed, in lowercase, without a trailing slash.",
     )
-    country: str = Field(
-        ..., description="Two-letter ISO-3166 alpha-2 country code. (e.g. 'us', 'ca')"
+    country: str | None = Field(
+        default=None,
+        validate_default=True,
+        description="Two-letter ISO-3166 alpha-2 country code, in lowercase (e.g. 'us', 'ca'). Derived from the ocdid when omitted; must match it when given.",
     )
     display_name: str = Field(
         ...,
@@ -146,26 +162,27 @@ class Division(Record, RelationshipHolder):
         default_factory=list,
         description="The parts of this division's boundary. Empty array if not set.",
     )
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None,
         description="Date the division became, or will become, active. None for an open-ended start.",
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None,
         description="Date the division was, or will be, retired. None while active.",
     )
-    accurate_asof: datetime = Field(
-        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same date as 'updated_at'.",
+    accurate_asof: CivicDateTime | None = Field(
+        default=None,
+        description="When the researcher knew the record's data to be accurate, as an ISO 8601 date or datetime (e.g. '2025-05-01'). May differ from 'updated_at'. None when not recorded.",
     )
-    identifiers: Identifiers | None = Field(
-        None,
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="Provider-neutral list of external identifiers (Census FIPS/GEOIDs, LEA IDs, DCGIS ANC IDs, etc.). A Census GEOID is unique only within its layer; join on census.geoidfq.",
     )
     metadata: DivisionMetadata | None = Field(
         None,
         description="Any other useful information that a researcher feels should be included.",
     )
-    jurisdiction_id: OCDIdStr | UUID | None = Field(
+    jurisdiction_id: JurisdictionRef | None = Field(
         default=None,
         description="The Jurisdiction that governs this division: its OCD ID, or its id when it has no OCD ID. The only record of the Division→Jurisdiction relationship.",
     )
@@ -173,6 +190,23 @@ class Division(Record, RelationshipHolder):
         default_factory=list,
         description="How this division's area compares with other divisions' (equals, within, contains, overlaps, touches), for connections its OCD ID does not express, e.g. a place in two counties. Recorded on one of the two divisions only.",
     )
+
+    @field_validator("country")
+    @classmethod
+    def match_the_ocdid_country(cls, value: Any, info: ValidationInfo) -> str | None:
+        """Lowercase the country; derive it from the ocdid, or check it against the ocdid."""
+        country = value.strip().lower() if isinstance(value, str) else value
+        ocdid = info.data.get("ocdid")
+        if ocdid is None:
+            return country
+        ocdid_country = OCDIdParsed.parse_ocdid(ocdid).country
+        if country is None:
+            return ocdid_country
+        if country != ocdid_country:
+            raise ValueError(
+                f"country {country!r} does not match the ocdid country {ocdid_country!r}"
+            )
+        return country
 
     @model_validator(mode="after")
     def check_references(self) -> "Division":
@@ -184,26 +218,18 @@ class Division(Record, RelationshipHolder):
             raise ValueError("valid_to cannot be before valid_from")
         if self.ocdid is not None:
             self._check_ocdid(self.ocdid)
-        if isinstance(self.jurisdiction_id, str) and get_ocdid_type(
-            self.jurisdiction_id
-        ) != "ocd-jurisdiction":
-            raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
         return self
 
     def _check_ocdid(self, ocdid: str) -> None:
-        """Check the ocdid against country and classification; derive classification."""
+        """Check the ocdid's prefix and classification; derive classification."""
         parsed = OCDIdParsed.parse_ocdid(ocdid)
         if parsed.type != "ocd-division":
             raise ValueError("Division ocdid must use the 'ocd-division' prefix")
-        if self.country != parsed.country:
-            raise ValueError(
-                f"country {self.country!r} does not match the ocdid country {parsed.country!r}"
-            )
         leaf_type = parsed.get_segments()[-1][0]
         known = {member.value for member in DivisionClassificationEnum}
         if self.classification is None:
             if leaf_type in known:
-                self.classification = DivisionClassificationEnum(leaf_type)
+                self._set("classification", DivisionClassificationEnum(leaf_type))
         elif self.classification.value != leaf_type:
             raise ValueError(
                 f"classification {self.classification.value!r} does not match the "
@@ -211,11 +237,11 @@ class Division(Record, RelationshipHolder):
             )
 
     @model_validator(mode="after")
-    def ensure_uuid5_id(self):
-        if self.id is None:
-            if self.ocdid is None:
-                raise ValueError("A Division needs an id or an ocdid")
-            self.id = generate_id(self.ocdid)
+    def ensure_uuid5_id(self) -> "Division":
+        if self.ocdid is not None:
+            self._settle_id(generate_id(self.ocdid))
+        elif self.id is None:
+            raise ValueError("A Division needs an id or an ocdid")
         return self
 
     @model_validator(mode="after")

@@ -198,3 +198,17 @@ def test_strict_fields_keep_schema_descriptions() -> None:
 
 def test_strict_division_keeps_the_schema_field_order() -> None:
     assert list(Division.model_fields) == list(schema.Division.model_fields)
+
+
+@pytest.mark.parametrize("field", ["country", "accurate_asof", "created_at"])
+def test_pipeline_division_requires_fields_the_schema_leaves_optional(field) -> None:
+    fields = {
+        "accurate_asof": ACCURATE_ASOF,
+        "created_at": ACCURATE_ASOF,
+        "ocdid": SAUSALITO,
+        "country": "us",
+        "display_name": "Sausalito",
+    }
+    del fields[field]
+    with pytest.raises(ValidationError, match=field):
+        Division(**fields)

@@ -127,8 +127,8 @@ def test_generate_division_from_county_record():
     identifiers = division.identifiers
 
     assert division.display_name == "Blount"
-    assert find_identifier(identifiers, "geoid") == "47009"
-    assert find_identifier(identifiers, "statefp") == "47"
+    assert find_identifier(identifiers, "geoid", "census") == "47009"
+    assert find_identifier(identifiers, "statefp", "census") == "47"
     assert _identifier_values(identifiers, "countyfp") == ["009"]
     assert _identifier_values(identifiers, "county_names") == ["Blount"]
 
@@ -377,7 +377,7 @@ def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
 
     data = yaml.safe_load(output_path.read_text())
     assert data["id"] == str(old_id)
-    assert find_identifier(promoted.identifiers, "geoid") == "4847892"
+    assert find_identifier(promoted.identifiers, "geoid", "census") == "4847892"
 
     matching = []
     for path in div_dir.glob("*.yaml"):

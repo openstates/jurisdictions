@@ -203,7 +203,7 @@ class DivGenerator:
             if existing_path is not None:
                 existing = self._load_existing_division(raw_ocdid)
                 existing_geoid = find_identifier(
-                    existing.identifiers, "geoid"
+                    existing.identifiers, "geoid", "census"
                 )
                 is_ingest_stub = (
                     not existing_geoid
@@ -415,7 +415,7 @@ class DivGenerator:
         if self.existing_path is not None:
             return self.existing_path
 
-        geoid = find_identifier(self.division.identifiers, "geoid") or ""
+        geoid = find_identifier(self.division.identifiers, "geoid", "census") or ""
 
         try:
             filename = get_division_filename(

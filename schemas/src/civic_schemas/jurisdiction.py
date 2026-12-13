@@ -6,19 +6,18 @@ A Jurisdiction has a classification, typed URLs, and the Organizations
 Civic Data jurisdiction.
 """
 
-from datetime import datetime
 from enum import Enum
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
-from pydantic import Field, HttpUrl, model_validator
+from pydantic import Field, field_validator, model_validator
 
-from civic_schemas.ids import generate_id
-from civic_schemas.organization import Organization, organization_id
-from civic_schemas.post import post_id
+from civic_schemas.ids import generate_id, key_link
+from civic_schemas.organization import Organization
 from civic_schemas.shared.administrative_level import AdministrativeLevelName
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.metadata import Metadata
 from civic_schemas.shared.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
@@ -28,15 +27,17 @@ from civic_schemas.shared.relationship import (
     Relationship,
     RelationshipHolder,
 )
+from civic_schemas.shared.url import WebUrl
 
 
 # United states only
-class ClassificationEnum(str, Enum):
+class ClassificationEnum(CivicEnum):
     """Kinds of government a Jurisdiction can be.
 
     A Jurisdiction is a government: the entity that governs a Division.
     Branches, bodies, and offices within it (legislature and its chambers,
-    executive, courts, prosecutors, commissions) are Organizations.
+    executive, courts, prosecutors, commissions) are Organizations. Only
+    these values are accepted.
     """
 
     GOVERNMENT = "government"  # e.g. a city, county, or state government
@@ -51,8 +52,8 @@ class ClassificationEnum(str, Enum):
     BOUNDARY_AUTHORITY = "boundary_authority"  # e.g. a local agency formation commission, which approves local government boundary changes across a county
 
 
-class URLEnum(str, Enum):
-    """These are the allowed defined types for jurisdiction urls"""
+class URLEnum(CivicEnum):
+    """Common kinds of jurisdiction URL. ``URLObject.url_type`` also accepts other values."""
 
     PEOPLE = "people"
     MEETINGS = "meetings"
@@ -61,12 +62,16 @@ class URLEnum(str, Enum):
 class URLObject(CivicModel):
     """A URL object for defining known url types for a jurisdiction."""
 
-    url_type: URLEnum = Field(..., description="The type of url being defined.")
+    url_type: URLEnum | str = Field(
+        ...,
+        union_mode="left_to_right",
+        description="The type of url being defined: 'people', 'meetings', or another value.",
+    )
     description: str | None = Field(
         default=None,
         description="Optional description of the URL.",
     )
-    url: HttpUrl = Field(
+    url: WebUrl = Field(
         ...,
         description="The url associated with the url type. Validated as an http(s) URL.",
     )
@@ -87,6 +92,9 @@ class Jurisdiction(Record, RelationshipHolder):
     The OCD ID is recommended but optional; without one, give the ``id``.
     Its organizations then name it, and derive their ids, by that ``id``.
 
+    Organizations placed in it are copied, given its ``jurisdiction_id``,
+    and so their ids; the Organization objects passed in are not changed.
+
     Reference: https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/data/datatypes.rst#id3
     """
 
@@ -94,7 +102,7 @@ class Jurisdiction(Record, RelationshipHolder):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including updated_at, affects it. Derived when omitted; required when there is no ocdid.",
+        description="UUID5 derived from the ocdid alone. Stable across regenerations: no other field, including updated_at, affects it. Derived when omitted, checked when given; required when there is no ocdid.",
     )
     ocdid: OCDIdStr | None = Field(
         default=None,
@@ -104,9 +112,9 @@ class Jurisdiction(Record, RelationshipHolder):
         default=None,
         description="Level of government this jurisdiction operates at, using the Google Civic Information API levels vocabulary (e.g. country, administrativeArea1, locality). A jurisdiction governing a subdivision (council district, ward) takes the level of the unit that governs it.",
     )
-    name: str = Field(
+    name: NonEmptyStr = Field(
         ...,
-        description="Name of jurisdiction (e.g. North Carolina General Assembly). Should be sourced from official gov source data (i.e. Census) **(required)**",
+        description="Name of the government (e.g. City of Seattle), from official government source data such as the Census. Surrounding whitespace is removed.",
     )
     display_name: str | None = Field(
         default=None,
@@ -120,38 +128,39 @@ class Jurisdiction(Record, RelationshipHolder):
         default_factory=list,
         description="Contact details for the government itself, e.g. city hall's address and main phone.",
     )
-    url: HttpUrl | None = Field(
+    url: WebUrl | None = Field(
         default=None,
         description="URL pointing to jurisdiction's website, if known. Validated as an http(s) URL. None when no official website has been resolved — website resolution is a separate enrichment concern and its absence must not invalidate an otherwise valid Jurisdiction.",
     )
-    classification: ClassificationEnum = Field(
-        ...,
-        description="A jurisdiction category. **(required)** See ClassificationEnum.",
-    )
-    identifiers: Identifiers | None = Field(
+    classification: ClassificationEnum | None = Field(
         default=None,
+        description="The kind of government. See ClassificationEnum. Derived from the ocdid's last segment when omitted; must match it when given.",
+    )
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="External identifiers for the government entity, e.g. the Government Units Survey PID (authority 'census', id_type 'gus_pid').",
     )
     feature_flags: list[str] = Field(
         default_factory=list,
-        description="A way to mark certain features as available on a per-jurisdiction basis. Each element in feature_flags is of type (string) **(required, minItems: 0)** ",
+        description="Features available for this jurisdiction, each a string. Empty when none.",
     )
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None,
         description="Date the government was, or will be, established. None for an open-ended start.",
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None,
         description="Date the government was, or will be, dissolved or merged. None while active.",
     )
-    accurate_asof: datetime = Field(
-        description="The datetime ('2025-05-01:00:00:00' ISO 8601 standard format when the data for the record is known to be accurate by the researcher. This may or may not be the same date as 'updated_at'.",
+    accurate_asof: CivicDateTime | None = Field(
+        default=None,
+        description="When the researcher knew the record's data to be accurate, as an ISO 8601 date or datetime (e.g. '2025-05-01'). May differ from 'updated_at'. None when not recorded.",
     )
     organizations: list[Organization] = Field(
         default_factory=list,
         description="The organizing bodies that govern a jurisdiction. Examples: City Council Committee, Parks and Recreation, Library Board, etc.",
     )
-    governing_charter: HttpUrl | None = Field(
+    governing_charter: WebUrl | None = Field(
         default=None,
         description="The legal written policy document that clearly defines the respective roles, responsibilities and authorities of the jurisdiction. Example: City Charter, State Constitution, etc.",
     )
@@ -164,6 +173,17 @@ class Jurisdiction(Record, RelationshipHolder):
         description="Any other useful information that a researcher feels should be included.",
     )
 
+    @field_validator("classification", mode="before")
+    @classmethod
+    def explain_bodies(cls, value: Any) -> Any:
+        """Explain that a body within a government is an Organization, not a Jurisdiction."""
+        if isinstance(value, str) and value.strip():
+            try:
+                ClassificationEnum(value)
+            except ValueError:
+                raise ValueError(_not_a_government(value)) from None
+        return value
+
     @model_validator(mode="after")
     def check_validity_window(self) -> "Jurisdiction":
         if (
@@ -175,52 +195,65 @@ class Jurisdiction(Record, RelationshipHolder):
         return self
 
     @model_validator(mode="after")
-    def ensure_uuid5_id(self):
-        if self.id is None:
-            if self.ocdid is None:
-                raise ValueError("A Jurisdiction needs an id or an ocdid")
-            self.id = generate_id(self.ocdid)
+    def validate_jurisdiction_id(self) -> "Jurisdiction":
+        """Check the ocdid's prefix, and derive or check the classification from its suffix.
+
+        Jurisdiction ids take the form
+        ``ocd-jurisdiction/<division id without prefix>/<classification>``.
+        """
+        if self.ocdid is None:
+            return self
+        if get_ocdid_type(self.ocdid) != "ocd-jurisdiction":
+            raise ValueError(
+                "Jurisdiction ocdid must use the 'ocd-jurisdiction' prefix"
+            )
+        suffix = OCDIdParsed.get_jurisdiction_classification(self.ocdid)
+        if ":" in suffix:
+            raise ValueError(
+                "Jurisdiction ocdid must end in its classification, e.g. "
+                "'.../place:seattle/government'"
+            )
+        if self.classification is None:
+            try:
+                self._set("classification", ClassificationEnum(suffix))
+            except ValueError:
+                raise ValueError(_not_a_government(suffix)) from None
+        elif suffix != self.classification.value:
+            raise ValueError(
+                f"Jurisdiction ocdid suffix {suffix!r} must match the "
+                f"classification {self.classification.value!r}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def ensure_uuid5_id(self) -> "Jurisdiction":
+        if self.ocdid is not None:
+            self._settle_id(generate_id(self.ocdid))
+        elif self.id is None:
+            raise ValueError("A Jurisdiction needs an id or an ocdid")
         return self
 
     @model_validator(mode="after")
     def link_organizations(self) -> "Jurisdiction":
-        """Fill each organization's jurisdiction_id and id, and check parent links.
+        """Place a copy of each organization in this Jurisdiction, with its jurisdiction_id and id.
 
         An organization names this Jurisdiction by its ocdid, or by its id
-        when there is no ocdid; organization ids are keyed on the same value.
+        when there is no ocdid; a link written either way is accepted.
         """
         link = self.ocdid or self.id
-        for organization in self.organizations or []:
-            if organization.jurisdiction_id is None:
-                organization.jurisdiction_id = link
-            elif organization.jurisdiction_id != link:
-                raise ValueError(
-                    f"Organization {organization.name!r} belongs to "
-                    f"{str(organization.jurisdiction_id)!r}, not {str(link)!r}"
-                )
-            if organization.id is None:
-                organization.id = organization_id(
-                    str(link), organization.name, organization.parent_id
-                )
-            labels: set[str] = set()
-            for post in organization.posts or []:
-                if post.label in labels:
-                    raise ValueError(
-                        f"Organization {organization.name!r} has more than one "
-                        f"post labelled {post.label!r}"
-                    )
-                labels.add(post.label)
-                if post.organization_id is None:
-                    post.organization_id = organization.id
-                elif post.organization_id != organization.id:
-                    raise ValueError(
-                        f"Post {post.label!r} belongs to organization "
-                        f"{post.organization_id}, not {organization.name!r}"
-                    )
-                if post.id is None:
-                    post.id = post_id(organization.id, post.label)
+        linked: list[Organization] = []
         seen: dict[UUID, str] = {}
-        for organization in self.organizations or []:
+        for given in self.organizations or []:
+            if given.jurisdiction_id is not None and key_link(
+                given.jurisdiction_id
+            ) != key_link(link):
+                raise ValueError(
+                    f"Organization {given.name!r} belongs to "
+                    f"{str(given.jurisdiction_id)!r}, not {str(link)!r}"
+                )
+            organization = given.model_copy(deep=True)
+            organization._set("jurisdiction_id", link)
+            organization.derive_id()
             if organization.id in seen:
                 raise ValueError(
                     f"Organizations {seen[organization.id]!r} and "
@@ -228,36 +261,8 @@ class Jurisdiction(Record, RelationshipHolder):
                     "same parent in one jurisdiction"
                 )
             seen[organization.id] = organization.name
-            organization.link_sessions()
-        ids = set(seen)
-        for organization in self.organizations or []:
-            if organization.parent_id is not None and organization.parent_id not in ids:
-                raise ValueError(
-                    f"Organization {organization.name!r} has a parent_id that is "
-                    "not an organization of this jurisdiction"
-                )
-        return self
-
-    @model_validator(mode="after")
-    def validate_jurisdiction_id(self) -> "Jurisdiction":
-        """Jurisdictions IDs take the form
-        ocd-jurisdiction/<jurisdiction_id>/<jurisdiction_type> where
-        jurisdiction_id is the ID for the related division without the
-        ocd-division/ prefix and jurisdiction_type is council, legislature, as
-        defined in the ClassificationEnum. This validator checks that the ocdid field is compliant with this structure and raises an error if not."""
-        if self.ocdid is None:
-            return self
-        if get_ocdid_type(self.ocdid) != "ocd-jurisdiction":
-            raise ValueError(
-                "Jurisdiction ocdid must use the 'ocd-jurisdiction' prefix"
-            )
-
-        jurisdiction_type = OCDIdParsed.get_jurisdiction_classification(self.ocdid)
-        if jurisdiction_type != self.classification.value:
-            raise ValueError(
-                "Jurisdiction ocdid suffix must match the classification value"
-            )
-
+            linked.append(organization)
+        self._set("organizations", linked)
         return self
 
     @model_validator(mode="after")
@@ -265,3 +270,12 @@ class Jurisdiction(Record, RelationshipHolder):
         """Fill relationship ids from this jurisdiction's id and check the list."""
         self.link_own_relationships()
         return self
+
+
+def _not_a_government(value: str) -> str:
+    kinds = ", ".join(member.value for member in ClassificationEnum)
+    return (
+        f"{value!r} is not a kind of government ({kinds}). A legislature, "
+        "council, chamber, court, or other body within a government is an "
+        "Organization: list it in the Jurisdiction's organizations."
+    )

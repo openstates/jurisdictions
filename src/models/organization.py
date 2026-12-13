@@ -9,6 +9,7 @@ from datetime import datetime
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import organization
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
 from src.models.post import Post
@@ -19,6 +20,7 @@ from src.models.shared.image import Image
 from src.models.shared.record import (
     FORBID_EXTRA,
     PipelineRecord,
+    created_at_field,
     identifiers_field,
     reviews_field,
     sourcing_field,
@@ -38,8 +40,11 @@ class LegislativeSession(organization.LegislativeSession):
 
 
 class Organization(PipelineRecord, organization.Organization):
+    """An Organization as this pipeline writes it; it requires created_at."""
+
     model_config = FORBID_EXTRA
 
+    created_at: CivicDateTime = created_at_field()
     updated_at: datetime = updated_at_field()
     jurisdiction_id: OCDIdStr | None = narrowed(
         organization.Organization, "jurisdiction_id", default=None

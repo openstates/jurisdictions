@@ -80,14 +80,9 @@ def test_organization_accepts_explicit_none_classification() -> None:
     assert org.classification is None
 
 
-def test_organization_rejects_unknown_classification() -> None:
-    """Test that classification is constrained to the defined enum values."""
-    with pytest.raises(ValidationError):
-        Organization(
-            created_at=CREATED_AT,
-            name="Seattle Parks Department",
-            classification="parks_thing",
-        )
+def test_organization_keeps_other_classifications() -> None:
+    organization = Organization(name="Seattle Parks Department", classification="parks_thing")
+    assert organization.classification == "parks_thing"
 
 
 def test_standalone_organization_with_a_jurisdiction_derives_its_id() -> None:
@@ -302,7 +297,7 @@ def test_concurrent_posts_do_not_count_toward_total_seats() -> None:
         Organization(
             created_at=CREATED_AT,
             name="Sausalito City Council",
-            total_seats=6,
+            total_seats=4,
             posts=[AT_LARGE, MAYOR],
         )
 
@@ -356,9 +351,8 @@ def test_legislative_session_identifiers_are_unique() -> None:
 def test_legislative_session_classification_is_primary_or_special() -> None:
     from civic_schemas.organization import LegislativeSession
 
-    assert LegislativeSession(identifier="2026s1", classification="special")
-    with pytest.raises(ValidationError):
-        LegislativeSession(identifier="2026s1", classification="regular")
+    assert LegislativeSession(identifier="2026s1", classification="Special").classification.value == "special"
+    assert LegislativeSession(identifier="2026s1", classification="regular").classification == "regular"
 
 
 def test_legislative_session_end_cannot_precede_start() -> None:

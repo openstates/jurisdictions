@@ -140,7 +140,7 @@ def test_source_url_accepts_ftp_and_file_schemes() -> None:
 
 
 def test_source_url_rejects_non_url_values() -> None:
-    for bad in ["census.gov", "not a url", ""]:
+    for bad in ["not a url", "census gov"]:
         with pytest.raises(ValidationError):
             Source(**{**_REQUIRED, "source_url": bad})
 
@@ -303,16 +303,16 @@ def test_check_paths_accepts_fields_nested_fields_and_container_keys() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["metadata.anything_researchers_add", "app_region", "metadata.population.app_note"],
+    ["metadata.anything_researchers_add", "metadata.population.app_note"],
 )
-def test_check_paths_accepts_extra_fields(path) -> None:
-    """Models keep unknown keys, so a citation may name one."""
+def test_check_paths_accepts_any_key_under_metadata(path) -> None:
+    """Metadata holds whatever a researcher adds, so a citation may name any key in it."""
     sourcing = Sourcing()
     sourcing.add(path, _tiger())
     sourcing.check_paths(Division)
 
 
-@pytest.mark.parametrize("path", ["display_name.first", "ocdid.state"])
+@pytest.mark.parametrize("path", ["display_name.first", "ocdid.state", "app_region"])
 def test_check_paths_rejects_paths_the_model_does_not_have(path) -> None:
     sourcing = Sourcing()
     sourcing.add(path, _tiger())

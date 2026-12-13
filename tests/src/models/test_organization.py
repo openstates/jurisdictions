@@ -144,3 +144,8 @@ def test_pipeline_organization_names_its_jurisdiction_by_ocd_id() -> None:
 
 def test_strict_organization_keeps_the_schema_field_order() -> None:
     assert list(Organization.model_fields) == list(schema.Organization.model_fields)
+
+
+def test_pipeline_organization_requires_created_at() -> None:
+    with pytest.raises(ValidationError, match="created_at"):
+        Organization(name="Sausalito City Council")

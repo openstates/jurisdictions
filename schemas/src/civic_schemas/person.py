@@ -8,18 +8,20 @@ References: https://www.popoloproject.com/specs/person.html,
 https://open-civic-data.readthedocs.io/en/latest/data/person.html
 """
 
-from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import (
+    BeforeValidator,
     Field,
+    StringConstraints,
     model_validator,
 )
 
-from civic_schemas.ids import generate_id
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.ids import generate_id, key_text
+from civic_schemas.shared.base import CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail, Link
-from civic_schemas.shared.dates import PartialDate
+from civic_schemas.shared.dates import CivicDateTime, PartialDate
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.image import Image
 from civic_schemas.shared.record import Record
@@ -28,11 +30,13 @@ from civic_schemas.shared.record import Record
 def person_id(legal_name: str, id_state: str, id_disambiguator: int | None) -> UUID:
     """UUID5 for a person, from their legal name, ID state, and disambiguator.
 
-    The legal name is lowercased with whitespace collapsed to single spaces.
+    The legal name and state are normalized as ``key_text`` describes:
+    Unicode NFC, single-spaced, and lowercase.
     """
 
-    normalized = " ".join(legal_name.lower().split())
-    return generate_id(f"person:{normalized}|{id_state}|{id_disambiguator or ''}")
+    return generate_id(
+        f"person:{key_text(legal_name)}|{key_text(id_state)}|{id_disambiguator or ''}"
+    )
 
 
 class OtherName(CivicModel):
@@ -52,31 +56,36 @@ class Person(Record):
     A Person stores no list of memberships: each Membership names its
     person_id, so the relationship is recorded once.
 
-    The id is computed once, when the record is created, and stored: a later
-    change to the legal name keeps it, and the old name moves to
-    ``other_names``. Two people with the same legal name and ``id_state`` are
+    The id is computed once, when the record is created, from ``legal_name``
+    and ``id_state``, and stored: a later change to the legal name keeps it,
+    and the old name moves to ``other_names``. A record that gives its
+    ``id`` needs neither field. Two people with the same legal name and ``id_state`` are
     told apart by ``id_disambiguator``; whether two records are the same
     person is decided by a person, not by tooling.
     """
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from legal_name, id_state, and id_disambiguator when omitted. Ids from other systems (e.g. an Open States ocd-person id) go in identifiers.",
+        description="UUID5 derived from legal_name, id_state, and id_disambiguator when omitted, then kept: it is not checked against those fields later. Ids from other systems (e.g. an Open States ocd-person id) go in identifiers.",
     )
-    legal_name: str = Field(
-        min_length=1,
-        description="Full legal name, as official sources (filings, oaths of office) give it, e.g. 'Jane Marie Doe'.",
+    legal_name: NonEmptyStr | None = Field(
+        default=None,
+        description="Full legal name, as official sources (filings, oaths of office) give it, e.g. 'Jane Marie Doe'. Needed to derive the id.",
     )
-    id_state: str = Field(
-        pattern=r"^[a-z]{2}$",
-        description="Two-letter lowercase code of the state of the first seat the person held, e.g. 'wa'. Set once; not changed if the person moves.",
+    id_state: Annotated[
+        str,
+        BeforeValidator(lambda value: value.strip().lower() if isinstance(value, str) else value),
+        StringConstraints(pattern=r"^[a-z]{2}$"),
+    ] | None = Field(
+        default=None,
+        description="Two-letter code of the state of the first seat the person held, stored in lowercase, e.g. 'wa'. Set once; not changed if the person moves. Needed to derive the id.",
     )
     id_disambiguator: int | None = Field(
         default=None,
         ge=2,
         description="None unless a different person already has the same legal_name and id_state; then the next number in that group (2, 3, ...).",
     )
-    name: str = Field(description="Full name as commonly written.")
+    name: NonEmptyStr = Field(description="Full name as commonly written.")
     sort_name: str | None = Field(default=None, description="e.g. 'Doe, Jane'.")
     given_name: str | None = None
     family_name: str | None = None
@@ -99,11 +108,11 @@ class Person(Record):
     biography: str | None = Field(default=None, description="An extended account.")
     contact_details: list[ContactDetail] = Field(default_factory=list)
     links: list[Link] = Field(default_factory=list)
-    identifiers: Identifiers | None = Field(
-        default=None,
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="Ids in other systems, e.g. authority 'openstates', id_type 'person'. Popolo's identifier scheme maps to authority.",
     )
-    accurate_asof: datetime | None = Field(
+    accurate_asof: CivicDateTime | None = Field(
         default=None,
         description="When the record was known to be accurate.",
     )
@@ -111,5 +120,11 @@ class Person(Record):
     @model_validator(mode="after")
     def derive_id(self) -> "Person":
         if self.id is None:
-            self.id = person_id(self.legal_name, self.id_state, self.id_disambiguator)
+            if self.legal_name is None or self.id_state is None:
+                raise ValueError(
+                    "A Person needs an id, or a legal_name and id_state to derive one"
+                )
+            self._set(
+                "id", person_id(self.legal_name, self.id_state, self.id_disambiguator)
+            )
         return self

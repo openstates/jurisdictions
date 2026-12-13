@@ -64,10 +64,9 @@ def test_candidate_contest_names_its_posts() -> None:
     )
     assert contest.number_elected == 1
     assert contest.previous_term_unexpired is False
-    with pytest.raises(ValidationError):
-        CandidateContest(created_at=CREATED_AT, 
-            name="x", election_id=_election().id, division_id=DISTRICT_1, posts=[]
-        )
+    assert CandidateContest(
+        name="x", election_id=_election().id, division_id=DISTRICT_1
+    ).posts == []
 
 
 def test_ballot_measure_contest_needs_two_options() -> None:
@@ -309,11 +308,14 @@ def test_election_classification_uses_nist_election_types(value) -> None:
     assert election.classification == ElectionType(value)
 
 
-def test_election_classification_rejects_other_values() -> None:
-    with pytest.raises(ValidationError):
-        Election(created_at=CREATED_AT, 
-            name="x", date=date(2025, 11, 4), division_id=WA, classification="municipal"
-        )
+def test_election_classification_keeps_other_values() -> None:
+    election = Election(
+        name="x", date=date(2025, 11, 4), division_id=WA, classification="municipal"
+    )
+    assert election.classification == "municipal"
+    assert Election(
+        name="x", date=date(2025, 11, 4), classification="Partisan_Primary_Open"
+    ).classification.value == "partisan-primary-open"
 
 
 def test_election_classification_and_start_date_are_optional() -> None:

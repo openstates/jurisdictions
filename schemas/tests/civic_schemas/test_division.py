@@ -4,6 +4,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from civic_schemas.division import (
     Boundary,
@@ -132,12 +133,9 @@ def test_division_mutable_facts_do_not_change_uuid() -> None:
     assert ids == {generate_id(ocdid)}
 
 
-def test_division_accepts_explicit_id() -> None:
-    explicit_id = uuid4()
-    division = _build_division(
-        "ocd-division/country:us/state:wa/place:seattle", id_value=explicit_id
-    )
-    assert division.id == explicit_id
+def test_division_rejects_an_id_its_ocdid_does_not_give() -> None:
+    with pytest.raises(ValidationError, match="id does not match"):
+        _build_division("ocd-division/country:us/state:wa/place:seattle", id_value=uuid4())
 
 
 def test_identifier_json_round_trip_preserves_leading_zeros() -> None:
@@ -197,12 +195,12 @@ def test_find_identifier_returns_first_match_by_authority_and_type() -> None:
         ),
     ]
 
-    assert find_identifier(identifiers, "statefp") == "06"
-    assert find_identifier(identifiers, "countyfp") == "041"
+    assert find_identifier(identifiers, "statefp", "census") == "06"
+    assert find_identifier(identifiers, "countyfp", "census") == "041"
     assert find_identifier(identifiers, "anc_id", authority="dcgis") == "1A"
-    assert find_identifier(identifiers, "missing_type") is None
-    assert find_identifier(None, "statefp") is None
-    assert find_identifier([], "statefp") is None
+    assert find_identifier(identifiers, "missing_type", "census") is None
+    assert find_identifier(None, "statefp", "census") is None
+    assert find_identifier([], "statefp", "census") is None
 
 
 def _geometry_source() -> Source:

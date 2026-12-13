@@ -33,7 +33,7 @@ def test_validate_ocdid_rejects_invalid_prefix() -> None:
 
 
 def test_validate_ocdid_rejects_malformed_country_root() -> None:
-    with pytest.raises(ValueError, match="must have at least two segments"):
+    with pytest.raises(ValueError, match="country segment"):
         validate_ocdid("ocd-division/country:")
 
 

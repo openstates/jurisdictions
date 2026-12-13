@@ -13,3 +13,9 @@ def test_pipeline_image_rejects_unknown_fields() -> None:
 
     with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
         Image.model_validate({**VALUES, "unexpected": "value"})
+
+
+@pytest.mark.parametrize("license", [None, ""])
+def test_pipeline_image_requires_a_license(license) -> None:
+    with pytest.raises(ValidationError, match="license"):
+        Image.model_validate({**VALUES, "license": license})

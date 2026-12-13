@@ -17,7 +17,7 @@ def test_pipeline_identifier_rejects_unknown_fields() -> None:
 def test_pipeline_identifiers_hold_pipeline_identifier_entries() -> None:
     indexed = Identifiers.model_validate([VALUES])
 
-    assert type(indexed.get("geoid")) is Identifier
+    assert type(indexed.get("geoid", "census")) is Identifier
 
 
 def test_pipeline_identifiers_reject_unknown_fields_on_an_entry() -> None:

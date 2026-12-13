@@ -6,14 +6,13 @@ that cite them.
 """
 
 import re
-from datetime import datetime
-from enum import Enum
 from types import NoneType, UnionType
 from typing import Annotated, Any, ClassVar, Union, get_args, get_origin
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     Field,
     FileUrl,
     FtpUrl,
@@ -22,11 +21,14 @@ from pydantic import (
     model_validator,
 )
 
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.base import CivicEnum, CivicModel
+from civic_schemas.shared.dates import CivicDateTime
+from civic_schemas.shared.metadata import Metadata
+from civic_schemas.shared.url import add_https
 
 
-class SourceType(str, Enum):
-    """How a Source's data was collected."""
+class SourceType(CivicEnum):
+    """How a Source's data was collected. Other values are accepted as given."""
 
     AI = "ai_generated"
     HUMAN = "human_researched"
@@ -52,11 +54,13 @@ class Source(CivicModel):
         ...,
         description="The name of the source. I.e. 'ArcGIS', 'Census Bureau', 'City of Seattle Open Data Portal', etc.",
     )
-    source_type: SourceType = Field(
-        description="How the data was collected: ai_generated, human_researched, or programmatically_generated.",
+    source_type: SourceType | str = Field(
+        union_mode="left_to_right",
+        description="How the data was collected: ai_generated, human_researched, programmatically_generated, or another value such as 'crowdsourced'.",
     )
-    source_url: HttpUrl | FtpUrl | FileUrl = Field(
-        description="URL of the cited source — http(s), ftp, or file. If AI generated, the source url identified by the AI agent."
+    source_url: Annotated[HttpUrl | FtpUrl | FileUrl, BeforeValidator(add_https)] | None = Field(
+        default=None,
+        description="URL of the cited source — http(s), ftp, or file. If AI generated, the source url identified by the AI agent. None for a source with no address, such as a phone call; describe it in source_description.",
     )
     source_description: str | None = Field(
         default=None,
@@ -70,14 +74,24 @@ class Source(CivicModel):
         default=None,
         description="Release, vintage, or version of the dataset in the provider's own terms — a Census vintage ('2020'), a TIGER/Line release ('2024'), a git tag or SHA.",
     )
-    publication_date: datetime | None = Field(
+    publication_date: CivicDateTime | None = Field(
         default=None,
         description="When the provider published this release.",
     )
-    retrieval_date: datetime | None = Field(
+    retrieval_date: CivicDateTime | None = Field(
         default=None,
         description="When the data was retrieved from the source.",
     )
+
+    @model_validator(mode="after")
+    def check_locatable(self) -> "Source":
+        """A source someone can find again: a URL, or a description when it has none."""
+        if self.source_url is None and not self.source_description:
+            raise ValueError(
+                "A source needs a source_url or a source_description, such as "
+                "'Phone call with the City Clerk, 2026-01-05'."
+            )
+        return self
 
     @property
     def node_id(self) -> UUID:
@@ -131,7 +145,8 @@ def _path_exists(model: type[BaseModel], path: str) -> bool:
 
     Segments after a list, dict, or RootModel are item keys (e.g. an
     identifier's ``authority.id_type`` or a geometry's ``valid_from``) and are
-    not checked. A model that allows extra fields accepts any segment.
+    not checked. Anything under ``Metadata`` is accepted, since it holds
+    whatever a researcher adds; elsewhere a segment must be a declared field.
     """
     annotation: Any = model
     for segment in path.split("."):
@@ -140,8 +155,10 @@ def _path_exists(model: type[BaseModel], path: str) -> bool:
             return True
         if not _is_model(annotation):
             return False
+        if issubclass(annotation, Metadata):
+            return True
         if segment not in annotation.model_fields:
-            return annotation.model_config.get("extra") == "allow"
+            return False
         annotation = annotation.model_fields[segment].annotation
     return True
 

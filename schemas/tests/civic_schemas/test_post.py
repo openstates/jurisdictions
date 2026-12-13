@@ -41,14 +41,13 @@ def _district(label: str = "District 1", **kwargs) -> dict:
     }
 
 
-def test_post_requires_label_and_classification() -> None:
+def test_post_requires_a_label() -> None:
     post = Post(label="At-Large", classification="at_large")
     assert post.maximum_memberships == 1
     assert post.division_id is None
     with pytest.raises(ValidationError):
         Post(classification="at_large")
-    with pytest.raises(ValidationError):
-        Post(label="At-Large")
+    assert Post(label="At-Large").classification is None
 
 
 def test_post_other_labels_and_links_default_to_empty() -> None:
@@ -93,8 +92,9 @@ def test_post_classification_values() -> None:
         "district",
         "at_large",
     }
+    assert Post(label="At-Large", classification="at-large").classification == "at_large"
     with pytest.raises(ValidationError):
-        Post(label="At-Large", classification="at-large")
+        Post(label="At-Large", classification="statewide")
 
 
 def test_district_post_division_is_optional() -> None:
@@ -138,9 +138,9 @@ def test_term_keeps_unknown_fields() -> None:
     assert term.model_dump()["rules"] == "four-year terms"
 
 
-def test_post_selection_rejects_mixed() -> None:
-    with pytest.raises(ValidationError):
-        Post(label="At-Large", classification="at_large", selection="mixed")
+def test_post_selection_keeps_other_values() -> None:
+    assert Post(label="At-Large", classification="at_large", selection="mixed").selection == "mixed"
+    assert Post(label="At-Large", selection="Elected").selection == "elected"
 
 
 def test_posts_get_ids_and_their_organization() -> None:

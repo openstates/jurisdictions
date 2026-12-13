@@ -1,6 +1,5 @@
 """Fields every top-level business record carries."""
 
-from datetime import datetime
 from typing import Any
 
 from pydantic import (
@@ -8,8 +7,10 @@ from pydantic import (
     SerializerFunctionWrapHandler,
     model_serializer,
 )
+from pydantic.json_schema import JsonSchemaMode
 
 from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.mapping import AppMapping
 from civic_schemas.shared.metadata import Metadata
@@ -35,30 +36,31 @@ class Record(CivicModel, AppMapping):
 
     Timestamps describe the record itself, not the facts in it (those are
     ``accurate_asof`` and the ``valid_*`` fields on models that have them).
-    ``created_at`` is required; ``updated_at`` and ``deleted_at`` default to
-    None, so building the same record twice gives equal records. An
-    application that stamps records as it writes them can default
-    ``created_at`` or ``updated_at`` to the current time in a subclass::
+    All three default to None, so building the same record twice gives equal
+    records. An application that stamps records as it writes them can
+    default ``created_at`` or ``updated_at`` to the current time in a
+    subclass::
 
         class MyDivision(Division):
-            updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+            updated_at: CivicDateTime = Field(default_factory=lambda: datetime.now(UTC))
 
     Leave ``deleted_at`` at None and set it when the record is deleted.
     """
 
-    created_at: datetime = Field(
-        description="When the record was first created. Set once and kept on later updates.",
+    created_at: CivicDateTime | None = Field(
+        default=None,
+        description="When the record was first created; None when not recorded. Set once and kept on later updates.",
     )
-    updated_at: datetime | None = Field(
+    updated_at: CivicDateTime | None = Field(
         default=None,
         description="When the record's content last changed; None when not recorded. Rewriting an unchanged record keeps its value.",
     )
-    deleted_at: datetime | None = Field(
+    deleted_at: CivicDateTime | None = Field(
         default=None,
         description="When the record was soft-deleted; None while it is current. Lets applications that keep deleted records mark them instead of removing them.",
     )
-    identifiers: Identifiers | None = Field(
-        default=None,
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="Ids for this record in other systems, each an authority, an id type, and a value (e.g. authority 'census', id_type 'geoid').",
     )
     sourcing: Sourcing = Field(
@@ -81,6 +83,17 @@ class Record(CivicModel, AppMapping):
             return data
         order = _serialized_order(list(data))
         return {name: data[name] for name in order}
+
+    @classmethod
+    def model_json_schema(
+        cls, *args: Any, mode: JsonSchemaMode = "validation", **kwargs: Any
+    ) -> dict[str, Any]:
+        """The record's JSON Schema, which describes both what it reads and what it writes.
+
+        A record writes the fields it reads, only in a different order, so
+        the validation schema is returned for either ``mode``.
+        """
+        return super().model_json_schema(*args, mode="validation", **kwargs)
 
     @classmethod
     def list_fields(cls) -> list[str]:

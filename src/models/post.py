@@ -14,10 +14,11 @@ class Term(post.Term):
 
 
 class Post(post.Post):
-    """A Post as this pipeline writes it: a district seat names its Division."""
+    """A Post as this pipeline writes it: it has a classification, and a district seat names its Division."""
 
     model_config = ConfigDict(extra="forbid")
 
+    classification: post.PostClassificationEnum = narrowed(post.Post, "classification")
     division_id: OCDIdStr | None = narrowed(post.Post, "division_id", default=None)
     contact_details: list[ContactDetail] = narrowed(
         post.Post, "contact_details", default_factory=list

@@ -35,6 +35,8 @@ The package depends only on Pydantic. Install it from a checkout of this reposit
 pip install ./schemas
 ```
 
+`civic_schemas.__version__` gives the installed version.
+
 ## Usage
 
 ```python
@@ -44,21 +46,22 @@ jurisdiction = Jurisdiction.model_validate(
     {
         "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         "name": "City of Seattle",
-        "classification": "government",
-        "created_at": "2026-01-01T00:00:00Z",
-        "accurate_asof": "2026-01-01T00:00:00Z",
+        "accurate_asof": "2026-01-01",
         "identifiers": [
             {"authority": "census", "id_type": "geoid", "value": "5363000"}
         ],
     }
 )
 jurisdiction.id  # stable UUID5 derived from the ocdid
+jurisdiction.classification  # ClassificationEnum.GOVERNMENT, from the ocdid's last segment
 jurisdiction.model_dump(mode="json")
 ```
 
-- **Ids** are deterministic UUID5 values derived from each record's stable fields (an OCD ID, a name within its parent, and so on), so the same record gets the same id in every application that uses these models. Ids from other systems go in `identifiers`.
+Only the fields a record cannot do without are required: here, the `name` and an `ocdid` (or an `id`). Everything else may be left out.
+
+- **Ids** are deterministic UUID5 values derived from each record's stable fields (an OCD ID, a name within its parent, and so on), so the same record gets the same id in every application that uses these models. Names are compared regardless of case, spacing, and Unicode form, and times in UTC, so `"City Council"` and `"city  council"` give the same id. A record given an `id` that its fields do not give raises `IdMismatchError`; see [Stable ids](docs/how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id). Ids from other systems go in `identifiers`.
 - **OCD IDs** (Open Civic Data IDs) are optional and recommended: they give a record the same id in every application and place it in the area hierarchy. A Division or Jurisdiction without one needs an `id`. See [Open Civic Data IDs](docs/ocd_ids.md).
-- **Identifiers** hold the ids other systems give the same real-world thing. Every record, and every `Post`, `Vote`, and `LegislativeSession`, has an optional `identifiers` list of `{authority, id_type, value}` entries. For example, for the City of Seattle:
+- **Identifiers** hold the ids other systems give the same real-world thing. Every record, and every `Post`, `Vote`, and `LegislativeSession`, has an `identifiers` list of `{authority, id_type, value}` entries, empty by default and kept in the order given. For example, for the City of Seattle:
 
   ```python
   "identifiers": [
@@ -69,7 +72,8 @@ jurisdiction.model_dump(mode="json")
   ```
 
   With these, you can join a record to Census tables and boundary files by GEOID rather than by name, and find the record that matches one of yours by your own key. When you exchange records, your keys go with them, so whoever receives them can send updates back keyed on your ids. Look one up with `record.identifiers.get("geoid", authority="census")`. Values are strings, so leading zeros survive, as in California's state FIPS code `"06"`.
-- **Extra fields**, fields a model does not declare, are accepted and written back out, at every level of a record. Data you mean to share belongs in a record's `metadata`, which accepts any keys. To reject extra fields, subclass the models; see [Making the models stricter](docs/how_to_use_this_package.md#making-the-models-stricter).
+- **Extra fields**, fields a model does not declare, are accepted and written back out, at every level of a record. `record.unknown_fields()` lists them, each with the declared field it most resembles, to catch a misspelling such as `administrative_levels`. Data you mean to share belongs in a record's `metadata`, which accepts any keys. To reject extra fields, subclass the models; see [Making the models stricter](docs/how_to_use_this_package.md#making-the-models-stricter).
+- **Input as people write it** validates: dates as `2021`, `2021-03`, or `2021-03-04` (a time without a UTC offset is read as UTC); blank strings in optional fields as None; OCD IDs with uppercase letters or a trailing `/`; web addresses without `https://`; and enum values in any case, with `-` or `_`. Descriptive lists, such as an Organization's classification or a source's type, also accept values the package does not list. See [What the models accept](docs/how_to_use_this_package.md#what-the-models-accept).
 - **Provenance** goes in `sourcing`. When you receive data from another application, it is often unclear where a value originally came from and how current it is: which Census or TIGER/Line release a boundary or GEOID came from, or which city web page a website address was copied from. `sourcing` records the original source of each field, so the source travels with the record. Each source is stored once, with its `dataset`, `release`, `publication_date`, and `retrieval_date`, and `fields` maps dotted field paths to the sources that support them:
 
   ```python

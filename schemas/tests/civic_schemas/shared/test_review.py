@@ -66,8 +66,13 @@ def test_check_path_rejects_a_path_through_a_plain_value() -> None:
         _review(field="display_name.first").check_path(Division)
 
 
-def test_check_path_accepts_unknown_fields_on_a_model_that_keeps_them() -> None:
-    _review(field="my_app_color").check_path(Division)
+def test_check_path_rejects_a_field_the_model_does_not_declare() -> None:
+    with pytest.raises(ValueError, match="my_app_color.*Division"):
+        _review(field="my_app_color").check_path(Division)
+
+
+def test_check_path_accepts_any_key_under_metadata() -> None:
+    _review(field="metadata.my_app_color").check_path(Division)
 
 
 def test_check_path_rejects_unknown_fields_on_a_model_that_forbids_them() -> None:
@@ -163,16 +168,10 @@ def test_review_note_field_is_description() -> None:
     assert "text" not in Review.model_fields
 
 
-def test_reviewer_is_required() -> None:
-    with pytest.raises(ValidationError, match="reviewer"):
-        Review.model_validate(
-            {
-                "kind": "comment",
-                "description": "Looks right.",
-                "reviewer_type": "human_researched",
-                "created_at": CREATED_AT,
-            }
-        )
+def test_reviewer_is_optional() -> None:
+    review = Review.model_validate({"kind": "comment", "description": "Looks right."})
+    assert review.reviewer is None
+    assert review.created_at is None
 
 
 def test_resolved_at_cannot_precede_created_at() -> None:

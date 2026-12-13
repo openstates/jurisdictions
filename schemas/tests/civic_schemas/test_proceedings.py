@@ -123,9 +123,8 @@ def test_event_organizer_names_exactly_one(organizer) -> None:
         Event(created_at=CREATED_AT, name="Town hall", organizer=organizer)
 
 
-def test_event_requires_an_organizer() -> None:
-    with pytest.raises(ValidationError, match="organizer"):
-        Event(created_at=CREATED_AT, name="Town hall")
+def test_event_organizer_is_optional() -> None:
+    assert Event(name="Town hall").organizer is None
 
 
 def test_event_organizer_jurisdiction_must_be_a_jurisdiction_ocdid() -> None:
@@ -430,7 +429,7 @@ def test_proceedings_round_trip_and_keep_unknown_fields(model) -> None:
     assert model(**ANCHORS[model], not_a_field=1).model_dump()["not_a_field"] == 1
 
 
-@pytest.mark.parametrize("model", list(ANCHORS))
+@pytest.mark.parametrize("model", [model for model in ANCHORS if model is not Event])
 def test_proceedings_must_link_to_the_graph(model) -> None:
     """Without its link, a record could not be reached from a Jurisdiction."""
     with pytest.raises(ValidationError):

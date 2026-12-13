@@ -4,26 +4,32 @@ A Post is either a district seat, tied to a Division, or an at-large seat.
 Its Term is set by charter or statute. Shapes follow the Popolo post.
 """
 
-from datetime import datetime
-from enum import Enum
-from typing import Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
-from civic_schemas.ids import generate_id
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.ids import generate_id, key_link, key_text
+from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail, Link
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.mapping import AppMapping
-from civic_schemas.shared.ocdid import OCDIdStr, get_ocdid_type
+from civic_schemas.shared.ocdid import DivisionRef
 
 
-class PostClassificationEnum(str, Enum):
+class PostClassificationEnum(CivicEnum):
     """Whether a seat represents a district or the whole jurisdiction."""
 
     DISTRICT = "district"
     AT_LARGE = "at_large"
+
+
+class SelectionEnum(CivicEnum):
+    """How a seat's holders are chosen. ``Post.selection`` also accepts other
+    values, such as ``ex_officio``."""
+
+    ELECTED = "elected"
+    APPOINTED = "appointed"
 
 
 class Term(CivicModel):
@@ -45,16 +51,16 @@ class Term(CivicModel):
         default=None,
         description="The term defined for this post, e.g. 'Four-year term, elected in even-numbered years; limited to two consecutive terms.'",
     )
-    last_known_term_end_date: datetime | None = Field(
+    last_known_term_end_date: CivicDateTime | None = Field(
         default=None,
         description="End of the most recent known term, from which later term dates can be computed.",
     )
 
 
-def post_id(organization_id: UUID, label: str) -> UUID:
+def post_id(organization_id: UUID | str, label: str) -> UUID:
     """UUID5 for a post, derived from its organization and label."""
 
-    return generate_id(f"{organization_id}/post:{label}")
+    return generate_id(f"{key_link(organization_id)}/post:{key_text(label)}")
 
 
 class Post(CivicModel, AppMapping):
@@ -71,14 +77,14 @@ class Post(CivicModel, AppMapping):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from organization_id and label. Derived by the owning Jurisdiction when omitted.",
+        description="UUID5 derived from organization_id and label. Derived by the owning Organization once its id is known; an id that does not match is reported.",
     )
     organization_id: UUID | None = Field(
         default=None,
-        description="id of the Organization this seat belongs to. Set by the owning Jurisdiction when omitted.",
+        description="id of the Organization this seat belongs to. Set by the owning Organization when omitted.",
     )
-    label: str = Field(
-        description="Name of the seat, unique within its organization, e.g. 'District 1' or 'Position 8 (At-Large)'."
+    label: NonEmptyStr = Field(
+        description="Name of the seat, unique within its organization regardless of case and spacing, e.g. 'District 1' or 'Position 8 (At-Large)'."
     )
     other_labels: list[str] = Field(
         default_factory=list,
@@ -88,10 +94,11 @@ class Post(CivicModel, AppMapping):
         default=None,
         description="Title of the person holding the seat, e.g. 'Councilmember', 'Mayor'.",
     )
-    classification: PostClassificationEnum = Field(
-        description="'district' when the seat represents a district (division_id recommended); 'at_large' when it represents the whole jurisdiction (no division_id).",
+    classification: PostClassificationEnum | None = Field(
+        default=None,
+        description="'district' when the seat represents a district (division_id recommended); 'at_large' when it represents the whole jurisdiction (no division_id). None when not recorded.",
     )
-    division_id: OCDIdStr | UUID | None = Field(
+    division_id: DivisionRef | None = Field(
         default=None,
         description="The Division this seat represents: its OCD ID, or its id when it has no OCD ID. Recommended for a district seat; None for an at-large seat.",
     )
@@ -107,8 +114,10 @@ class Post(CivicModel, AppMapping):
         default=None,
         description="False when the seat is officially nonpartisan by charter or statute.",
     )
-    selection: Literal["elected", "appointed"] | None = Field(
-        default=None, description="How the seat's holders are chosen."
+    selection: SelectionEnum | str | None = Field(
+        default=None,
+        union_mode="left_to_right",
+        description="How the seat's holders are chosen: 'elected', 'appointed', or another value such as 'ex_officio'.",
     )
     maximum_memberships: int = Field(
         default=1,
@@ -122,16 +131,16 @@ class Post(CivicModel, AppMapping):
         default=False,
         description="True when the seat is filled by a member of another post in the same organization, e.g. a mayor chosen by the council from its members. A concurrent post adds no members to the organization's total_seats.",
     )
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None,
         description="Date the seat was, or will be, created. None for an open-ended start.",
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None,
         description="Date the seat was, or will be, abolished. None while active.",
     )
-    identifiers: Identifiers | None = Field(
-        default=None,
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="Ids for this seat in other systems, e.g. a state's office code.",
     )
 
@@ -150,10 +159,3 @@ class Post(CivicModel, AppMapping):
         if self.classification is PostClassificationEnum.AT_LARGE and self.division_id is not None:
             raise ValueError("an at_large post cannot have a division_id")
         return self
-
-    @field_validator("division_id")
-    @classmethod
-    def division_id_is_a_division(cls, value: str | UUID | None) -> str | UUID | None:
-        if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
-            raise ValueError("division_id must use the 'ocd-division' prefix")
-        return value

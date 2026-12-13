@@ -426,14 +426,15 @@ def _funder(target) -> Relationship:
     return Relationship(relationship_type="funder", target_model="Organization", target_id=target)
 
 
-def test_link_relationships_fills_ids() -> None:
+def test_link_relationships_returns_copies_with_ids() -> None:
     holder = uuid4()
     council = uuid4()
     relationships = [_funder(council)]
 
-    link_relationships(relationships, holder, name="ANC 1A", allowed=GOVERNMENT_ROLES)
+    linked = link_relationships(relationships, holder, name="ANC 1A", allowed=GOVERNMENT_ROLES)
 
-    assert relationships[0].id == relationship_id(holder, "funder", council)
+    assert linked[0].id == relationship_id(holder, "funder", council)
+    assert relationships[0].id is None
 
 
 def test_link_relationships_rejects_a_role_the_holder_cannot_record() -> None:

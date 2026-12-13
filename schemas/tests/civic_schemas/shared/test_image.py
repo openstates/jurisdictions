@@ -35,18 +35,16 @@ def test_image_with_all_fields() -> None:
     assert Image.model_validate(image.model_dump(mode="json")) == image
 
 
-def test_license_is_required() -> None:
-    with pytest.raises(ValidationError, match="license"):
-        Image.model_validate({"url": PHOTO})
+def test_license_is_optional() -> None:
+    assert Image.model_validate({"url": PHOTO}).license is None
 
 
 def test_unknown_license_is_recorded_not_omitted() -> None:
     assert _image(license="unknown", copyright_holder=None).license == "unknown"
 
 
-def test_blank_license_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        _image(license="")
+def test_blank_license_is_read_as_none() -> None:
+    assert _image(license="").license is None
 
 
 def test_copyright_holder_is_optional() -> None:

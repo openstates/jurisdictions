@@ -49,6 +49,21 @@ package's own:
 - **OCD IDs are required.** Every Division and Jurisdiction has an `ocdid`,
   and every `jurisdiction_id` on a Division or Organization is a
   Jurisdiction OCD ID, not a UUID.
+- **Fields the package leaves optional are required**: `created_at` on every
+  record; `country` and `accurate_asof` on a Division; `classification` and
+  `accurate_asof` on a Jurisdiction; `classification` on a Post; a
+  `source_url` and one of the package's `source_type` values on every Source;
+  `reviewer`, `reviewer_type`, and `created_at` on every Review; and a
+  `license` on every Image.
+- **An Organization's `parent_id`** names another Organization of the same
+  Jurisdiction.
+- **A stale id is kept and flagged, not rejected.** When a record's `id`, or
+  that of a Post, session, or relationship inside it, does not match the id
+  its key fields give, the record keeps the stored id and gains an `issue`
+  review with code `id_mismatch`, naming the field, the stored id
+  (`from_value`), and the derived id (`to_value`), from reviewer
+  `openstates/jurisdictions`. A maintainer then updates the records that
+  point at the old id.
 - **Every citation is checked.** Each `sourcing` path, and each review's
   `field`, names a field the record has, including identifier and geometry
   items that exist. Every source is cited by at least one path. A
@@ -266,10 +281,10 @@ Its departments, boards, and commissions are Organization records whose
 - [Popolo alignment: Organization](schemas/docs/schema_alignment/popolo_alignment.md#organization--organization)
 
 Seats are Post records in their own files. Each names its body in
-`Post.organization_id`. Cross-file validation checks that seat labels are
-unique within a body, that `total_seats` equals the sum of its Posts'
-`maximum_memberships`, and that `parent_id` names an Organization of the
-same Jurisdiction.
+`Post.organization_id`. The models check that seat labels are unique within
+a body, ignoring case and spacing, and that `total_seats` is at least the sum
+of the listed Posts' `maximum_memberships`; pipeline output also requires
+that `parent_id` names an Organization of the same Jurisdiction.
 
 ### When to Use Organization vs Creating a New Jurisdiction
 

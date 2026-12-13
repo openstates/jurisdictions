@@ -13,7 +13,6 @@ accept other values as plain strings.
 Reference: https://www.popoloproject.com/specs/
 """
 
-from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import ClassVar
@@ -21,31 +20,35 @@ from uuid import UUID, uuid4
 
 from pydantic import (
     Field,
-    HttpUrl,
-    field_validator,
     model_validator,
 )
 
-from civic_schemas.ids import generate_id
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.ids import generate_id, key_link, key_text
+from civic_schemas.shared.base import CivicEnum, CivicModel
 from civic_schemas.shared.contact import Link
-from civic_schemas.shared.dates import FuzzyDateTime
+from civic_schemas.shared.dates import (
+    CivicDateTime,
+    FuzzyDateTime,
+    fuzzy_key,
+    fuzzy_precedes,
+)
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.mapping import AppMapping
-from civic_schemas.shared.ocdid import OCDIdStr, get_ocdid_type
+from civic_schemas.shared.ocdid import JurisdictionRef
 from civic_schemas.shared.record import Record
 from civic_schemas.shared.relationship import (
     EVENT_ROLES,
     Relationship,
     RelationshipHolder,
 )
+from civic_schemas.shared.url import WebUrl
 
 
 class _ProceedingRecord(Record):
     """Fields shared by proceedings records."""
 
     id: UUID = Field(default_factory=uuid4, description="Opaque UUID.")
-    accurate_asof: datetime | None = Field(
+    accurate_asof: CivicDateTime | None = Field(
         default=None, description="When the record was known to be accurate."
     )
 
@@ -55,7 +58,7 @@ def _open_code_list(description: str):
     return Field(default=None, union_mode="left_to_right", description=description)
 
 
-class EventStatus(str, Enum):
+class EventStatus(CivicEnum):
     CONFIRMED = "confirmed"
     TENTATIVE = "tentative"
     CANCELLED = "cancelled"
@@ -91,7 +94,7 @@ class Venue(CivicModel):
     )
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
-    url: HttpUrl | None = Field(
+    url: WebUrl | None = Field(
         default=None,
         description="Page about the place, e.g. directions, parking, and accessibility information.",
     )
@@ -106,7 +109,7 @@ class Venue(CivicModel):
 class VirtualLocation(CivicModel):
     """An online place to join or watch an event (schema.org VirtualLocation)."""
 
-    url: HttpUrl = Field(
+    url: WebUrl = Field(
         description="Link to join or watch, e.g. a Zoom meeting or a livestream."
     )
     name: str | None = Field(
@@ -119,7 +122,7 @@ class VirtualLocation(CivicModel):
     )
 
 
-class AttendanceMode(str, Enum):
+class AttendanceMode(CivicEnum):
     """How people can take part in an event (schema.org EventAttendanceModeEnumeration)."""
 
     IN_PERSON = "in_person"  # OfflineEventAttendanceMode
@@ -127,7 +130,7 @@ class AttendanceMode(str, Enum):
     MIXED = "mixed"  # MixedEventAttendanceMode: in person and online
 
 
-class OfferAvailability(str, Enum):
+class OfferAvailability(CivicEnum):
     """Whether tickets or registrations can be had (schema.org ItemAvailability)."""
 
     AVAILABLE = "available"
@@ -153,16 +156,16 @@ class Offer(CivicModel):
         pattern=r"^[A-Z]{3}$",
         description="ISO 4217 currency code, e.g. 'USD'.",
     )
-    url: HttpUrl | None = Field(
+    url: WebUrl | None = Field(
         default=None, description="Where to buy the ticket or register."
     )
     availability: OfferAvailability | str | None = _open_code_list(
         "e.g. available, limited, sold_out, pre_order."
     )
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None, description="When sales or registration open."
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None, description="When sales or registration close."
     )
 
@@ -184,19 +187,10 @@ class Organizer(CivicModel):
 
     person_id: UUID | None = None
     organization_id: UUID | None = None
-    jurisdiction_id: OCDIdStr | UUID | None = Field(
+    jurisdiction_id: JurisdictionRef | None = Field(
         default=None,
         description="The Jurisdiction running the event: its OCD ID, or its id when it has no OCD ID.",
     )
-
-    @field_validator("jurisdiction_id")
-    @classmethod
-    def jurisdiction_id_is_a_jurisdiction(
-        cls, value: str | UUID | None
-    ) -> str | UUID | None:
-        if isinstance(value, str) and get_ocdid_type(value) != "ocd-jurisdiction":
-            raise ValueError("jurisdiction_id must use the 'ocd-jurisdiction' prefix")
-        return value
 
     @model_validator(mode="after")
     def check_exactly_one(self) -> "Organizer":
@@ -210,8 +204,8 @@ class Organizer(CivicModel):
 
     @property
     def key(self) -> str:
-        """The organizer's key: its OCD ID or id, as a string."""
-        return str(self.jurisdiction_id or self.organization_id or self.person_id)
+        """The organizer's id as it appears in an id key; an OCD ID gives the id it hashes to."""
+        return key_link(self.jurisdiction_id or self.organization_id or self.person_id)
 
 
 class Event(_ProceedingRecord, RelationshipHolder):
@@ -228,7 +222,7 @@ class Event(_ProceedingRecord, RelationshipHolder):
 
     id: UUID | None = Field(  # type: ignore[assignment]
         default=None,
-        description="UUID5 derived from the organizer, start_date, and name; random when the event has neither a start date nor a name. Derived when omitted.",
+        description="UUID5 derived from the organizer, start_date (in UTC when it has a time), and name; random when the event has neither a start date nor a name. Derived when omitted, then kept: it is not checked against those fields later.",
     )
     name: str | None = None
     description: str | None = None
@@ -236,8 +230,14 @@ class Event(_ProceedingRecord, RelationshipHolder):
         default=None,
         description="e.g. 'committee-meeting', 'hearing', 'legislative session'.",
     )
-    start_date: FuzzyDateTime | None = None
-    end_date: FuzzyDateTime | None = None
+    start_date: FuzzyDateTime | None = Field(
+        default=None,
+        description="When the event starts: a date ('2025-03-04') or a date and time with its UTC offset ('2025-03-04T14:00:00-08:00'). Written in that canonical form.",
+    )
+    end_date: FuzzyDateTime | None = Field(
+        default=None,
+        description="When the event ends, in the same forms as start_date; not before it.",
+    )
     location: Venue | None = Field(
         default=None, description="Where the event takes place in person."
     )
@@ -254,7 +254,7 @@ class Event(_ProceedingRecord, RelationshipHolder):
         ge=1,
         description="Most people who can attend, e.g. the room's capacity.",
     )
-    url: HttpUrl | None = Field(
+    url: WebUrl | None = Field(
         default=None,
         description="Official page for the event, e.g. where people can RSVP or add it to a calendar.",
     )
@@ -269,8 +269,9 @@ class Event(_ProceedingRecord, RelationshipHolder):
     status: EventStatus | str | None = _open_code_list(
         "e.g. confirmed, tentative, cancelled, postponed, rescheduled."
     )
-    organizer: Organizer = Field(
-        description="Who runs the event: a Person, Organization, or Jurisdiction. Its link to the graph."
+    organizer: Organizer | None = Field(
+        default=None,
+        description="Who runs the event: a Person, Organization, or Jurisdiction. Its link to the graph. None when not recorded.",
     )
     parent_id: UUID | None = Field(
         default=None, description="id of the Event this one is part of."
@@ -282,12 +283,23 @@ class Event(_ProceedingRecord, RelationshipHolder):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Event":
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and fuzzy_precedes(self.end_date, self.start_date)
+        ):
+            raise ValueError("end_date cannot be before start_date")
         if self.id is None:
             if self.start_date is None and self.name is None:
-                self.id = uuid4()
+                self._set("id", uuid4())
             else:
-                self.id = generate_id(
-                    f"event:{self.organizer.key}/{self.start_date or ''}/{self.name or ''}"
+                organizer = self.organizer.key if self.organizer else ""
+                self._set(
+                    "id",
+                    generate_id(
+                        f"event:{organizer}/{fuzzy_key(self.start_date)}"
+                        f"/{key_text(self.name)}"
+                    ),
                 )
         return self
 
@@ -298,7 +310,7 @@ class Event(_ProceedingRecord, RelationshipHolder):
         return self
 
 
-class MotionResult(str, Enum):
+class MotionResult(CivicEnum):
     PASS = "pass"
     FAIL = "fail"
 
@@ -322,7 +334,7 @@ class Motion(_ProceedingRecord):
     text: str | None = None
     identifier: str | None = Field(default=None, description="e.g. a motion number.")
     classification: str | None = None
-    date: datetime | None = None
+    date: CivicDateTime | None = None
     requirement: str | None = Field(
         default=None, description="Vote needed to pass, e.g. 'majority'."
     )
@@ -341,7 +353,7 @@ class Motion(_ProceedingRecord):
         return self
 
 
-class VoteOption(str, Enum):
+class VoteOption(CivicEnum):
     YES = "yes"
     NO = "no"
     ABSTAIN = "abstain"
@@ -380,8 +392,8 @@ class VoteEvent(_ProceedingRecord):
     motion_id: UUID | None = Field(default=None, description="id of the Motion.")
     identifier: str | None = None
     classification: str | None = None
-    start_date: datetime | None = None
-    end_date: datetime | None = None
+    start_date: CivicDateTime | None = None
+    end_date: CivicDateTime | None = None
     result: MotionResult | str | None = _open_code_list("e.g. pass, fail.")
     counts: list[Count] = Field(default_factory=list)
 
@@ -406,7 +418,7 @@ class Vote(CivicModel, AppMapping):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from vote_event_id and voter_id; random when the voter is unknown. Derived when omitted.",
+        description="UUID5 derived from vote_event_id and voter_id; random when the voter is unknown. Derived when omitted, checked when given and the voter is known.",
     )
     vote_event_id: UUID = Field(description="id of the VoteEvent.")
     voter_id: UUID | None = Field(
@@ -423,23 +435,25 @@ class Vote(CivicModel, AppMapping):
     pair_id: UUID | None = Field(
         default=None, description="id of the Person this voter is paired with."
     )
-    identifiers: Identifiers | None = Field(
-        default=None,
+    identifiers: Identifiers = Field(
+        default_factory=Identifiers,
         description="Ids for this vote in other systems.",
     )
 
     @model_validator(mode="after")
     def derive_id(self) -> "Vote":
-        if self.id is None:
-            self.id = (
-                generate_id(f"vote:{self.vote_event_id}/{self.voter_id}")
-                if self.voter_id is not None
-                else uuid4()
+        if self.voter_id is not None:
+            self._settle_id(
+                generate_id(
+                    f"vote:{key_link(self.vote_event_id)}/{key_link(self.voter_id)}"
+                )
             )
+        elif self.id is None:
+            self._set("id", uuid4())
         return self
 
 
-class SpeechType(str, Enum):
+class SpeechType(CivicEnum):
     SPEECH = "speech"
     QUESTION = "question"
     ANSWER = "answer"
@@ -464,9 +478,9 @@ class Speech(_ProceedingRecord):
         default=None, description="id of the Person addressed."
     )
     text: str | None = None
-    audio: HttpUrl | None = None
-    video: HttpUrl | None = None
-    date: datetime | None = None
+    audio: WebUrl | None = None
+    video: WebUrl | None = None
+    date: CivicDateTime | None = None
     title: str | None = None
     type: SpeechType | str | None = _open_code_list(
         "e.g. speech, question, answer, scene, narrative, summary, other."

@@ -500,7 +500,7 @@ class GeneratePipeline:
                 seed = infer_jurisdiction_seed(
                     ocdid=self.division.ocdid,
                     lsad_code=find_identifier(
-                        self.division.identifiers, "lsad"
+                        self.division.identifiers, "lsad", "census"
                     ),
                 )
                 if seed.has_jurisdiction:

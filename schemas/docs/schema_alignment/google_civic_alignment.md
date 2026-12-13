@@ -111,7 +111,7 @@ describes election offices as `AdministrativeBody`, returned by
 | Levels | An office carries `levels`. A Post has no level of its own; its level is its Organization's Jurisdiction's `administrative_level`. |
 | Seats | One office can stand for several seats: an at-large office lists every official holding it. Here that is several Posts, or one Post with `maximum_memberships` above 1. |
 | Only in the API | `roles`, a fixed vocabulary (`headOfState`, `headOfGovernment`, `deputyHeadOfGovernment`, `governmentOfficer`, `executiveCouncil`, `legislatorUpperBody`, `legislatorLowerBody`, `highestCourtJudge`, `judge`, `schoolBoard`, `specialPurposeOfficer`, `otherRole`). A Post's `role` is free text. |
-| Only here | `organization_id`, `classification` (district or at-large), `selection` (elected or appointed), `is_partisan`, `maximum_memberships`, `term`, `concurrent`, validity dates |
+| Only here | `organization_id`, `classification` (district or at-large), `selection` (elected, appointed, or another value), `is_partisan`, `maximum_memberships`, `term`, `concurrent`, validity dates |
 
 ### Person and Membership ↔ `Official`
 

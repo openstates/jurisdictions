@@ -11,7 +11,7 @@ Reference: https://developers.google.com/civic-information
 from enum import Enum, IntEnum
 from typing import Annotated, Any
 
-from pydantic import BeforeValidator, ConfigDict, Field, PlainSerializer
+from pydantic import BeforeValidator, ConfigDict, Field, PlainSerializer, WithJsonSchema
 
 from civic_schemas.shared.base import CivicModel
 
@@ -48,10 +48,21 @@ class AdministrativeLevel(IntEnum):
 
     @classmethod
     def from_civic_name(cls, civic_name: str) -> "AdministrativeLevel":
+        """The level for a Civic name, ignoring case, spaces, ``-``, and ``_``.
+
+        ``administrativeArea1``, ``administrative_area_1``, and
+        ``ADMINISTRATIVE-AREA-1`` all give ``ADMINISTRATIVE_AREA_1``.
+        """
+        wanted = _squash(civic_name)
         for level, definition in ADMINISTRATIVE_LEVELS.items():
-            if definition.civic_name == civic_name:
+            if wanted in (_squash(definition.civic_name), _squash(level.name)):
                 return level
-        raise ValueError(f"Unknown administrative level {civic_name!r}")
+        names = ", ".join(definition.civic_name for definition in ADMINISTRATIVE_LEVELS.values())
+        raise ValueError(f"Unknown administrative level {civic_name!r}; use one of {names}")
+
+
+def _squash(text: str) -> str:
+    return "".join(char for char in text.casefold() if char.isalnum())
 
 
 class AdministrativeLevelDefinition(CivicModel):
@@ -135,6 +146,9 @@ AdministrativeLevelName = Annotated[
     AdministrativeLevel,
     BeforeValidator(_level_from_civic_name),
     PlainSerializer(lambda level: level.civic_name, return_type=str),
+    WithJsonSchema(
+        {"type": "string", "enum": [definition.civic_name for definition in ADMINISTRATIVE_LEVELS.values()]}
+    ),
 ]
 
 

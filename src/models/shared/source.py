@@ -1,19 +1,34 @@
 """Provenance as this pipeline writes it.
 
-Unknown keys are rejected, and every source in a record's sourcing must be
+Unknown keys are rejected, every source names its URL and one of the
+package's source types, and every source in a record's sourcing must be
 cited by at least one field.
 """
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import ConfigDict, model_validator
+from pydantic import (
+    BeforeValidator,
+    ConfigDict,
+    FileUrl,
+    FtpUrl,
+    HttpUrl,
+    model_validator,
+)
 
 from civic_schemas.shared import source
+from civic_schemas.shared.source import SourceType
+from civic_schemas.shared.url import add_https
 from src.models.shared.fields import narrowed
 
 
 class Source(source.Source):
     model_config = ConfigDict(extra="forbid")
+
+    source_type: SourceType = narrowed(source.Source, "source_type")
+    source_url: Annotated[
+        HttpUrl | FtpUrl | FileUrl, BeforeValidator(add_https)
+    ] = narrowed(source.Source, "source_url")
 
 
 class Sourcing(source.Sourcing):

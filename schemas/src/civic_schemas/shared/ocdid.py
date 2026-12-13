@@ -4,9 +4,19 @@ Validates Division and Jurisdiction OCD ID strings, and parses a Division OCD
 ID into its parts (state, county, place, and so on), following OCDEP 2.
 """
 
-from typing import Annotated, Literal
+import unicodedata
+from typing import Annotated, Any, Literal
+from uuid import UUID
 
-from pydantic import AfterValidator, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    PlainValidator,
+    WithJsonSchema,
+    model_validator,
+)
 
 from civic_schemas.errors import OCDIdParsingError
 from civic_schemas.shared.base import CivicModel
@@ -55,17 +65,12 @@ def validate_ocdid(value: str) -> str:
         raise ValueError(
             "OCD ID must start with 'ocd-division/' or 'ocd-jurisdiction/'"
         )
-    if not value.count("/") >= 2:
-        _, _, country_segment = value.partition("/")
-        if not (
-            country_segment.startswith("country:")
-            and country_segment.removeprefix("country:")
-        ):
-            raise ValueError(
-                "OCD ID must have at least two segments (e.g., 'ocd-division/country:us/state:wa')"
-            )
     prefix, _, body = value.partition("/")
     segments = body.split("/")
+    if not (segments[0].startswith("country:") and segments[0].removeprefix("country:")):
+        raise ValueError(
+            "OCD ID must start with its country segment, e.g. 'ocd-division/country:us/state:wa'"
+        )
     if prefix == "ocd-jurisdiction" and len(segments) > 1 and ":" not in segments[-1]:
         classification = segments.pop()
         if not _is_segment_type(classification):
@@ -87,8 +92,68 @@ def validate_ocdid(value: str) -> str:
     return value
 
 
-OCDIdStr = Annotated[str, AfterValidator(validate_ocdid)]
+def clean_ocdid(value: Any) -> Any:
+    """An OCD ID in its canonical form: trimmed, NFC, lowercase, no trailing ``/``.
+
+    OCD IDs are lowercase, so this changes only how an ID is written, never
+    which ID it is.
+    """
+    if not isinstance(value, str):
+        return value
+    return unicodedata.normalize("NFC", value.strip()).rstrip("/").lower()
+
+
+#: JSON Schema pattern for an OCD ID; the validator checks each segment's characters.
+OCDID_PATTERN = r"^ocd-(division|jurisdiction)/country:[^/:]+(/[^/:]+(:[^/:]+)?)*$"
+
+OCDIdStr = Annotated[
+    str,
+    BeforeValidator(clean_ocdid),
+    AfterValidator(validate_ocdid),
+    WithJsonSchema({"type": "string", "pattern": OCDID_PATTERN}),
+]
 OCDIdType = Literal["ocd-division", "ocd-jurisdiction"]
+
+_REF_SCHEMA = {
+    "anyOf": [
+        {"type": "string", "pattern": OCDID_PATTERN},
+        {"type": "string", "format": "uuid"},
+    ]
+}
+
+
+def _reference(prefix: str):
+    def validate(value: Any) -> str | UUID:
+        if isinstance(value, UUID):
+            return value
+        if isinstance(value, str):
+            text = value.strip()
+            if text.lower().startswith("ocd-"):
+                ocdid = validate_ocdid(clean_ocdid(text))
+                if get_ocdid_type(ocdid) != prefix:
+                    raise ValueError(f"must use the {prefix!r} prefix, not {ocdid!r}")
+                return ocdid
+            try:
+                return UUID(text)
+            except ValueError:
+                pass
+        raise ValueError(
+            f"must be an OCD ID ('{prefix}/country:...') or a UUID, not {value!r}"
+        )
+
+    return validate
+
+
+#: A link to a Division: its OCD ID, or its id (a UUID) when it has none.
+DivisionRef = Annotated[
+    str | UUID, PlainValidator(_reference("ocd-division")), WithJsonSchema(_REF_SCHEMA)
+]
+#: A link to a Jurisdiction: its OCD ID, or its id (a UUID) when it has none.
+JurisdictionRef = Annotated[
+    str | UUID,
+    PlainValidator(_reference("ocd-jurisdiction")),
+    WithJsonSchema(_REF_SCHEMA),
+]
 
 
 def get_ocdid_type(raw_ocdid: OCDIdStr) -> OCDIdType:
@@ -170,7 +235,7 @@ class OCDIdParsed(CivicModel):
     @classmethod
     def parse_ocdid(cls, raw_ocdid: str) -> "OCDIdParsed":
         try:
-            valid_ocdid = validate_ocdid(raw_ocdid)
+            valid_ocdid = validate_ocdid(clean_ocdid(raw_ocdid))
             if valid_ocdid.startswith("ocd-jurisdiction/"):
                 # Ensure the raw OCD ID is valid
 
@@ -183,7 +248,11 @@ class OCDIdParsed(CivicModel):
                 ocdid_dict = ocdid_parser(valid_ocdid)
                 # For division OCD IDs, the base is the same as the raw OCD ID
                 base_ocdid = valid_ocdid
-            return cls(**ocdid_dict, base_ocdid=base_ocdid, raw_ocdid=raw_ocdid)
+            # Segment names that are also this model's own fields stay
+            # reachable through get_segments().
+            reserved = {"type", "base_ocdid", "raw_ocdid"}
+            parts = {key: value for key, value in ocdid_dict.items() if key not in reserved}
+            return cls(**parts, base_ocdid=base_ocdid, raw_ocdid=valid_ocdid)
         except Exception as error:
             raise OCDIdParsingError(error) from error
 

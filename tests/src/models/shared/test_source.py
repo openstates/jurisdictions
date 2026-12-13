@@ -39,3 +39,16 @@ def test_pipeline_sourcing_rejects_unknown_fields_on_a_source() -> None:
 def test_pipeline_sourcing_rejects_a_source_no_field_cites() -> None:
     with pytest.raises(ValidationError, match="are not cited by any field"):
         Sourcing.model_validate({"sources": {"census": CENSUS}, "fields": {}})
+
+
+@pytest.mark.parametrize("field", ["source_url", "source_type"])
+def test_pipeline_source_requires_a_url_and_type(field) -> None:
+    values = {**CENSUS, "source_description": "Downloaded from the Census site."}
+    del values[field]
+    with pytest.raises(ValidationError, match=field):
+        Source.model_validate(values)
+
+
+def test_pipeline_source_type_is_one_of_the_package_types() -> None:
+    with pytest.raises(ValidationError, match="source_type"):
+        Source.model_validate({**CENSUS, "source_type": "crowdsourced"})

@@ -18,32 +18,38 @@ https://pages.nist.gov/ElectionResultsReporting/
 
 import datetime as dt
 from enum import Enum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, model_validator
 
-from civic_schemas.ids import generate_id
-from civic_schemas.shared.base import CivicModel
-from civic_schemas.shared.ocdid import OCDIdStr, get_ocdid_type
+from civic_schemas.ids import generate_id, key_link, key_text, key_time
+from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
+from civic_schemas.shared.dates import CivicDateTime
+from civic_schemas.shared.ocdid import DivisionRef
 from civic_schemas.shared.record import Record
 
 
-def _division_ocdid(value: str | UUID | None) -> str | UUID | None:
-    if isinstance(value, str) and get_ocdid_type(value) != "ocd-division":
-        raise ValueError("division_id must use the 'ocd-division' prefix")
-    return value
+def _code(value: Any) -> str:
+    """An open-list value as text: an Enum's value, or the string as given."""
+    if value is None:
+        return ""
+    return str(value.value) if isinstance(value, Enum) else str(value)
 
 
 class _ElectionRecord(Record):
-    """Fields shared by election records."""
+    """Fields shared by election records.
 
-    accurate_asof: dt.datetime | None = Field(
+    The lists of kinds and statuses (ElectionType, VoteVariation, and so on)
+    follow NIST and also accept other values, stored as given.
+    """
+
+    accurate_asof: CivicDateTime | None = Field(
         default=None, description="When the record was known to be accurate."
     )
 
 
-class ElectionType(str, Enum):
+class ElectionType(CivicEnum):
     """Kind of election (NIST ElectionType)."""
 
     GENERAL = "general"
@@ -61,18 +67,19 @@ class Election(_ElectionRecord):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from division_id, date, and name. Derived when omitted.",
+        description="UUID5 derived from division_id, date, and name. Derived when omitted, checked when given.",
     )
-    name: str = Field(description="e.g. '2025 General Election'.")
-    classification: ElectionType | None = Field(
-        default=None, description="Kind of election, e.g. general, primary, runoff."
+    name: NonEmptyStr = Field(description="e.g. '2025 General Election'.")
+    classification: ElectionType | str | None = Field(
+        default=None,
+        union_mode="left_to_right", description="Kind of election, e.g. general, primary, runoff."
     )
     date: dt.date = Field(description="Election day: the last day of voting.")
     start_date: dt.date | None = Field(
         default=None,
         description="First day of voting, e.g. when early or mail voting opens. None when voting is on election day only.",
     )
-    division_id: OCDIdStr | UUID | None = Field(
+    division_id: DivisionRef | None = Field(
         default=None,
         description="The broadest Division the election covers, e.g. the state: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
@@ -81,20 +88,20 @@ class Election(_ElectionRecord):
         description="id of the Organization that administers the election, e.g. a county elections office.",
     )
 
-    _check_division = field_validator("division_id")(_division_ocdid)
-
     @model_validator(mode="after")
     def derive_id(self) -> "Election":
         if self.start_date is not None and self.start_date > self.date:
             raise ValueError("start_date cannot be after the election date")
-        if self.id is None:
-            self.id = generate_id(
-                f"election:{self.division_id or ''}/{self.date.isoformat()}/{self.name}"
+        self._settle_id(
+            generate_id(
+                f"election:{key_link(self.division_id)}/{self.date.isoformat()}"
+                f"/{key_text(self.name)}"
             )
+        )
         return self
 
 
-class VoteVariation(str, Enum):
+class VoteVariation(CivicEnum):
     """How votes are cast and counted in a contest (NIST VoteVariation)."""
 
     PLURALITY = "plurality"
@@ -110,7 +117,7 @@ class VoteVariation(str, Enum):
     OTHER = "other"
 
 
-class BallotMeasureType(str, Enum):
+class BallotMeasureType(CivicEnum):
     """Kind of ballot measure (NIST BallotMeasureType)."""
 
     BALLOT_MEASURE = "ballot-measure"
@@ -125,11 +132,11 @@ class _ContestBase(_ElectionRecord):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from election_id and name. Derived when omitted.",
+        description="UUID5 derived from election_id and name. Derived when omitted, checked when given.",
     )
-    name: str = Field(description="Name as it appears on the ballot.")
+    name: NonEmptyStr = Field(description="Name as it appears on the ballot.")
     election_id: UUID = Field(description="id of the Election the contest is part of.")
-    division_id: OCDIdStr | UUID | None = Field(
+    division_id: DivisionRef | None = Field(
         default=None,
         description="The Division voting in the contest, within the Election's division: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
@@ -145,17 +152,17 @@ class _ContestBase(_ElectionRecord):
     sequence_order: int | None = Field(
         default=None, ge=0, description="Position of the contest on the ballot."
     )
-    vote_variation: VoteVariation | None = Field(
+    vote_variation: VoteVariation | str | None = Field(
         default=None,
+        union_mode="left_to_right",
         description="How votes are cast and counted, e.g. plurality, majority, rcv.",
     )
 
-    _check_division = field_validator("division_id")(_division_ocdid)
-
     @model_validator(mode="after")
     def derive_id(self):
-        if self.id is None:
-            self.id = generate_id(f"contest:{self.election_id}/{self.name}")
+        self._settle_id(
+            generate_id(f"contest:{key_link(self.election_id)}/{key_text(self.name)}")
+        )
         return self
 
 
@@ -174,7 +181,7 @@ class CandidateContest(_ContestBase):
 
     contest_type: Literal["candidate"] = "candidate"
     posts: list[ContestPost] = Field(
-        min_length=1, description="The Posts this contest fills."
+        default_factory=list, description="The Posts this contest fills."
     )
     primary_party_ids: list[UUID] = Field(
         default_factory=list,
@@ -201,7 +208,8 @@ class BallotMeasureContest(_ContestBase):
 
     contest_type: Literal["ballot_measure"] = "ballot_measure"
     options: list[str] = Field(
-        min_length=2, description="Choices on the ballot, e.g. ['yes', 'no']."
+        default_factory=list,
+        description="Choices on the ballot, e.g. ['yes', 'no']. Empty when not yet known; never a single choice.",
     )
     description: str | None = Field(default=None, description="Text of the measure.")
     summary_text: str | None = Field(
@@ -210,10 +218,20 @@ class BallotMeasureContest(_ContestBase):
     passage_threshold: str | None = Field(
         default=None, description="Vote needed to pass, e.g. 'two-thirds'."
     )
-    classification: BallotMeasureType | None = Field(
+    classification: BallotMeasureType | str | None = Field(
         default=None,
+        union_mode="left_to_right",
         description="Kind of measure, e.g. initiative, referendum, recall.",
     )
+
+    @model_validator(mode="after")
+    def check_options(self) -> "BallotMeasureContest":
+        if len(self.options) == 1:
+            raise ValueError(
+                "A ballot measure's options list two or more choices, or none when "
+                "they are not yet known"
+            )
+        return self
 
 
 class RetentionContest(BallotMeasureContest):
@@ -221,8 +239,9 @@ class RetentionContest(BallotMeasureContest):
     """
 
     contest_type: Literal["retention"] = "retention"  # type: ignore[assignment]
-    membership_id: UUID = Field(
-        description="id of the Membership (the officeholder's term) being decided."
+    membership_id: UUID | None = Field(
+        default=None,
+        description="id of the Membership (the officeholder's term) being decided.",
     )
 
 
@@ -238,7 +257,7 @@ class PartyContest(_ContestBase):
     """
 
     contest_type: Literal["party"] = "party"
-    parties: list[ContestParty] = Field(min_length=1)
+    parties: list[ContestParty] = Field(default_factory=list)
 
 
 #: Any contest, loaded by its ``contest_type``.
@@ -248,7 +267,7 @@ Contest = Annotated[
 ]
 
 
-class PreElectionStatus(str, Enum):
+class PreElectionStatus(CivicEnum):
     """A candidacy's status before the vote (NIST CandidatePreElectionStatus, plus write-in)."""
 
     FILED = "filed"
@@ -268,20 +287,21 @@ class Candidacy(_ElectionRecord):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from contest_id, post_id, and person_id. Derived when omitted.",
+        description="UUID5 derived from contest_id, post_id, and person_id. Derived when omitted, checked when given.",
     )
     person_id: UUID = Field(description="id of the Person running.")
-    ballot_name: str = Field(
+    ballot_name: NonEmptyStr = Field(
         description="Name as printed on the ballot, which may differ from the Person's name."
     )
     contest_id: UUID = Field(description="id of the CandidateContest.")
-    post_id: UUID = Field(description="id of the Post sought.")
+    post_id: UUID | None = Field(default=None, description="id of the Post sought.")
     party_id: UUID | None = Field(
         default=None, description="id of the party Organization."
     )
     filed_date: dt.date | None = None
-    pre_election_status: PreElectionStatus | None = Field(
+    pre_election_status: PreElectionStatus | str | None = Field(
         default=None,
+        union_mode="left_to_right",
         description="Status before the vote: filed, qualified, withdrawn, or write-in.",
     )
     is_incumbent: bool | None = None
@@ -292,14 +312,16 @@ class Candidacy(_ElectionRecord):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Candidacy":
-        if self.id is None:
-            self.id = generate_id(
-                f"candidacy:{self.contest_id}/{self.post_id}/{self.person_id}"
+        self._settle_id(
+            generate_id(
+                f"candidacy:{key_link(self.contest_id)}/{key_link(self.post_id)}"
+                f"/{key_link(self.person_id)}"
             )
+        )
         return self
 
 
-class ResultsStatus(str, Enum):
+class ResultsStatus(CivicEnum):
     """How final a set of results is (NIST ResultsStatus)."""
 
     PRE_ELECTION = "pre-election"
@@ -310,7 +332,7 @@ class ResultsStatus(str, Enum):
     CERTIFIED = "certified"
 
 
-class CountType(str, Enum):
+class CountType(CivicEnum):
     """How a set of votes was cast or counted (NIST CountItemType).
 
     OpenElections columns map to: ``votes`` → total, ``election_day`` →
@@ -332,7 +354,7 @@ class CountType(str, Enum):
     OTHER = "other"
 
 
-class CandidatePostElectionStatus(str, Enum):
+class CandidatePostElectionStatus(CivicEnum):
     """A selection's outcome (NIST CandidatePostElectionStatus)."""
 
     WINNER = "winner"
@@ -345,7 +367,7 @@ class CandidatePostElectionStatus(str, Enum):
 class VoteCount(CivicModel):
     """Votes of one type for one selection (NIST VoteCounts)."""
 
-    type: CountType = Field(default=CountType.TOTAL)
+    type: CountType | str = Field(default=CountType.TOTAL, union_mode="left_to_right")
     count: int = Field(ge=0)
     is_suppressed_for_privacy: bool = Field(
         default=False,
@@ -384,8 +406,9 @@ class SelectionResult(CivicModel):
         default=None, ge=0, description="Position of the selection on the ballot."
     )
     vote_counts: list[VoteCount] = Field(default_factory=list)
-    post_election_status: CandidatePostElectionStatus | None = Field(
-        default=None, description="Outcome for this selection, e.g. winner."
+    post_election_status: CandidatePostElectionStatus | str | None = Field(
+        default=None,
+        union_mode="left_to_right", description="Outcome for this selection, e.g. winner."
     )
 
     @model_validator(mode="after")
@@ -403,7 +426,7 @@ class SelectionResult(CivicModel):
         keys = [(count.type, count.round) for count in self.vote_counts]
         repeated = sorted(
             {
-                f"{count_type.value}" + (f" round {rnd}" if rnd else "")
+                _code(count_type) + (f" round {rnd}" if rnd else "")
                 for count_type, rnd in keys
                 if keys.count((count_type, rnd)) > 1
             }
@@ -426,15 +449,19 @@ class ContestResult(_ElectionRecord):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from contest_id, division_id, status, and reported_at. Derived when omitted.",
+        description="UUID5 derived from contest_id, division_id, status, and reported_at (in UTC, to the second). Derived when omitted, checked when given.",
     )
     contest_id: UUID = Field(description="id of the Contest.")
-    division_id: OCDIdStr | UUID | None = Field(
+    division_id: DivisionRef | None = Field(
         default=None,
         description="The reporting unit: the Division these counts cover, e.g. a precinct, county, or the contest's whole division. Its OCD ID (recommended), or its id when it has no OCD ID.",
     )
-    status: ResultsStatus = Field(default=ResultsStatus.UNOFFICIAL_PARTIAL)
-    reported_at: dt.datetime | None = Field(
+    status: ResultsStatus | str | None = Field(
+        default=None,
+        union_mode="left_to_right",
+        description="How final the results are, e.g. unofficial-partial or certified. None when not reported.",
+    )
+    reported_at: CivicDateTime | None = Field(
         default=None, description="When these results were published."
     )
     sub_units_reported: int | None = Field(
@@ -457,8 +484,6 @@ class ContestResult(_ElectionRecord):
     )
     selections: list[SelectionResult] = Field(default_factory=list)
 
-    _check_division = field_validator("division_id")(_division_ocdid)
-
     @model_validator(mode="after")
     def check_sub_units(self) -> "ContestResult":
         if (
@@ -471,9 +496,10 @@ class ContestResult(_ElectionRecord):
 
     @model_validator(mode="after")
     def derive_id(self) -> "ContestResult":
-        if self.id is None:
-            reported = self.reported_at.isoformat() if self.reported_at else ""
-            self.id = generate_id(
-                f"result:{self.contest_id}/{self.division_id or ''}/{self.status.value}/{reported}"
+        self._settle_id(
+            generate_id(
+                f"result:{key_link(self.contest_id)}/{key_link(self.division_id)}"
+                f"/{key_text(_code(self.status))}/{key_time(self.reported_at)}"
             )
+        )
         return self

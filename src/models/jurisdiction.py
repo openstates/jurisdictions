@@ -8,6 +8,7 @@ import yaml
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import jurisdiction
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
 from src.models.organization import Organization
@@ -17,6 +18,7 @@ from src.models.shared.identifiers import Identifiers
 from src.models.shared.record import (
     FORBID_EXTRA,
     PipelineRecord,
+    created_at_field,
     identifiers_field,
     reviews_field,
     sourcing_field,
@@ -44,13 +46,20 @@ class JurisdictionMetadata(jurisdiction.JurisdictionMetadata):
 class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     """A Jurisdiction as this pipeline writes it.
 
-    Its sourcing may cite only the identifiers and relationships it has; each
-    Organization is cited in its own sourcing.
+    It requires an ocdid, classification, accurate_asof, and created_at.
+    An organization's parent_id must name another organization of this
+    Jurisdiction. Its sourcing may cite only the identifiers and
+    relationships it has; each Organization is cited in its own sourcing.
     """
 
     model_config = FORBID_EXTRA
 
     ocdid: OCDIdStr = narrowed(jurisdiction.Jurisdiction, "ocdid")
+    classification: jurisdiction.ClassificationEnum = narrowed(
+        jurisdiction.Jurisdiction, "classification"
+    )
+    accurate_asof: CivicDateTime = narrowed(jurisdiction.Jurisdiction, "accurate_asof")
+    created_at: CivicDateTime = created_at_field()
     updated_at: datetime = updated_at_field()
     contact_details: list[ContactDetail] = narrowed(
         jurisdiction.Jurisdiction, "contact_details", default_factory=list
@@ -67,6 +76,17 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     )
     sourcing: Sourcing = sourcing_field()
     reviews: list[Review] = reviews_field()
+
+    @model_validator(mode="after")
+    def check_parents(self) -> "Jurisdiction":
+        ids = {organization.id for organization in self.organizations}
+        for organization in self.organizations:
+            if organization.parent_id is not None and organization.parent_id not in ids:
+                raise ValueError(
+                    f"Organization {organization.name!r} has a parent_id that is "
+                    "not an organization of this jurisdiction"
+                )
+        return self
 
     @model_validator(mode="after")
     def check_citations(self) -> "Jurisdiction":

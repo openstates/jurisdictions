@@ -8,6 +8,7 @@ import yaml
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import division
+from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import find_identifier
 from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
@@ -16,6 +17,7 @@ from src.models.shared.identifiers import Identifiers
 from src.models.shared.record import (
     FORBID_EXTRA,
     PipelineRecord,
+    created_at_field,
     identifiers_field,
     reviews_field,
     sourcing_field,
@@ -66,7 +68,8 @@ class DivisionMetadata(division.DivisionMetadata):
 class Division(PipelineRecord, division.Division):
     """A Division as this pipeline writes it.
 
-    A Division file holds geometry from a single Census series: its
+    It requires an ocdid, country, accurate_asof, and created_at. A
+    Division file holds geometry from a single Census series: its
     geometries are parts of one boundary and share one validity window.
     Boundary history is kept by versioning files across runs, not on the
     record.
@@ -75,6 +78,9 @@ class Division(PipelineRecord, division.Division):
     model_config = FORBID_EXTRA
 
     ocdid: OCDIdStr = narrowed(division.Division, "ocdid")
+    country: str = narrowed(division.Division, "country")
+    accurate_asof: CivicDateTime = narrowed(division.Division, "accurate_asof")
+    created_at: CivicDateTime = created_at_field()
     updated_at: datetime = updated_at_field()
     geometries: list[Geometry] = narrowed(
         division.Division, "geometries", default_factory=list
@@ -133,7 +139,7 @@ class Division(PipelineRecord, division.Division):
             raise ValueError("Failed to load division. Check filepath") from error
 
     def dump_division(self, base_dir: str | Path = PROJECT_PATH):
-        geoid = find_identifier(self.identifiers, "geoid")
+        geoid = find_identifier(self.identifiers, "geoid", "census")
         if not geoid:
             raise ValueError(
                 "A census geoid identifier is required to store a division object."

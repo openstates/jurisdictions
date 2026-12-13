@@ -127,3 +127,69 @@ def test_jurisdiction_rejects_sourcing_paths_it_does_not_have() -> None:
 
 def test_strict_jurisdiction_keeps_the_schema_field_order() -> None:
     assert list(Jurisdiction.model_fields) == list(schema.Jurisdiction.model_fields)
+
+
+@pytest.mark.parametrize("field", ["classification", "accurate_asof", "created_at"])
+def test_pipeline_jurisdiction_requires_fields_the_schema_leaves_optional(field) -> None:
+    data = _data()
+    del data[field]
+    with pytest.raises(ValidationError, match=field):
+        Jurisdiction.model_validate(data)
+
+
+def test_an_organization_parent_must_belong_to_the_jurisdiction() -> None:
+    with pytest.raises(ValidationError, match="parent_id"):
+        Jurisdiction.model_validate(
+            _data(
+                organizations=[
+                    {
+                        "created_at": ACCURATE_ASOF,
+                        "name": "Finance Committee",
+                        "parent_id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+                    }
+                ]
+            )
+        )
+
+
+def test_a_stale_id_is_kept_and_recorded_as_an_issue() -> None:
+    stale = "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60"
+    jurisdiction = Jurisdiction.model_validate(_data(id=stale))
+    assert str(jurisdiction.id) == stale
+    [review] = jurisdiction.reviews
+    assert review.code == "id_mismatch"
+    assert review.field == "id"
+    assert review.from_value == stale
+    assert review.to_value == str(schema.Jurisdiction(ocdid=SEATTLE, name="x").id)
+    assert review.reviewer == "openstates/jurisdictions"
+
+
+def test_a_recorded_mismatch_is_not_recorded_twice() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _data(id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60")
+    )
+    reloaded = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
+    assert len(reloaded.reviews) == 1
+
+
+def test_a_stale_post_id_is_recorded_on_its_organization() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _data(
+            organizations=[
+                {
+                    "created_at": ACCURATE_ASOF,
+                    "name": "Seattle City Council",
+                    "posts": [
+                        {
+                            "id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+                            "label": "Position 8",
+                            "classification": "at_large",
+                        }
+                    ],
+                }
+            ]
+        )
+    )
+    [council] = jurisdiction.organizations
+    [review] = council.reviews
+    assert review.field == "posts.0.id"

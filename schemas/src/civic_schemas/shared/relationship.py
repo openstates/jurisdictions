@@ -15,11 +15,12 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
-from civic_schemas.ids import generate_id
-from civic_schemas.shared.base import CivicModel
+from civic_schemas.ids import generate_id, key_link, key_time
+from civic_schemas.shared.base import CivicEnum, CivicModel
+from civic_schemas.shared.dates import CivicDateTime
 
 
-class RelationshipType(str, Enum):
+class RelationshipType(CivicEnum):
     """The target's role toward the record that holds the relationship.
 
     The spatial types compare two Divisions' areas and are recorded only on
@@ -88,7 +89,7 @@ SPATIAL_ROLES = frozenset(
 )
 
 
-class TargetModel(str, Enum):
+class TargetModel(CivicEnum):
     """The ``civic_schemas`` models a relationship can target: every model with an ``id``.
 
     Each value is the model's class name.
@@ -124,10 +125,31 @@ def target_model_name(model: type) -> str:
     raise ValueError(f"{model.__name__} is not a civic_schemas model a relationship can target")
 
 
-def relationship_id(holder_id: UUID, relationship_type: str, target_id: UUID) -> UUID:
-    """UUID5 for a relationship, derived from its holder, type, and target."""
+def relationship_id(
+    holder_id: UUID | str,
+    relationship_type: str,
+    target_id: UUID | str,
+    valid_from: datetime | None = None,
+) -> UUID:
+    """UUID5 for a relationship, derived from its holder, type, target, and start.
 
-    return generate_id(f"{holder_id}/relationship:{relationship_type}:{target_id}")
+    ``valid_from`` is part of the key only when it is set, so a relationship
+    without one keeps the id it would have without the argument, and leaving
+    and rejoining give two relationships with different ids.
+    """
+    key = (
+        f"{key_link(holder_id)}/relationship:{_role_code(relationship_type)}"
+        f":{key_link(target_id)}"
+    )
+    if valid_from is not None:
+        key += f"@{key_time(valid_from)}"
+    return generate_id(key)
+
+
+def _role_code(relationship_type: Any) -> str:
+    if isinstance(relationship_type, Enum):
+        return str(relationship_type.value)
+    return str(relationship_type)
 
 
 class Relationship(CivicModel):
@@ -142,8 +164,13 @@ class Relationship(CivicModel):
     funds, or shapes it (``GOVERNMENT_ROLES``). On an Event: a host, sponsor,
     funder, speaker, attendee, invitee, or subject (``EVENT_ROLES``). On a
     Division: how its area compares with another Division's
-    (``SPATIAL_ROLES``); a spatial role always targets a Division, and only a
-    spatial role does.
+    (``SPATIAL_ROLES``). A spatial role always targets a Division; the only
+    other role that may target a Division is ``subject``, e.g. a
+    redistricting hearing about a ward.
+
+    The same role and target may appear more than once with different
+    ``valid_from`` dates, e.g. a city that left a council of governments and
+    later rejoined it.
 
     Stored only on the record it describes: the target's own record does not
     list it back. The type names the target's role, e.g. a council that is the
@@ -157,7 +184,7 @@ class Relationship(CivicModel):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from the holder's id, relationship_type, and target_id. Derived by the holder when omitted.",
+        description="UUID5 derived from the holder's id, relationship_type, target_id, and valid_from when it is set. Derived by the holder when omitted; an id that does not match is reported by the holder.",
     )
     relationship_type: RelationshipType = Field(
         description="The target's role toward the holder. See RelationshipType."
@@ -172,11 +199,11 @@ class Relationship(CivicModel):
         default=None,
         description="What the relationship covers, in plain text, e.g. 'Allocates the commission's annual funds.'",
     )
-    valid_from: datetime | None = Field(
+    valid_from: CivicDateTime | None = Field(
         default=None,
         description="Date the relationship began. None for an open-ended start.",
     )
-    valid_to: datetime | None = Field(
+    valid_to: CivicDateTime | None = Field(
         default=None, description="Date the relationship ended. None while active."
     )
 
@@ -196,9 +223,10 @@ class Relationship(CivicModel):
                 f"A {self.relationship_type.value!r} relationship compares two "
                 "areas and needs a Division target"
             )
-        if division and not spatial:
+        if division and not (spatial or self.relationship_type is RelationshipType.SUBJECT):
             raise ValueError(
-                "A Division target is only for spatial relationships: "
+                "A Division target is only for 'subject' and the spatial "
+                "relationships: "
                 + ", ".join(sorted(role.value for role in SPATIAL_ROLES))
             )
         if (
@@ -216,14 +244,20 @@ def link_relationships(
     *,
     name: str,
     allowed: frozenset[Enum],
-) -> None:
-    """Fill each relationship's id from its holder and check the list.
+    holder: CivicModel | None = None,
+) -> list[Relationship]:
+    """Return copies of ``relationships`` with ids filled from the holder, after checking the list.
 
-    A relationship may not target its holder. ``allowed`` is the set of roles
-    this kind of holder can record.
+    A relationship may not target its holder, and ``allowed`` is the set of
+    roles this kind of holder can record. A relationship whose id does not
+    match is passed to ``holder.on_nested_id_mismatch``, or raises
+    ``IdMismatchError`` when no holder is given. The given objects are not
+    changed.
     """
-    seen: set[tuple[Enum, UUID]] = set()
-    for relationship in relationships:
+    seen: set[tuple[Enum, UUID, Any]] = set()
+    linked: list[Relationship] = []
+    for index, given in enumerate(relationships):
+        relationship = given.model_copy()
         if relationship.relationship_type not in allowed:
             raise ValueError(
                 f"{name!r} cannot record a "
@@ -231,17 +265,26 @@ def link_relationships(
             )
         if relationship.target_id == holder_id:
             raise ValueError(f"{name!r} has a relationship with itself")
-        key = (relationship.relationship_type, relationship.target_id)
+        start = key_time(relationship.valid_from)
+        key = (relationship.relationship_type, relationship.target_id, start)
         if key in seen:
             raise ValueError(
                 f"{name!r} has more than one {relationship.relationship_type.value!r} "
                 f"relationship with {relationship.target_id}"
+                + (f" starting {start}" if start else "")
             )
         seen.add(key)
-        if relationship.id is None:
-            relationship.id = relationship_id(
-                holder_id, relationship.relationship_type.value, relationship.target_id
-            )
+        expected = relationship_id(
+            holder_id,
+            relationship.relationship_type,
+            relationship.target_id,
+            relationship.valid_from,
+        )
+        (holder or relationship)._settle_item_id(
+            relationship, expected, f"relationships.{index}"
+        )
+        linked.append(relationship)
+    return linked
 
 
 class RelationshipHolder(CivicModel):
@@ -256,9 +299,10 @@ class RelationshipHolder(CivicModel):
 
     Each relationship's id is filled from the holder's id, and the list is
     checked: every role is one the holder may record, no relationship
-    targets the holder, and no role and target repeat. This runs once the
-    holder has an id; a holder that derives its id in its own validator
-    calls ``link_own_relationships`` after deriving it.
+    targets the holder, and no role, target, and ``valid_from`` repeat. The
+    holder keeps copies, so a Relationship object passed in is not changed.
+    This runs once the holder has an id; a holder that derives its id in its
+    own validator calls ``link_own_relationships`` after deriving it.
 
     To record a role the package does not define, subclass ``Relationship``
     with a ``relationship_type`` that also accepts your own Enum, re-declare
@@ -280,14 +324,16 @@ class RelationshipHolder(CivicModel):
 
     def link_own_relationships(self) -> None:
         """Fill relationship ids from this record's id and check the list."""
-        link_relationships(
+        linked = link_relationships(
             self.relationships,  # type: ignore[attr-defined]
             self.id,  # type: ignore[attr-defined]
             name=getattr(self, "name", None)
             or getattr(self, "display_name", None)
             or str(getattr(self, "id", None)),
             allowed=type(self).relationship_roles,
+            holder=self,
         )
+        self._set("relationships", linked)
 
     @model_validator(mode="after")
     def link_identified_relationships(self) -> "RelationshipHolder":

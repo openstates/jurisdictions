@@ -29,3 +29,11 @@ def test_check_path_rejects_fields_a_pipeline_division_does_not_have() -> None:
 
     with pytest.raises(ValueError, match="my_app_color"):
         Review.model_validate({**VALUES, "field": "my_app_color"}).check_path(Division)
+
+
+@pytest.mark.parametrize("field", ["reviewer", "reviewer_type", "created_at"])
+def test_pipeline_review_requires_who_how_and_when(field) -> None:
+    values = dict(VALUES)
+    del values[field]
+    with pytest.raises(ValidationError, match=field):
+        Review.model_validate(values)

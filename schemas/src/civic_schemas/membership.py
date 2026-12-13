@@ -8,14 +8,13 @@ States role, so records exchange with those projects.
 Reference: https://www.popoloproject.com/specs/membership.html
 """
 
-from datetime import datetime
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from civic_schemas.ids import generate_id
+from civic_schemas.ids import generate_id, key_link
 from civic_schemas.shared.contact import ContactDetail, Link
-from civic_schemas.shared.dates import PartialDate
+from civic_schemas.shared.dates import CivicDateTime, PartialDate, partial_precedes
 from civic_schemas.shared.record import Record
 
 
@@ -28,7 +27,8 @@ def membership_id(
     """UUID5 for a membership, derived from who, where, and when it began."""
 
     return generate_id(
-        f"membership:{person_id}/{organization_id or ''}/{post_id or ''}/{valid_from or ''}"
+        f"membership:{key_link(person_id)}/{key_link(organization_id)}"
+        f"/{key_link(post_id)}/{valid_from or ''}"
     )
 
 
@@ -41,7 +41,7 @@ class Membership(Record):
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from person_id, organization_id, post_id, and valid_from. Derived when omitted.",
+        description="UUID5 derived from person_id, organization_id, post_id, and valid_from. Derived when omitted, checked when given.",
     )
     person_id: UUID = Field(description="id of the Person.")
     organization_id: UUID | None = Field(
@@ -73,7 +73,7 @@ class Membership(Record):
         description="Contact details that belong to the seat while held, e.g. a council office.",
     )
     links: list[Link] = Field(default_factory=list)
-    accurate_asof: datetime | None = Field(
+    accurate_asof: CivicDateTime | None = Field(
         default=None, description="When the record was known to be accurate."
     )
 
@@ -84,11 +84,12 @@ class Membership(Record):
         if (
             self.valid_from
             and self.valid_to
-            and self.valid_to < self.valid_from[: len(self.valid_to)]
+            and partial_precedes(self.valid_to, self.valid_from)
         ):
             raise ValueError("valid_to precedes valid_from")
-        if self.id is None:
-            self.id = membership_id(
+        self._settle_id(
+            membership_id(
                 self.person_id, self.organization_id, self.post_id, self.valid_from
             )
+        )
         return self

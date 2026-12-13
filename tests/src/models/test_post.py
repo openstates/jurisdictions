@@ -52,3 +52,8 @@ def test_pipeline_post_holds_pipeline_nested_models() -> None:
     assert type(seat.term) is Term
     assert type(seat.contact_details[0]) is ContactDetail
     assert type(seat.identifiers.get("office", authority="example")) is Identifier
+
+
+def test_pipeline_post_requires_a_classification() -> None:
+    with pytest.raises(ValidationError, match="classification"):
+        Post(label="Mayor")

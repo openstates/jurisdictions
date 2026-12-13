@@ -127,13 +127,12 @@ def test_jurisdiction_mutable_facts_do_not_change_uuid() -> None:
     assert ids == {generate_id(ocdid)}
 
 
-def test_jurisdiction_accepts_explicit_id() -> None:
-    explicit_id = uuid4()
-    jurisdiction = _build_jurisdiction(
-        "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-        id_value=explicit_id,
-    )
-    assert jurisdiction.id == explicit_id
+def test_jurisdiction_rejects_an_id_its_ocdid_does_not_give() -> None:
+    with pytest.raises(ValidationError, match="id does not match"):
+        _build_jurisdiction(
+            "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+            id_value=uuid4(),
+        )
 
 
 def test_jurisdiction_rejects_division_prefix() -> None:
@@ -143,7 +142,7 @@ def test_jurisdiction_rejects_division_prefix() -> None:
 
 def test_jurisdiction_rejects_mismatched_classification_suffix() -> None:
     with pytest.raises(
-        ValidationError, match="suffix must match the classification value"
+        ValidationError, match="must match the classification"
     ):
         Jurisdiction(
             accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
@@ -189,10 +188,8 @@ def test_jurisdiction_url_round_trips_exact_string() -> None:
 def test_jurisdiction_url_rejects_non_http_values() -> None:
     """HttpUrl validation replaces the previous unvalidated str."""
     for bad_url in [
-        "seattle.gov",
         "not a url",
         "ftp://files.seattle.gov/",
-        "",
     ]:
         with pytest.raises(ValidationError):
             Jurisdiction(
@@ -262,17 +259,14 @@ def test_jurisdiction_url_absence_does_not_change_uuid() -> None:
     assert without_url.id == with_url.id
 
 
-def test_jurisdiction_empty_url_is_rejected_not_coerced_to_none() -> None:
-    """An empty string is invalid input, not a synonym for "no website"."""
-    with pytest.raises(ValidationError):
-        Jurisdiction(
-            accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF,
-            ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-            name="Seattle City Government",
-            url="",
-            classification=ClassificationEnum.GOVERNMENT,
-            metadata={"urls": []},
-        )
+def test_jurisdiction_empty_url_is_read_as_none() -> None:
+    """A blank cell, as spreadsheets and CSV files write it, means no website."""
+    jurisdiction = Jurisdiction(
+        ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+        name="Seattle City Government",
+        url="",
+    )
+    assert jurisdiction.url is None
 
 
 def test_jurisdiction_metadata_fields_are_optional():
@@ -408,13 +402,12 @@ def test_organizations_get_ids_and_their_jurisdiction() -> None:
     assert committee.id == organization_id(_SEATTLE_JUR, "Finance Committee", council)
 
 
-def test_organization_parent_must_belong_to_the_jurisdiction() -> None:
-    with pytest.raises(ValidationError, match="parent_id"):
-        Jurisdiction.model_validate(
-            _jurisdiction_data(
-                organizations=[{"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(uuid4())}]
-            )
+def test_organization_parent_need_not_be_listed_in_the_jurisdiction() -> None:
+    Jurisdiction.model_validate(
+        _jurisdiction_data(
+            organizations=[{"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(uuid4())}]
         )
+    )
 
 
 def test_organization_from_another_jurisdiction_is_rejected() -> None:
@@ -439,7 +432,7 @@ def test_jurisdiction_cites_identifiers_by_authority_and_type() -> None:
         )
     )
 
-    assert jurisdiction.identifiers.get("gus_pid").value == "481234"
+    assert jurisdiction.identifiers.get("gus_pid", "census").value == "481234"
     dumped = jurisdiction.model_dump(mode="json")
     assert Jurisdiction.model_validate(dumped) == jurisdiction
 
@@ -490,9 +483,9 @@ def test_same_name_under_the_same_parent_is_rejected() -> None:
         _with_orgs([{"created_at": CREATED_AT, "name": "Finance Committee"}, {"created_at": CREATED_AT, "name": "Finance Committee"}])
 
 
-def test_top_level_organization_ids_are_unchanged() -> None:
+def test_top_level_organization_ids_use_the_jurisdiction_id_and_normalized_name() -> None:
     assert organization_id(_SEATTLE_JUR, "Seattle City Council") == generate_id(
-        f"{_SEATTLE_JUR}/organization:Seattle City Council"
+        f"{generate_id(_SEATTLE_JUR)}/organization:seattle city council"
     )
 
 
@@ -559,20 +552,20 @@ def test_organization_names_a_jurisdiction_without_an_ocdid_by_its_id() -> None:
     assert standalone.id == organization_id(str(own_id), "Seattle City Council")
 
 
-def test_organization_names_a_jurisdiction_with_an_ocdid_by_that_ocdid() -> None:
+def test_organization_may_name_a_jurisdiction_by_its_ocdid_or_its_id() -> None:
     jurisdiction = Jurisdiction.model_validate(_jurisdiction_data())
-    with pytest.raises(ValidationError, match="belongs to"):
-        Jurisdiction.model_validate(
-            _jurisdiction_data(
-                organizations=[
-                    {
-                        "created_at": CREATED_AT,
-                        "name": "Seattle City Council",
-                        "jurisdiction_id": str(jurisdiction.id),
-                    }
-                ]
-            )
+    by_id = Jurisdiction.model_validate(
+        _jurisdiction_data(
+            organizations=[
+                {
+                    "created_at": CREATED_AT,
+                    "name": "Seattle City Council",
+                    "jurisdiction_id": str(jurisdiction.id),
+                }
+            ]
         )
+    )
+    assert by_id.organizations[0].jurisdiction_id == jurisdiction.ocdid
 
 
 def test_organization_naming_another_jurisdictions_id_is_rejected() -> None:

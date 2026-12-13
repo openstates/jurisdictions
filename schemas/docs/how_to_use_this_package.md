@@ -56,7 +56,11 @@ another civic data repository.
 - `authority` names who issued the id; `id_type` names which of their ids it
   is. Use a slug for your own application as the authority.
 - `value` is always a string, so leading zeros survive.
-- Look one up with `record.identifiers.get("agency", authority="my_app")`.
+- `identifiers` is an empty list by default and keeps entries in the order
+  given. A single entry may be given without a list.
+- Look one up with `record.identifiers.get("agency", authority="my_app")`,
+  or every entry of that kind with `get_all`. The authority is required, so a
+  lookup never matches another authority's id of the same name.
 
 `identifiers` and stable record ids both map your records to other sources.
 `identifiers` holds the ids other systems give a record. The record's own `id`
@@ -118,7 +122,16 @@ building the record again next year gives the same `id` it has today.
 #### What each id is built from
 
 An `id` is a UUID5: `civic_schemas.ids.generate_id(key)`, a one-way hash of a
-text key. The same key always gives the same `id`.
+text key. The same key always gives the same `id`. Key fields are normalized
+first, so values written differently give the same `id`:
+
+- names and labels are compared in Unicode NFC, ignoring case, surrounding
+  whitespace, and repeated spaces (`"City Council"`, `" city  council"`);
+- times are compared in UTC, to the second, so `2026-03-04T06:00:00-08:00`
+  and `2026-03-04T14:00:00Z` are the same start;
+- a link by OCD ID and a link by `id` give the same key, so an Organization
+  whose `jurisdiction_id` is Seattle's OCD ID gets the same `id` as one whose
+  `jurisdiction_id` is Seattle's `id`.
 
 | Record | Key fields |
 |---|---|
@@ -134,35 +147,76 @@ text key. The same key always gives the same `id`.
 | ContestResult | `contest_id`, `division_id`, `status`, `reported_at` |
 | Event | the organizer, `start_date`, `name` |
 | Vote | `vote_event_id`, `voter_id` |
-| Relationship | the holder's `id`, `relationship_type`, the target |
+| Relationship | the holder's `id`, `relationship_type`, the target, and `valid_from` when it is set |
 
 Stable `id`s are automatically generated when you leave out the `id` field.
 Some are generated only once the record's parent is known:
 
 - An Organization's, once it has a `jurisdiction_id` or is placed in a
   Jurisdiction's `organizations`. Without either, it has no `id`.
-- A LegislativeSession's, by the Organization that holds it, once that
-  Organization has an `id`.
-- A Post's, by the Jurisdiction that holds its Organization. A Post in an
-  Organization that is not in a Jurisdiction has no `id`.
-
-An `id` you give is kept as given.
+- A Post's or LegislativeSession's, by the Organization that holds it, once
+  that Organization has an `id`.
 
 ```python
 from civic_schemas.jurisdiction import Jurisdiction
 
-seattle = {
-    "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-    "classification": "government",
-    "created_at": "2026-01-01T00:00:00Z",
-    "accurate_asof": "2026-01-01T00:00:00Z",
-}
+seattle = {"ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government"}
 mine = Jurisdiction.model_validate({**seattle, "name": "City of Seattle"})
 theirs = Jurisdiction.model_validate(
     {**seattle, "name": "Seattle", "url": "https://www.seattle.gov/"}
 )
 assert mine.id == theirs.id  # name and url are not part of the key
 ```
+
+#### An id that does not match its fields
+
+An `id` you give is checked against the one the record's key fields give.
+When they differ, for example because an Organization was renamed but kept
+its old `id`, validation raises `civic_schemas.errors.IdMismatchError` (a
+`ValueError`, reported as a `ValidationError`), naming both ids. Remove the
+`id` to derive it again. An `id` with no key fields to check it against, such
+as that of a Division with no `ocdid`, is kept as given.
+
+Two kinds of record are exempt. A Person's `id` is derived once, when the
+record is created, and kept when the legal name changes. An Event's `id` is
+kept when its time or name changes, since a rescheduled meeting is still the
+same meeting.
+
+An application that would rather keep the record and flag it overrides the
+hook the check calls: `on_id_mismatch(expected)` for the record's own `id`,
+and `on_nested_id_mismatch(item, path, expected)` for a Post, session, or
+relationship inside it (`path` is, for example, `posts.0`). Mutate the record
+in the hook, for example by appending a review:
+
+```python
+from uuid import UUID
+
+from civic_schemas.organization import Organization
+from civic_schemas.shared.review import Review
+
+
+class MyOrganization(Organization):
+    def on_id_mismatch(self, expected: UUID) -> None:
+        self.reviews.append(
+            Review(
+                kind="issue",
+                code="id_mismatch",
+                field="id",
+                from_value=str(self.id),
+                to_value=str(expected),
+                reviewer="my_app",
+                reviewer_type="programmatically_generated",
+            )
+        )
+```
+
+#### Records placed in other records are copied
+
+A Jurisdiction keeps copies of the Organizations placed in it, and an
+Organization keeps copies of its Posts and sessions. The copies get the
+parent's link and their ids; the objects you passed in are not changed, so
+one object can be placed in two parents. Read the linked copies from the
+parent, as in `seattle.organizations[0].id`.
 
 #### When an id is not stable
 
@@ -212,11 +266,14 @@ record. It also lets you publish your own data as a source for others.
   support it. Items inside a list are addressed by a stable key, not a
   position: `identifiers.census.geoid`, `relationships.<relationship id>`.
 - `source_type` says how the value was produced: `human_researched`,
-  `ai_generated`, or `programmatically_generated`.
+  `ai_generated`, or `programmatically_generated`. Other values, such as
+  `crowdsourced`, are accepted as given.
+- A source needs a `source_url`, or a `source_description` when it has no
+  address, such as a phone call with a city clerk.
 - The package does not require every field to be cited. Call
   `record.sourcing.check_paths(type(record))` to find citations of paths the
-  record cannot have, and `record.sourcing.uncited_sources()` to find sources
-  nothing cites.
+  record does not declare (any key under `metadata` is accepted), and
+  `record.sourcing.uncited_sources()` to find sources nothing cites.
 
 ### Review: `reviews`
 
@@ -284,10 +341,80 @@ Every model keeps keys it does not declare. They validate, stay on the object
 level of nesting. Data your application adds is never silently dropped when a
 record passes through code that uses this package.
 
+`record.unknown_fields()` lists a record's extra fields, each with the
+declared field it most resembles, so a misspelled field is not kept quietly:
+
+```python
+from civic_schemas.jurisdiction import Jurisdiction
+
+seattle = Jurisdiction(
+    ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+    name="City of Seattle",
+    administrative_levels=["locality"],
+    color="blue",
+)
+seattle.unknown_fields()
+# {'administrative_levels': 'administrative_level', 'color': None}
+```
+
+An extra field may not take the name of a value the model derives, such as a
+Division's `parent_ocdid`.
+
 Prefer `metadata` for data you mean to share: other applications look for
 extra facts there, and a key in `metadata` cannot collide with a field a
 later version of the package adds. If you want unknown keys rejected instead,
 see [Making the models stricter](#making-the-models-stricter).
+
+## What the models accept
+
+The models read data as people and spreadsheets usually write it, and store
+it in one form:
+
+- **Required fields.** Only what a record cannot do without is required: a
+  name or label, and the fields its links need (a Membership's `person_id`, a
+  Contest's `election_id`). A Division or Jurisdiction needs an `ocdid` or an
+  `id`; a Person needs an `id`, or a `legal_name` and `id_state` to derive
+  one. A Division's `country` and a Jurisdiction's `classification` are
+  derived from the `ocdid` when left out.
+- **Names** that feed an id cannot be blank, and surrounding whitespace is
+  removed when they are stored. Case and inner spacing are kept.
+- **Blank values.** An empty or blank string in an optional field is read as
+  None.
+- **Dates and times** (`created_at`, `valid_from`, `accurate_asof`, and the
+  like) accept a year (`2021`), a month (`2021-03`), a date, or a date and
+  time. A partial date becomes the first day of the period. A time with no
+  UTC offset is read as UTC, so every stored time can be compared with every
+  other. A bare number is rejected, so a timestamp in seconds is not read as
+  a date. A Membership's and a Person's dates (`PartialDate`) keep the
+  precision they were given. An Event's `start_date` and `end_date` take a
+  date, or a date and time with a UTC offset, and are written in one form
+  (`2025-03-04T14:00:00-08:00`); the end cannot come before the start.
+- **OCD IDs** are trimmed and lowercased, and a trailing `/` is dropped, so
+  `OCD-DIVISION/country:us/state:WA/` is stored as
+  `ocd-division/country:us/state:wa`. See [Open Civic Data IDs](ocd_ids.md).
+- **Links** that take an OCD ID or an `id` (`division_id`,
+  `jurisdiction_id`) give one error naming both forms when a value is
+  neither.
+- **Web addresses** are trimmed, and a bare domain gets `https://`
+  (`seattle.gov` becomes `https://seattle.gov/`). A Geometry's `url` may be
+  any length, for long GIS query URLs. A ContactDetail's `type` is stored in
+  lowercase and its `value` trimmed.
+- **Enum values** match regardless of case, spaces, `-`, and `_`
+  (`At-Large` is `at_large`). Lists that describe something
+  (an Organization's or session's classification, a Post's `selection`, a
+  source's or reviewer's type, election and result kinds, Jurisdiction URL
+  types) also accept values the package does not list, stored as given; such
+  a value is a plain string, not an Enum member. Lists whose values carry
+  rules stay closed: a Jurisdiction's classification (a legislature or other
+  body is an Organization, and the error says so), a Post's classification,
+  relationship roles, and relationship target models.
+- **Partial lists.** An Organization may list some of its seats: its
+  `total_seats` must be at least the seats its posts add up to. A Jurisdiction
+  may list a committee without its parent body. A ballot measure's `options`
+  may be empty while unknown, but not a single choice.
+- **Assignment** is validated: `record.url = "seattle.gov"` stores
+  `https://seattle.gov/`, and assigning an invalid value, or changing a key
+  field so the stored `id` no longer matches, raises a `ValidationError`.
 
 ## Subclassing and inherited fields
 
@@ -367,7 +494,7 @@ record itself, the data your application holds, not the real world:
 
 | Field | Default | Holds |
 |---|---|---|
-| `created_at` | required | When the record was first created. Set it once and keep it on every later update or re-import. |
+| `created_at` | `None` | When the record was first created. Set it once and keep it on every later update or re-import. |
 | `updated_at` | `None` | When the record's content last changed. |
 | `deleted_at` | `None` | When the record was soft-deleted; `None` while it is current. |
 
@@ -416,12 +543,13 @@ def save(stored: Organization | None, incoming: Organization) -> Organization:
 ```
 
 Use timezone-aware UTC datetimes (`datetime.now(UTC)`, not
-`datetime.now()`). `model_dump(mode="json")` writes them as ISO 8601 strings,
-such as `2026-01-01T00:00:00Z`.
+`datetime.now()`); a datetime without a time zone is read as UTC.
+`model_dump(mode="json")` writes them as ISO 8601 strings, such as
+`2026-01-01T00:00:00Z`.
 
 ### Defaulting to the current time
 
-`updated_at` and `deleted_at` default to `None` because the package cannot
+The timestamps default to `None` because the package cannot
 know when your application wrote a record. A default of "now" would stamp a
 record as changed every time it is built, including when you load stored
 data that has no `updated_at`, and two builds of the same record would not be
@@ -469,10 +597,10 @@ own methods work on every one of them. The ones you will use most:
 | `obj.model_dump()` | The model as a dict of Python values (datetimes stay `datetime`, URLs stay URL objects). |
 | `obj.model_dump(mode="json")` | The model as a dict of JSON-safe values (datetimes and URLs become strings, enums their values). Use this before writing YAML or JSON yourself. |
 | `obj.model_dump_json()` | The model as a JSON string. |
-| `obj.model_copy(update={...})` | A copy with some fields changed. The update is **not** validated; to check it, run the copy back through `model_validate(copy.model_dump())`. |
+| `obj.model_copy(update={...})` | A copy with some fields changed. The update is **not** validated; to check it, run the copy back through `model_validate(copy.model_dump())`. Assigning a field instead (`obj.name = ...`) is validated. |
 | `Model.model_fields` | Each field's definition: `.annotation` (its type), `.is_required()`, `.description`, `.default`. Names are in declaration order, inherited fields first. |
 | `obj.model_extra` | Keys in the input data that the model does not declare, as a dict. These are not fields of the model, but values passed in when reading data from another source; they are kept on the object and written back out by `model_dump`. Every model here sets Pydantic's `extra="allow"`; see [Extra data](https://docs.pydantic.dev/latest/concepts/models/#extra-data) in the Pydantic documentation, and [Fields the models do not declare](#fields-the-models-do-not-declare-extra-fields) in this guide. Hint: fields you add in a subclass are real fields, not extras; see them with `list_fields()` (see [Subclassing and inherited fields](#subclassing-and-inherited-fields)). |
-| `Model.model_json_schema()` | A JSON Schema for the model, for validating data in other languages or generating forms and docs. Use the default (validation) mode. |
+| `Model.model_json_schema()` | A JSON Schema for the model, for validating data in other languages or generating forms and docs. Every record's dump validates against it. |
 
 `model_dump` and `model_dump_json` take options that shape the output:
 
@@ -491,26 +619,21 @@ from pydantic import ValidationError
 
 from civic_schemas.jurisdiction import Jurisdiction
 
+SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
+
 seattle = Jurisdiction.model_validate(
-    {
-        "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-        "name": "City of Seattle",
-        "classification": "government",
-        "created_at": "2026-01-01T00:00:00Z",
-        "accurate_asof": "2026-01-01T00:00:00Z",
-        "my_app_id": "seattle",
-    }
+    {"ocdid": SEATTLE, "name": "City of Seattle", "my_app_id": "seattle"}
 )
 seattle.model_extra                          # {'my_app_id': 'seattle'}
 seattle.model_dump(mode="json", exclude_none=True)
 [name for name, field in Jurisdiction.model_fields.items() if field.is_required()]
-# ['created_at', 'name', 'classification', 'accurate_asof']
+# ['name']
 
 try:
-    Jurisdiction.model_validate({"name": "City of Seattle"})
+    Jurisdiction.model_validate({"ocdid": SEATTLE, "url": "not a url"})
 except ValidationError as error:
     [problem["loc"] for problem in error.errors()]
-    # [('created_at',), ('classification',), ('accurate_asof',)]
+    # [('name',), ('url',)]
 ```
 
 ## Mapping your own data
@@ -613,7 +736,8 @@ class PopoloOrganization(Organization):
         popolo = {
             "id": popolo_id,
             "name": self.name,
-            "classification": self.classification.value if self.classification else None,
+            # An open list: an Enum member, or a value the package does not list.
+            "classification": getattr(self.classification, "value", self.classification),
             "other_names": [{"name": name} for name in self.other_names] or None,
             "founding_date": self.valid_from.date().isoformat() if self.valid_from else None,
             "dissolution_date": self.valid_to.date().isoformat() if self.valid_to else None,
@@ -646,22 +770,22 @@ council = PopoloOrganization.from_app(
     jurisdiction_id=SEATTLE,
 )
 council.id  # built from the jurisdiction and the name
+council.posts[0].organization_id == council.id  # True: the Organization links each post to itself
 
 seattle = Jurisdiction(
     ocdid=SEATTLE,
     name="City of Seattle",
-    classification="government",
     organizations=[council],
     created_at=datetime.now(UTC),
-    accurate_asof=datetime.now(UTC),
 )
-council.posts[0].organization_id == council.id  # True: the Jurisdiction links each post to its body
-organization, posts = council.to_app()          # back to Popolo JSON; each post names its organization_id
+seattle.organizations[0].id == council.id  # True: the Jurisdiction keeps a linked copy
+organization, posts = council.to_app()      # back to Popolo JSON; each post names its organization_id
 ```
 
-A Post gets its `id` and `organization_id` when its Organization is placed in
-a Jurisdiction's `organizations`, as above. An Organization on its own leaves
-its Posts' ids empty.
+A Post gets its `id` and `organization_id` once its Organization has an `id`:
+here from the `jurisdiction_id` passed to `from_app`. An Organization with no
+`jurisdiction_id` gets one, and so its Posts' ids, when placed in a
+Jurisdiction's `organizations`; read them from the Jurisdiction's copy.
 
 An override may take extra arguments, like the posts above or a Post's
 `organization_id`, as long as the first argument is your data.
@@ -952,8 +1076,9 @@ target's.
   record each pair once, on one of the two Divisions: `within` on the smaller,
   or `contains` on the larger, not both.
 - Spatial roles are recorded only on Divisions, and a Division records only
-  spatial roles. A spatial role always targets a Division, and only a spatial
-  role does.
+  spatial roles. A spatial role always targets a Division. The only other
+  role that may target a Division is an Event's `subject`, as for a
+  redistricting hearing about a ward.
 
 The City of Atlanta lies mostly in Fulton County and partly in DeKalb County.
 Its OCD ID, `ocd-division/country:us/state:ga/place:atlanta`, sits under the
@@ -1082,9 +1207,10 @@ class MyPerson(RelationshipHolder, Person):
 ```
 
 The mixin fills each relationship's `id` from the record's id and the
-relationship's type and `target_id`. It rejects a role the model does not
-list, a relationship that targets the record itself, and a role and target
-that repeat.
+relationship's type, `target_id`, and `valid_from`, and checks an `id` that is
+given. It rejects a role the model does not list, a relationship that targets
+the record itself, and a role, target, and `valid_from` that repeat. The
+record keeps copies, so a Relationship object passed in is not changed.
 
 If a role you need is widely used in civic data, we welcome a proposal: open
 an [issue](https://github.com/openstates/jurisdictions/issues) describing the
@@ -1096,6 +1222,9 @@ role, an example, and where it is used.
   person's seat uses a Membership.
 - Each relationship gets a deterministic `id`; cite it under
   `relationships.<id>` in `sourcing`. `valid_from` and `valid_to` date it.
+- A relationship that ended and later began again is two entries with
+  different `valid_from` dates, such as a city that left a council of
+  governments and rejoined it.
 
 ## schema.org and search engines
 
@@ -1169,8 +1298,7 @@ class StrictOrganization(Organization):
   (`posts: list[StrictPost]`). Repeat for each nested model you want checked:
   `Review`, `ContactDetail`, `Relationship`, and so on. Leave `Metadata`
   open. Two containers need one more step:
-  - `Identifiers`: set the class variable `item_model` to your `Identifier`
-    and re-declare `root: dict[IdentifierKey, list[MyIdentifier]]`.
+  - `Identifiers`: re-declare `root: list[MyIdentifier]` in a subclass.
   - `Sourcing`: set the class variable `source_model` to your `Source` and
     re-declare `sources: dict[str, MySource]`.
 - **Require a field** by re-declaring it without a default, as with

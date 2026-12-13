@@ -47,13 +47,11 @@ division = Division.model_validate(
         "id": str(uuid4()),
         "display_name": "Sausalito",
         "country": "us",
-        "created_at": "2026-01-01T00:00:00Z",
-        "accurate_asof": "2026-01-01T00:00:00Z",
     }
 )
 ```
 
-Give an OCD ID whenever you have one. It brings:
+**RECOMMENDATION** Give an OCD ID whenever you have one. It brings:
 
 - **A shared key.** Open civic data projects, including Open States and the
   Google Civic Information API, identify areas by OCD Division ID. Two
@@ -76,8 +74,8 @@ Give an OCD ID whenever you have one. It brings:
 | Without an OCD ID | Effect |
 |---|---|
 | Division, Jurisdiction | `id` is required; it is not derived. |
-| Division | `classification` is not derived; `parent_ocdid` is None. |
-| Jurisdiction | Its organizations name it by its `id`, and derive their ids from that `id`. An organization of a Jurisdiction that has an OCD ID must name it by that OCD ID. |
+| Division | `country` and `classification` are not derived; `parent_ocdid` is None. |
+| Jurisdiction | `classification` is not derived. Its organizations name it by its `id`, and derive their ids from that `id`. |
 | Post with `classification` `district` | `division_id` may be None. |
 | Records that link to it | Name it by its `id` in the same field that would hold its OCD ID. |
 
@@ -102,30 +100,26 @@ ocd-jurisdiction/country:us/state:ca/county:los_angeles/government
 ocd-jurisdiction/country:us/state:ca/place:los_angeles/government
 ```
 
-A Division's `country` must match its OCD ID, and a Jurisdiction's
-`classification` must match its suffix.
+The first segment is always the country (`country:us`). A Division's
+`country` is derived from its OCD ID when left out and must match it when
+given; a Jurisdiction's `classification` is derived from its suffix the same
+way. The suffix must be a kind of government (`government`,
+`school_system`, and the other `ClassificationEnum` values): a legislature or
+council is an Organization within a government, not a Jurisdiction.
 
-Every OCD ID is lowercase, with no spaces, and its parts are separated by
-`/`. The models check each part using the characters
-[OCDEP 2](https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/proposals/0002.rst)
-allows:
-
-| Part | Example | Allowed characters |
-|---|---|---|
-| Prefix | `ocd-division`, `ocd-jurisdiction` | One of the two |
-| Segment type | `country`, `council_district` | Lowercase letters, `-`, `_` |
-| Segment id | `us`, `los_angeles`, `1` | Lowercase letters, digits, `.`, `-`, `_`, `~` |
-| Jurisdiction classification | `government`, `school_system` | Lowercase letters, `-`, `_` |
-
-Letters may be any lowercase Unicode letter, so accented names keep their
-accents. Under OCDEP 2 the first segment is `country:` followed by an
-ISO 3166-1 alpha-2 code (`us`).
+OCD IDs are lowercase. Every field that holds one stores it in that form: the
+value is trimmed, converted to Unicode NFC and lowercase, and a trailing `/`
+is dropped, so `OCD-DIVISION/country:us/state:WA/place:Seattle/` is stored as
+`ocd-division/country:us/state:wa/place:seattle`. This changes how an id is
+written, never which id it is, and the record's `id` is derived from the
+stored form. Each segment's characters are then checked against the rules
+below.
 
 A `place:` segment names an incorporated place (a city, town, or village), as
 `state:<st>/place:<name>`, or a town or township that is a county
 subdivision, as `state:<st>/county:<county>/place:<name>`. A census-designated
-place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See the
-Census Bureau's
+place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See
+[What is a place?](../../FAQ.md#what-is-a-place) and the Census Bureau's
 [Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
 
 ## Fields that hold an OCD ID
@@ -142,8 +136,11 @@ Census Bureau's
 | `Organizer.jurisdiction_id` | a Jurisdiction running an Event |
 
 All are optional. Each holds the target's OCD ID, or its `id` when it has no
-OCD ID. A field that holds a Division OCD ID rejects a Jurisdiction OCD ID,
-and the reverse. Give the OCD ID when the target has one, so that other
+OCD ID; a value that is neither gives one error naming both forms. A field
+that holds a Division OCD ID rejects a Jurisdiction OCD ID, and the reverse.
+A link by OCD ID and a link by `id` derive the same ids, so an Organization
+whose `jurisdiction_id` is Seattle's `id` gets the same `id` as one that names
+Seattle's OCD ID. Give the OCD ID when the target has one, so that other
 applications can resolve the link.
 
 A Relationship is the exception: it names any target by `target_model` and
@@ -183,10 +180,13 @@ parsed.base_ocdid  # "ocd-jurisdiction/country:us/state:wa/place:seattle"
 | `place` | The `place:` segment; a CDP's `cdp:` segment does not fill it |
 | `subdivision` | Another geographic subdivision |
 | `base_ocdid` | The id without a Jurisdiction's classification suffix; the id itself for a Division |
-| `raw_ocdid` | The id as given |
+| `raw_ocdid` | The id in its stored form: trimmed, lowercase, without a trailing `/` |
 
-`parse_ocdid` rejects an id that does not start with `ocd-division/` or
-`ocd-jurisdiction/`.
+Every segment, including one whose type is not a named field (`anc`,
+`council_district`, or even `type`), is in `parsed.get_segments()` as a
+`(type, id)` pair. `parse_ocdid` raises `civic_schemas.errors.OCDIdParsingError`,
+a `ValueError`, for an id that does not start with `ocd-division/` or
+`ocd-jurisdiction/` followed by its country segment.
 
 ## Traversing the hierarchy
 
@@ -330,8 +330,7 @@ taken from Open Civic Data:
 - **Every record and link has an OCD ID.** Every Division and Jurisdiction it
   publishes has an OCD ID, and every link from one of its records to a
   Division or Jurisdiction is an OCD ID, including the `division_id` on every
-  district seat. Relationships are the exception: they name their target by
-  its `id`, which for a Division or Jurisdiction is derived from its OCD ID.
+  district seat.
 
 ### Other OCD IDs
 

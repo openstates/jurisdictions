@@ -8,24 +8,25 @@ and ``license_url`` are ``license`` and ``acquireLicensePage``, ``credit`` is
 Reference: https://schema.org/ImageObject
 """
 
-from pydantic import Field, HttpUrl
+from pydantic import Field
 
 from civic_schemas.shared.base import CivicModel
+from civic_schemas.shared.url import WebUrl
 
 
 class Image(CivicModel):
     """An image, such as a person's photo or an organization's seal, and the terms it is offered under."""
 
-    url: HttpUrl = Field(description="URL of the image at its original source.")
-    hosted_url: HttpUrl | None = Field(
+    url: WebUrl = Field(description="URL of the image at its original source.")
+    hosted_url: WebUrl | None = Field(
         default=None,
         description="URL of a copy hosted by the data's publisher or a data partner, e.g. on a CDN, used when the original moves or is rate-limited.",
     )
-    license: str = Field(
-        min_length=1,
-        description="License of the image: an SPDX identifier where one exists ('CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0'), or 'public-domain', 'all-rights-reserved', or 'unknown'. Record 'unknown' rather than leaving it out, so images still to be cleared can be found.",
+    license: str | None = Field(
+        default=None,
+        description="License of the image: an SPDX identifier where one exists ('CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0'), or 'public-domain', 'all-rights-reserved', or 'unknown'; None when not recorded. 'unknown' says the license was looked for and not found.",
     )
-    license_url: HttpUrl | None = Field(
+    license_url: WebUrl | None = Field(
         default=None,
         description="The license text, or the page where the terms are stated.",
     )
@@ -37,7 +38,7 @@ class Image(CivicModel):
         default=None,
         description="Attribution the license requires, e.g. 'Photo: Jane Doe / Wikimedia Commons, CC BY-SA 4.0'.",
     )
-    source_url: HttpUrl | None = Field(
+    source_url: WebUrl | None = Field(
         default=None,
         description="Page the image was taken from, if different from url, e.g. its Wikimedia Commons file page.",
     )
