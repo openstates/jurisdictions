@@ -65,10 +65,10 @@ def _corpus() -> tuple[list[Division], list[Jurisdiction]]:
             _division(DISTRICT_1, SEATTLE_GOV),
         ],
         [
-            _jurisdiction(WA_GOV, administrative_level="administrativeArea1"),
+            _jurisdiction(WA_GOV, administrative_levels=["administrativeArea1"]),
             _jurisdiction(
                 SEATTLE_GOV,
-                administrative_level="locality",
+                administrative_levels=["locality"],
                 organizations=[
                     {
                         "created_at": CREATED_AT, "name": "Seattle City Council",
@@ -103,7 +103,7 @@ def test_relationship_targets_must_exist() -> None:
     missing = organization_id(WA_GOV, "Example Boundary Commission")
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
-        administrative_level="administrativeArea1",
+        administrative_levels=["administrativeArea1"],
         relationships=[
             {"relationship_type": "funder", "target_model": "Organization", "target_id": str(council)},
             {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(SEATTLE_GOV)},
@@ -113,7 +113,7 @@ def test_relationship_targets_must_exist() -> None:
 
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
-        administrative_level="administrativeArea1",
+        administrative_levels=["administrativeArea1"],
         relationships=[
             {
                 "relationship_type": "boundary_authority",
@@ -136,7 +136,7 @@ def test_a_relationship_target_of_the_wrong_model_is_missing() -> None:
     divisions, jurisdictions = _corpus()
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
-        administrative_level="administrativeArea1",
+        administrative_levels=["administrativeArea1"],
         relationships=[
             {"relationship_type": "funder", "target_model": "Organization", "target_id": generate_id(SEATTLE_GOV)},
         ],
@@ -202,14 +202,24 @@ def test_jurisdiction_whose_own_division_is_missing() -> None:
     )
 
 
-def test_stored_administrative_level_must_match_the_ocdid() -> None:
+def _with_levels(jurisdiction: Jurisdiction, levels: list[str]) -> Jurisdiction:
+    data = jurisdiction.model_dump(mode="json")
+    data["administrative_levels"] = levels
+    return Jurisdiction.model_validate(data)
+
+
+def test_first_administrative_level_must_match_the_ocdid() -> None:
     divisions, jurisdictions = _corpus()
-    jurisdictions[1] = jurisdictions[1].model_copy(
-        update={"administrative_level": "administrativeArea2"}
-    )
+    jurisdictions[1] = _with_levels(jurisdictions[1], ["administrativeArea2", "locality"])
     assert (IssueKind.ADMINISTRATIVE_LEVEL_MISMATCH, SEATTLE_GOV) in _kinds(
         check_integrity(divisions, jurisdictions)
     )
+
+
+def test_a_consolidated_government_lists_its_other_levels_after_the_first() -> None:
+    divisions, jurisdictions = _corpus()
+    jurisdictions[1] = _with_levels(jurisdictions[1], ["locality", "administrativeArea2"])
+    assert check_integrity(divisions, jurisdictions) == []
 
 
 def test_post_district_must_exist_and_be_governed_by_its_jurisdiction() -> None:
@@ -217,7 +227,7 @@ def test_post_district_must_exist_and_be_governed_by_its_jurisdiction() -> None:
     tacoma_district = f"{WA}/place:tacoma/council_district:1"
     jurisdictions[1] = _jurisdiction(
         SEATTLE_GOV,
-        administrative_level="locality",
+        administrative_levels=["locality"],
         organizations=[
             {
                 "created_at": CREATED_AT, "name": "Seattle City Council",

@@ -44,9 +44,6 @@ class _ElectionRecord(Record):
     follow NIST and also accept other values, stored as given.
     """
 
-    accurate_asof: CivicDateTime | None = Field(
-        default=None, description="When the record was known to be accurate."
-    )
 
 
 class ElectionType(CivicEnum):

@@ -74,7 +74,7 @@ class Population(CivicModel):
     """
 
     value: int | None = Field(default=None, description="Number of residents.")
-    as_of: CivicDateTime | None = Field(
+    asof: CivicDateTime | None = Field(
         default=None,
         description="Date the count describes, e.g. the estimate or census year.",
     )
@@ -169,10 +169,6 @@ class Division(Record, RelationshipHolder):
     valid_to: CivicDateTime | None = Field(
         default=None,
         description="Date the division was, or will be, retired. None while active.",
-    )
-    accurate_asof: CivicDateTime | None = Field(
-        default=None,
-        description="When the researcher knew the record's data to be accurate, as an ISO 8601 date or datetime (e.g. '2025-05-01'). May differ from 'updated_at'. None when not recorded.",
     )
     identifiers: Identifiers = Field(
         default_factory=Identifiers,

@@ -169,13 +169,13 @@ class JurGenerator:
                 source_description="Jurisdiction derived from Division object",
             )
             sourcing = Sourcing()
-            for path in ("ocdid", "administrative_level", "name", "classification"):
+            for path in ("ocdid", "administrative_levels", "name", "classification"):
                 sourcing.add(path, division_source)
 
             now = datetime.now(UTC)
             self.jurisdiction = Jurisdiction(
                 ocdid=jurisdiction_ocdid,
-                administrative_level=governing_level(jurisdiction_ocdid),
+                administrative_levels=[governing_level(jurisdiction_ocdid)],
                 name=name,
                 url=url,
                 classification=classification,

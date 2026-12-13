@@ -1,6 +1,7 @@
 id: 7539e65b-3a49-5e24-82b4-3a5bc6f72aad
 ocdid: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
-administrative_level: null
+administrative_levels:
+- locality
 name: Sausalito City Government
 display_name: null
 other_names: []
@@ -35,6 +36,7 @@ organizations:
   relationships: []
   valid_from: null
   valid_to: null
+  accurate_asof: '2025-10-27T01:29:51Z'
   created_at: '2025-10-27T01:29:51Z'
   updated_at: '2025-10-27T01:29:51Z'
   deleted_at: null

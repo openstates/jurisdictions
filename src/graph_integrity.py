@@ -134,10 +134,8 @@ def check_integrity(
                 )
             )
         expected_level = governing_level(jurisdiction.ocdid)
-        if (
-            jurisdiction.administrative_level is not None
-            and jurisdiction.administrative_level != expected_level
-        ):
+        levels = jurisdiction.administrative_levels
+        if levels and levels[0] != expected_level:
             issues.append(
                 IntegrityIssue(
                     kind=IssueKind.ADMINISTRATIVE_LEVEL_MISMATCH,

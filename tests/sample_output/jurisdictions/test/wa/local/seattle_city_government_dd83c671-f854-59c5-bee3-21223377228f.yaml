@@ -1,6 +1,7 @@
 id: dd83c671-f854-59c5-bee3-21223377228f
 ocdid: ocd-jurisdiction/country:us/state:wa/place:seattle/government
-administrative_level: null
+administrative_levels:
+- locality
 name: Seattle City Government
 display_name: null
 other_names: []
@@ -35,6 +36,7 @@ organizations:
   relationships: []
   valid_from: null
   valid_to: null
+  accurate_asof: '2026-03-07T00:00:00Z'
   created_at: '2026-03-07T00:00:00Z'
   updated_at: '2026-03-07T00:00:00Z'
   deleted_at: null

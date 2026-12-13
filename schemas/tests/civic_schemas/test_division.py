@@ -343,16 +343,22 @@ def test_division_other_names_defaults_to_empty_list() -> None:
 # --- Metadata ---
 
 
-def test_population_has_value_and_as_of_date():
-    population = Population(value=7199, as_of=datetime(2021, 1, 1, tzinfo=UTC))
+def test_population_has_value_and_asof_date():
+    population = Population(value=7199, asof=datetime(2021, 1, 1, tzinfo=UTC))
     assert population.model_dump(mode="json") == {
         "value": 7199,
-        "as_of": "2021-01-01T00:00:00Z",
+        "asof": "2021-01-01T00:00:00Z",
     }
 
 
 def test_population_fields_are_optional():
-    assert Population().model_dump() == {"value": None, "as_of": None}
+    assert Population().model_dump() == {"value": None, "asof": None}
+
+
+def test_population_as_of_is_not_a_field():
+    population = Population(value=7199, as_of="2021-01-01")
+    assert population.asof is None
+    assert population.unknown_fields() == {"as_of": "asof"}
 
 
 def test_division_metadata_fields_are_optional():

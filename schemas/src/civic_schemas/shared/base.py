@@ -124,8 +124,8 @@ class CivicModel(BaseModel):
         """This object's unknown keys, each with the declared field it most resembles.
 
         A key that resembles no field maps to None. Use it to catch a
-        misspelled or misnamed field, such as ``administrative_levels`` for
-        ``administrative_level``, which would otherwise be kept quietly.
+        misspelled or misnamed field, such as ``administrative_level`` for
+        ``administrative_levels``, which would otherwise be kept quietly.
         """
         fields = list(type(self).model_fields)
         return {

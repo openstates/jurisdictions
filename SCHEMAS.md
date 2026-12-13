@@ -72,6 +72,13 @@ package's own:
 - **One geometry series per Division.** Every geometry in a Division file
   comes from the same Census series and shares one validity window. Boundary
   history is kept by versioning files, not by adding geometries to a record.
+- **A Jurisdiction lists one administrative level**, the level of the unit
+  that governs its OCD ID (`locality` for a city government).
+- **`feature_flags`** on a Jurisdiction lists the eligible top-level fields
+  (`url`, `metadata`, `sourcing`, `organizations`, `governing_charter`,
+  `identifiers`) the record has had populated since it was first written,
+  sorted. Flags are never removed, so a record that loses a flagged field
+  fails validation.
 - **A district Post names its Division** in `division_id`.
 - **A stored Division has a Census GEOID** in
   `identifiers` (`census` / `geoid`).

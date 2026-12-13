@@ -306,7 +306,7 @@ That string, with `%3D` and literal apostrophes, is what the golden
 Sausalito geometry cites. `geometry_url(config, record)` picks the CDP
 layer for PLACE rows that are census designated places. A geometry's
 `Source` cites the MapServer URL (`tigerweb_service_url`), release = the
-TIGER/Line year, and `valid_from` = `series_as_of(year)`, January 1 of the
+TIGER/Line year, and `valid_from` = `series_asof(year)`, January 1 of the
 release year.
 
 Fixtures under `tests/fixtures/tiger/` are attribute-table excerpts, one

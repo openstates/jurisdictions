@@ -96,32 +96,44 @@ def test_record_docstring_suggests_defaulting_timestamps_to_now() -> None:
     assert all(name in doc for name in ("created_at", "updated_at", "deleted_at"))
 
 
+TIMESTAMPS = ["accurate_asof", "created_at", "updated_at", "deleted_at"]
+
+
+def test_accurate_asof_is_declared_once_on_record() -> None:
+    assert "accurate_asof" in Record.model_fields
+    description = Record.model_fields["accurate_asof"].description
+    assert "last checked and found correct" in description
+    assert "updated_at" in description
+
+
 @pytest.mark.parametrize(
     "model",
-    [Division, Jurisdiction, Person, Membership, Election, Event],
+    [Division, Jurisdiction, Organization, Membership],
     ids=lambda cls: cls.__name__,
 )
-def test_timestamps_follow_accurate_asof(model) -> None:
+def test_timestamps_follow_the_validity_window(model) -> None:
     order = model.list_fields()
-    at = order.index("accurate_asof")
+    at = order.index("valid_to") + 1
 
-    assert order[at : at + 4] == [
-        "accurate_asof",
-        "created_at",
-        "updated_at",
-        "deleted_at",
-    ]
+    assert order[at : at + 4] == TIMESTAMPS
 
 
-def test_timestamps_precede_shared_fields_without_accurate_asof() -> None:
-    order = Organization.list_fields()
+@pytest.mark.parametrize(
+    "model",
+    [Person, Election, Event],
+    ids=lambda cls: cls.__name__,
+)
+def test_timestamps_precede_shared_fields_without_a_validity_window(model) -> None:
+    order = model.list_fields()
 
-    assert order[-(3 + len(SHARED_FIELDS)) :] == [
-        "created_at",
-        "updated_at",
-        "deleted_at",
-        *SHARED_FIELDS,
-    ]
+    assert order[-(4 + len(SHARED_FIELDS)) :] == [*TIMESTAMPS, *SHARED_FIELDS]
+
+
+def test_organization_records_when_its_facts_were_checked() -> None:
+    organization = Organization(name="Seattle City Council", accurate_asof="2026-01-01")
+    assert organization.model_dump(mode="json")["accurate_asof"] == (
+        "2026-01-01T00:00:00Z"
+    )
 
 
 def test_organization_metadata_is_the_shared_class() -> None:

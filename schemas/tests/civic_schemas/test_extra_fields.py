@@ -43,5 +43,5 @@ def test_extra_fields_follow_the_records_own_fields_and_precede_the_shared_field
 
     keys = list(organization.model_dump())
 
-    assert keys.index("valid_to") < keys.index("app_slug") < keys.index("created_at")
+    assert keys.index("deleted_at") < keys.index("app_slug") < keys.index("identifiers")
     assert keys[-len(SHARED_FIELDS) :] == list(SHARED_FIELDS)

@@ -21,7 +21,7 @@ from pydantic import (
 from civic_schemas.ids import generate_id, key_text
 from civic_schemas.shared.base import CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail, Link
-from civic_schemas.shared.dates import CivicDateTime, PartialDate
+from civic_schemas.shared.dates import PartialDate
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.image import Image
 from civic_schemas.shared.record import Record
@@ -111,10 +111,6 @@ class Person(Record):
     identifiers: Identifiers = Field(
         default_factory=Identifiers,
         description="Ids in other systems, e.g. authority 'openstates', id_type 'person'. Popolo's identifier scheme maps to authority.",
-    )
-    accurate_asof: CivicDateTime | None = Field(
-        default=None,
-        description="When the record was known to be accurate.",
     )
 
     @model_validator(mode="after")

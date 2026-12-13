@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
-from pydantic import ConfigDict, model_validator
+from pydantic import ConfigDict, Field, model_validator
 
 from civic_schemas import jurisdiction
 from civic_schemas.shared.dates import CivicDateTime
@@ -65,6 +65,10 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
         jurisdiction.Jurisdiction, "contact_details", default_factory=list
     )
     identifiers: Identifiers | None = identifiers_field(jurisdiction.Jurisdiction)
+    feature_flags: list[str] = Field(
+        default_factory=list,
+        description="The eligible top-level fields (url, metadata, sourcing, organizations, governing_charter, identifiers) this record has had populated since it was first written, sorted. Flags are never removed, so validation fails a record that loses a flagged field instead of the data silently regressing.",
+    )
     organizations: list[Organization] = narrowed(
         jurisdiction.Jurisdiction, "organizations", default_factory=list
     )

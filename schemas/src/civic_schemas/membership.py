@@ -14,7 +14,7 @@ from pydantic import Field, model_validator
 
 from civic_schemas.ids import generate_id, key_link
 from civic_schemas.shared.contact import ContactDetail, Link
-from civic_schemas.shared.dates import CivicDateTime, PartialDate, partial_precedes
+from civic_schemas.shared.dates import PartialDate, partial_precedes
 from civic_schemas.shared.record import Record
 
 
@@ -73,9 +73,6 @@ class Membership(Record):
         description="Contact details that belong to the seat while held, e.g. a council office.",
     )
     links: list[Link] = Field(default_factory=list)
-    accurate_asof: CivicDateTime | None = Field(
-        default=None, description="When the record was known to be accurate."
-    )
 
     @model_validator(mode="after")
     def check_membership(self) -> "Membership":

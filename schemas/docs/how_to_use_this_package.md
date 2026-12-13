@@ -350,11 +350,11 @@ from civic_schemas.jurisdiction import Jurisdiction
 seattle = Jurisdiction(
     ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
     name="City of Seattle",
-    administrative_levels=["locality"],
+    administrative_level="locality",
     color="blue",
 )
 seattle.unknown_fields()
-# {'administrative_levels': 'administrative_level', 'color': None}
+# {'administrative_level': 'administrative_levels', 'color': None}
 ```
 
 An extra field may not take the name of a value the model derives, such as a
@@ -489,19 +489,22 @@ Organization.model_validate(council.model_dump()).model_extra
 
 ## Timestamps: when a record changed
 
-Every record inherits three timestamps from `Record`. They describe the
+Every record inherits four timestamps from `Record`. They describe the
 record itself, the data your application holds, not the real world:
 
 | Field | Default | Holds |
 |---|---|---|
+| `accurate_asof` | `None` | When the record's facts were last checked and found correct. A check that finds nothing to change advances it and leaves `updated_at` alone. |
 | `created_at` | `None` | When the record was first created. Set it once and keep it on every later update or re-import. |
 | `updated_at` | `None` | When the record's content last changed. |
 | `deleted_at` | `None` | When the record was soft-deleted; `None` while it is current. |
 
+A record writes them after `valid_to` when it has a validity window, and
+otherwise after its own fields.
+
 Dates about the real world are separate fields on the models that need them:
-`accurate_asof` (when the facts were last checked) and `valid_from` /
-`valid_to` (when a government, seat, or boundary existed). A dissolved
-government gets `valid_to`, not `deleted_at`.
+`valid_from` / `valid_to` (when a government, seat, or boundary existed). A
+dissolved government gets `valid_to`, not `deleted_at`.
 
 ### How applications use them
 

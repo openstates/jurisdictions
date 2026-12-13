@@ -108,9 +108,9 @@ class Jurisdiction(Record, RelationshipHolder):
         default=None,
         description="Recommended. Jurisdictions IDs take the form ocd-jurisdiction/<jurisdiction_id>/<jurisdiction_type> where jurisdiction_id is the ID for the related division without the ocd-division/ prefix and jurisdiction_type is council, legislature, etc.",
     )
-    administrative_level: AdministrativeLevelName | None = Field(
-        default=None,
-        description="Level of government this jurisdiction operates at, using the Google Civic Information API levels vocabulary (e.g. country, administrativeArea1, locality). A jurisdiction governing a subdivision (council district, ward) takes the level of the unit that governs it.",
+    administrative_levels: list[AdministrativeLevelName] = Field(
+        default_factory=list,
+        description="Levels of government this jurisdiction operates at, using the Google Civic Information API levels vocabulary (e.g. country, administrativeArea1, locality). The first is the level of the unit its OCD ID names; a jurisdiction governing a subdivision (council district, ward) takes the level of the unit that governs it. A consolidated government lists its other levels after the first, e.g. San Francisco: locality, administrativeArea2. Each level appears once. Empty when not recorded.",
     )
     name: NonEmptyStr = Field(
         ...,
@@ -152,10 +152,6 @@ class Jurisdiction(Record, RelationshipHolder):
         default=None,
         description="Date the government was, or will be, dissolved or merged. None while active.",
     )
-    accurate_asof: CivicDateTime | None = Field(
-        default=None,
-        description="When the researcher knew the record's data to be accurate, as an ISO 8601 date or datetime (e.g. '2025-05-01'). May differ from 'updated_at'. None when not recorded.",
-    )
     organizations: list[Organization] = Field(
         default_factory=list,
         description="The organizing bodies that govern a jurisdiction. Examples: City Council Committee, Parks and Recreation, Library Board, etc.",
@@ -183,6 +179,16 @@ class Jurisdiction(Record, RelationshipHolder):
             except ValueError:
                 raise ValueError(_not_a_government(value)) from None
         return value
+
+    @field_validator("administrative_levels")
+    @classmethod
+    def list_each_level_once(cls, levels: list[Any]) -> list[Any]:
+        repeated = sorted({level.civic_name for level in levels if levels.count(level) > 1})
+        if repeated:
+            raise ValueError(
+                f"administrative_levels lists {', '.join(repeated)} more than once"
+            )
+        return levels
 
     @model_validator(mode="after")
     def check_validity_window(self) -> "Jurisdiction":

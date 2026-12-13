@@ -210,13 +210,13 @@ def _write_stub_jurisdiction(
         source_description="Placeholder stub — created by recursive ancestor traversal",
     )
     sourcing = Sourcing()
-    for path in ("ocdid", "administrative_level", "name", "classification"):
+    for path in ("ocdid", "administrative_levels", "name", "classification"):
         sourcing.add(path, jur_source)
 
     now = datetime.now(UTC)
     jurisdiction = Jurisdiction(
         ocdid=jur_ocdid,
-        administrative_level=governing_level(jur_ocdid),
+        administrative_levels=[governing_level(jur_ocdid)],
         organizations=resolve_organizations(jur_ocdid),
         name=f"{display_name} Government",
         url=None,

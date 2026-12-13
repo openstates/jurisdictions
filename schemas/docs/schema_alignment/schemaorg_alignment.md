@@ -43,7 +43,7 @@ The type follows `classification`: [`Country`](https://schema.org/Country),
 |---|---|
 | Same idea | `name` → `legalName`; `display_name` → `name`; `other_names` → `alternateName`; `url`; `contact_details` → `contactPoint`; governed Divisions → `areaServed`; its Organizations → `subOrganization`; `valid_from` / `valid_to` → `foundingDate` / `dissolutionDate`; `governing_charter` → a [`Legislation`](https://schema.org/Legislation) linked by `subjectOf`; `identifiers` → `identifier` |
 | Only in schema.org | `logo`, `foundingLocation`, `numberOfEmployees`, `department`, `parentOrganization` (a government's oversight is a Relationship here) |
-| Only here | `classification`, `administrative_level`, `feature_flags`, `relationships`, `sourcing` |
+| Only here | `classification`, `administrative_levels`, `feature_flags`, `relationships`, `sourcing` |
 
 ### Organization → `GovernmentOrganization`, or [`PoliticalParty`](https://schema.org/PoliticalParty)
 

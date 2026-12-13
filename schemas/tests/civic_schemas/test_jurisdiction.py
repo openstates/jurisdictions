@@ -598,3 +598,42 @@ def test_organization_naming_an_ocdid_is_rejected_by_a_jurisdiction_without_one(
                 ],
             )
         )
+
+
+# --- Administrative levels ---
+
+_SF = "ocd-jurisdiction/country:us/state:ca/place:san_francisco/government"
+_DC = "ocd-jurisdiction/country:us/district:dc/government"
+
+
+def test_administrative_levels_default_to_empty() -> None:
+    assert Jurisdiction(ocdid=_SEATTLE_JUR, name="Seattle").administrative_levels == []
+
+
+@pytest.mark.parametrize(
+    ("ocdid", "levels"),
+    [
+        (_SEATTLE_JUR, ["locality"]),
+        (_SF, ["locality", "administrativeArea2"]),
+        (_DC, ["locality", "administrativeArea2", "administrativeArea1"]),
+    ],
+    ids=["single-level city", "san francisco", "district of columbia"],
+)
+def test_administrative_levels_round_trip_as_civic_names(ocdid, levels) -> None:
+    jurisdiction = Jurisdiction(ocdid=ocdid, name="X", administrative_levels=levels)
+    assert jurisdiction.model_dump(mode="json")["administrative_levels"] == levels
+    again = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
+    assert again.administrative_levels == jurisdiction.administrative_levels
+
+
+def test_administrative_levels_reject_a_repeated_level() -> None:
+    with pytest.raises(ValidationError, match="more than once"):
+        Jurisdiction(
+            ocdid=_SF, name="San Francisco", administrative_levels=["locality", "locality"]
+        )
+
+
+def test_administrative_level_is_not_a_field() -> None:
+    jurisdiction = Jurisdiction(ocdid=_SEATTLE_JUR, name="Seattle", administrative_level="locality")
+    assert jurisdiction.administrative_levels == []
+    assert jurisdiction.unknown_fields() == {"administrative_level": "administrative_levels"}

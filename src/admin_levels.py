@@ -13,7 +13,7 @@ Every writer resolves its path through this module so that ancestor stub
 generation and the generators cannot disagree about where an OCD ID lives — a
 disagreement writes the same record to two paths.
 
-Level definitions live in ``src.models.shared.administrative_level``.
+Level definitions live in ``civic_schemas.shared.administrative_level``.
 """
 
 from pathlib import Path

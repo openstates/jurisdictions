@@ -28,7 +28,7 @@ from src.ocdid_validation import (
 )
 from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
-from src.sources.census_tiger import series_as_of
+from src.sources.census_tiger import series_asof
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 
 
@@ -134,7 +134,7 @@ def build_division(
 
     release = division.geometry_source.release
     geometry = Geometry(
-        valid_from=series_as_of(release) if release else None,
+        valid_from=series_asof(release) if release else None,
         boundary=Boundary(),
         url=division.geometry_url,
     )
@@ -213,7 +213,7 @@ def build_jurisdiction(
 
     jurisdiction = Jurisdiction(
         ocdid=jurisdiction_ocdid,
-        administrative_level=governing_level(jurisdiction_ocdid),
+        administrative_levels=[governing_level(jurisdiction_ocdid)],
         organizations=resolve_organizations(jurisdiction_ocdid),
         name=government.name,
         url=government.website,
@@ -228,7 +228,7 @@ def build_jurisdiction(
         sourcing=_cite(
             government.source,
             [
-                "administrative_level",
+                "administrative_levels",
                 "name",
                 "classification",
                 "identifiers.census.gus_pid",

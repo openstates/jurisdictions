@@ -48,9 +48,6 @@ class _ProceedingRecord(Record):
     """Fields shared by proceedings records."""
 
     id: UUID = Field(default_factory=uuid4, description="Opaque UUID.")
-    accurate_asof: CivicDateTime | None = Field(
-        default=None, description="When the record was known to be accurate."
-    )
 
 
 def _open_code_list(description: str):

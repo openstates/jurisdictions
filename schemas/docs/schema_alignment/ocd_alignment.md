@@ -90,7 +90,7 @@ openstates/jurisdictions follows the same rule for every Division it names.
 | Classification | OCD allows `government`, `legislature`, `executive`, `school_system`, `transit_authority`. Here a Jurisdiction is a government (`government`, `school_system`, `transit_authority`, `special_purpose_district`, `advisory_board`, `boundary_authority`); legislatures and executives are Organizations. |
 | Direction | An OCD Jurisdiction belongs to one Division. Here the Division names its Jurisdiction (`Division.jurisdiction_id`); several Divisions can name one Jurisdiction, and a Division can name a Jurisdiction whose OCD ID it does not share. |
 | Structure | OCD nests `legislative_sessions`. Here sessions belong to Organizations, and Organizations name their Jurisdiction. |
-| Only here | `administrative_level`, `display_name`, `other_names`, `contact_details`, `identifiers` (e.g. Census GUS PID), `governing_charter`, `relationships`, validity dates, `sourcing` |
+| Only here | `administrative_levels`, `display_name`, `other_names`, `contact_details`, `identifiers` (e.g. Census GUS PID), `governing_charter`, `relationships`, validity dates, `sourcing` |
 
 ### Organization ↔ OCD Organization
 

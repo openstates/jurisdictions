@@ -304,7 +304,7 @@ class TestGenerateJurisdiction:
 
         [source] = jurisdiction.sourcing.sources_for("ocdid")
         assert jurisdiction.sourcing.sources_for("name") == [source]
-        assert jurisdiction.sourcing.sources_for("administrative_level") == [source]
+        assert jurisdiction.sourcing.sources_for("administrative_levels") == [source]
         assert source.source_type == SourceType.HUMAN
 
     def test_generated_jurisdiction_timestamps(self, jur_generator, sample_division):

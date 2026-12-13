@@ -19,8 +19,8 @@ from civic_schemas.shared.source import Sourcing
 
 #: Timestamps this base adds, written after ``TIMESTAMP_ANCHOR`` when the
 #: record has it, otherwise before ``SHARED_FIELDS``.
-TIMESTAMP_FIELDS = ("created_at", "updated_at", "deleted_at")
-TIMESTAMP_ANCHOR = "accurate_asof"
+TIMESTAMP_FIELDS = ("accurate_asof", "created_at", "updated_at", "deleted_at")
+TIMESTAMP_ANCHOR = "valid_to"
 
 #: Fields this base adds, written after a record's own fields.
 SHARED_FIELDS = ("identifiers", "sourcing", "reviews", "metadata")
@@ -30,16 +30,18 @@ class Record(CivicModel, AppMapping):
     """Base for top-level business records: timestamps, identifiers, provenance, reviews, and metadata.
 
     Pydantic places inherited fields first; serialization moves
-    ``TIMESTAMP_FIELDS`` after ``accurate_asof`` and ``SHARED_FIELDS`` after
-    the record's own fields, so every record ends with its external
-    identifiers, provenance, reviews, and metadata.
+    ``TIMESTAMP_FIELDS`` after ``valid_to`` on records that have a validity
+    window, otherwise after the record's own fields, and ``SHARED_FIELDS``
+    after those, so every record ends with its external identifiers,
+    provenance, reviews, and metadata.
 
-    Timestamps describe the record itself, not the facts in it (those are
-    ``accurate_asof`` and the ``valid_*`` fields on models that have them).
-    All three default to None, so building the same record twice gives equal
-    records. An application that stamps records as it writes them can
-    default ``created_at`` or ``updated_at`` to the current time in a
-    subclass::
+    ``accurate_asof`` is when the record's facts were last checked and found
+    correct; ``created_at``, ``updated_at``, and ``deleted_at`` describe the
+    record itself. When the thing described existed is the ``valid_*``
+    fields on models that have them. All four default to None, so building
+    the same record twice gives equal records. An application that stamps
+    records as it writes them can default ``created_at`` or ``updated_at``
+    to the current time in a subclass::
 
         class MyDivision(Division):
             updated_at: CivicDateTime = Field(default_factory=lambda: datetime.now(UTC))
@@ -47,6 +49,10 @@ class Record(CivicModel, AppMapping):
     Leave ``deleted_at`` at None and set it when the record is deleted.
     """
 
+    accurate_asof: CivicDateTime | None = Field(
+        default=None,
+        description="When the record's facts were last checked and found correct, as an ISO 8601 date or datetime (e.g. '2025-05-01'). A check that finds nothing to change advances it and leaves updated_at alone. None when not recorded.",
+    )
     created_at: CivicDateTime | None = Field(
         default=None,
         description="When the record was first created; None when not recorded. Set once and kept on later updates.",
@@ -99,8 +105,8 @@ class Record(CivicModel, AppMapping):
     def list_fields(cls) -> list[str]:
         """Field names in the order this record writes them, inherited fields included.
 
-        A record's own fields come first, then its timestamps (after
-        ``accurate_asof`` when it has one), then the shared fields. Unknown
+        A record's own fields come first, with its timestamps after
+        ``valid_to`` when it has one, then the shared fields. Unknown
         keys a particular record holds are not listed; they are in its
         ``model_extra``.
         """

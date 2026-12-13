@@ -23,7 +23,7 @@ from src.sources.census_tiger import (
     parse_snapshot,
     parse_tiger_config,
     place_layer_key,
-    series_as_of,
+    series_asof,
     tiger_line_spec,
     tiger_line_url,
     tigerweb_query_url,
@@ -148,9 +148,9 @@ class TestTigerLineNaming:
         assert spec.dataset == "TIGER/Line Shapefiles, PLACE"
         assert spec.url.endswith("/PLACE/tl_2025_53_place.zip")
 
-    def test_series_as_of(self):
-        assert series_as_of(2025) == datetime(2025, 1, 1, tzinfo=UTC)
-        assert series_as_of("2023") == datetime(2023, 1, 1, tzinfo=UTC)
+    def test_series_asof(self):
+        assert series_asof(2025) == datetime(2025, 1, 1, tzinfo=UTC)
+        assert series_asof("2023") == datetime(2023, 1, 1, tzinfo=UTC)
 
 
 class TestTigerWebUrls:

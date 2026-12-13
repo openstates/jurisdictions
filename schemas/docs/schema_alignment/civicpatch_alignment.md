@@ -72,7 +72,7 @@ and carries a few Census facts on its jurisdiction records.
 | Name | CivicPatch `name` is the Census name with its LSAD suffix (`Newark city`). Here that is a Division `other_names` entry (Census NAMELSAD); Jurisdiction `name` is the government's official name from the Census Government Units Survey (`City of Newark`). |
 | Review notes | `reviews` (shared Review model, on every record). `issues` (e.g. `ocdid_collision`, `no_wiki_match`, `geoid_mismatch`) → Reviews of kind `issue` with that `code`; `comments` → kind `comment`; `generated_comments` → kind `comment` with `reviewer_type` `ai_generated` or `programmatically_generated`; file-level `warnings` → kind `warning` on each record in the file. `reviewer` records who gave each note (e.g. `civicpatch`). |
 | Wikipedia | `wiki_url` → `metadata.wiki_url`, a default metadata key on Division, Jurisdiction, Organization, and Person |
-| Only here | Every other kind of government (school systems, special districts, transit authorities), `classification`, `administrative_level`, `organizations`, `contact_details`, `identifiers` (Census GUS ID), `governing_charter`, `relationships`, `feature_flags`, validity dates |
+| Only here | Every other kind of government (school systems, special districts, transit authorities), `classification`, `administrative_levels`, `organizations`, `contact_details`, `identifiers` (Census GUS ID), `governing_charter`, `relationships`, `feature_flags`, validity dates |
 
 ### Organization ↔ none
 

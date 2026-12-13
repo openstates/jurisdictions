@@ -122,7 +122,7 @@ def load_tiger_config(path: Path = DEFAULT_CONFIG_PATH) -> TigerConfig:
     return parse_tiger_config(Path(path).read_text(encoding="utf-8"))
 
 
-def series_as_of(year: int | str) -> datetime:
+def series_asof(year: int | str) -> datetime:
     """The date a TIGER/Line release describes: January 1 of the release year."""
     return datetime(int(year), 1, 1, tzinfo=UTC)
 

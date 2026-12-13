@@ -1,6 +1,7 @@
 id: 69a2420e-4e10-5d98-8a7b-07c9b40811b1
 ocdid: ocd-jurisdiction/country:us/state:tx/place:austin/government
-administrative_level: null
+administrative_levels:
+- locality
 name: City of Austin
 display_name: null
 other_names: []
@@ -37,6 +38,7 @@ organizations:
   relationships: []
   valid_from: null
   valid_to: null
+  accurate_asof: '2025-10-27T01:29:51Z'
   created_at: '2025-10-27T01:29:51Z'
   updated_at: '2025-10-27T01:29:51Z'
   deleted_at: null

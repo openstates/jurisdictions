@@ -1,6 +1,7 @@
 id: a598df3f-3f39-55a6-bb32-fe9e77b835e2
 ocdid: ocd-jurisdiction/country:us/district:dc/anc:1a/government
-administrative_level: null
+administrative_levels:
+- locality
 name: ANC 1A Government
 display_name: null
 other_names: []
@@ -42,6 +43,7 @@ organizations:
   relationships: []
   valid_from: null
   valid_to: null
+  accurate_asof: '2025-10-27T01:29:51Z'
   created_at: '2025-10-27T01:29:51Z'
   updated_at: '2025-10-27T01:29:51Z'
   deleted_at: null

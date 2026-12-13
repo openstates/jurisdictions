@@ -205,7 +205,7 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
     assert jurisdiction.id == generate_id(jurisdiction.ocdid)
     assert jurisdiction.name == "CITY OF SAUSALITO"
     assert jurisdiction.classification is ClassificationEnum.GOVERNMENT
-    assert jurisdiction.administrative_level is AdministrativeLevel.LOCALITY
+    assert jurisdiction.administrative_levels == [AdministrativeLevel.LOCALITY]
     assert jurisdiction.identifiers.get("gus_pid", "census").value == "161205"
     assert str(jurisdiction.url) == "https://www.sausalito.gov/"
     assert "division_relationships" not in jurisdiction.model_dump()

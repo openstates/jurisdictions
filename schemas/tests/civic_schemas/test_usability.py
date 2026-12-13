@@ -83,10 +83,10 @@ def test_identifier_lookup_needs_an_authority():
 
 def test_unknown_fields_suggest_the_field_that_was_probably_meant():
     jurisdiction = Jurisdiction(
-        ocdid=SEATTLE, name="Seattle", administrative_levels=["locality"], color="blue"
+        ocdid=SEATTLE, name="Seattle", administrative_level="locality", color="blue"
     )
     assert jurisdiction.unknown_fields() == {
-        "administrative_levels": "administrative_level",
+        "administrative_level": "administrative_levels",
         "color": None,
     }
 

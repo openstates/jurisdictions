@@ -57,7 +57,7 @@ RECORDS = [
     Jurisdiction(
         ocdid=SEATTLE,
         name="City of Seattle",
-        administrative_level="locality",
+        administrative_levels=["locality"],
         organizations=[
             {
                 "name": "City Council",
@@ -130,11 +130,12 @@ def test_identifiers_are_described_as_a_list():
     assert identifiers["type"] == "array"
 
 
-def test_administrative_level_is_described_by_its_names():
+def test_administrative_levels_are_described_by_their_names():
     schema = Jurisdiction.model_json_schema()
-    level = json.dumps(schema["properties"]["administrative_level"])
-    assert "locality" in level
-    assert "integer" not in level
+    levels = schema["properties"]["administrative_levels"]
+    assert levels["type"] == "array"
+    assert "locality" in json.dumps(levels)
+    assert "integer" not in json.dumps(levels)
 
 
 def test_ocd_ids_are_described_by_a_pattern():
