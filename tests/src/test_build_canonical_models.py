@@ -217,19 +217,24 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
 
 def test_school_government_uses_school_system_jurisdiction_classification() -> None:
     division_ocdid = (
-        "ocd-division/country:us/state:tx/"
+        "ocd-division/country:us/state:tx/county:travis/"
         "school_district:austin_independent_school_district"
     )
     validation = OCDIDValidationResult(
         status=OCDIDValidationStatus.VERIFIED,
         candidate=OCDIDCandidate(
             value=division_ocdid,
-            rule="school.state",
+            rule="school.county",
             rule_version="1",
-            transformations=("state_code.lower", "division_name.slug"),
+            transformations=(
+                "state_code.lower",
+                "county_name.slug",
+                "division_name.slug",
+            ),
             hierarchy=(
                 "country:us",
                 "state:tx",
+                "county:travis",
                 "school_district:austin_independent_school_district",
             ),
         ),

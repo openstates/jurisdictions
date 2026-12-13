@@ -225,22 +225,29 @@ def _school_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
+    if not government.county_name:
+        raise ValueError("county name is required for school district OCDID generation")
+
+    county = slug_segment(government.county_name)
     school = slug_segment(division.name)
-    if not school:
+    if not county or not school:
         raise ValueError(
-            "resolved school district name is required for OCDID generation"
+            "county and resolved school district names are required for OCDID generation"
         )
 
+    # Open Civic Data files a school district under the county of its government.
     hierarchy = (
         "country:us",
         _state_segment(government),
+        f"county:{county}",
         f"school_district:{school}",
     )
     return _division_candidate(
         hierarchy=hierarchy,
-        rule="school.state",
+        rule="school.county",
         transformations=(
             "state_code.lower",
+            "county_name.slug",
             "division_name.slug",
         ),
     )

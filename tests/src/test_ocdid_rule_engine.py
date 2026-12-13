@@ -210,44 +210,64 @@ def test_mcd_candidate_uses_civic_place_segment_not_census_geography_name():
     )
 
 
-def test_school_candidate_is_state_scoped_and_uses_school_district_segment():
-    candidate = generate_candidate(
-        _government(
-            census_government_id="213227",
-            name="AUSTIN IND SCH DIST 901",
-            normalized_name="austin ind sch dist 901",
-            government_type=GovernmentType.SCHOOL_DISTRICT,
-            government_subtype="03 - ELEMENTARY AND SECONDARY",
-            state="TX",
-            state_fips="48",
-            county_fips="453",
-            place_fips=None,
-            county_name="TRAVIS",
-        ),
-        _division(
-            layer="school_district_unified",
-            geography_type="school_district",
-            geoid="4808940",
-            geoidfq="9700000US4808940",
-            name="Austin Independent School District",
-            namelsad=None,
-            state_fips="48",
-            county_fips=None,
-            place_fips=None,
-            lea="08940",
-        ),
+def _austin_isd_government(**overrides) -> GovernmentRecord:
+    values = {
+        "census_government_id": "213227",
+        "name": "AUSTIN IND SCH DIST 901",
+        "normalized_name": "austin ind sch dist 901",
+        "government_type": GovernmentType.SCHOOL_DISTRICT,
+        "government_subtype": "03 - ELEMENTARY AND SECONDARY",
+        "state": "TX",
+        "state_fips": "48",
+        "county_fips": "453",
+        "place_fips": None,
+        "county_name": "TRAVIS",
+    }
+    values.update(overrides)
+    return _government(**values)
+
+
+def _austin_isd_division() -> CensusDivisionRecord:
+    return _division(
+        layer="school_district_unified",
+        geography_type="school_district",
+        geoid="4808940",
+        geoidfq="9700000US4808940",
+        name="Austin Independent School District",
+        namelsad=None,
+        state_fips="48",
+        county_fips=None,
+        place_fips=None,
+        lea="08940",
     )
 
+
+def test_school_candidate_is_nested_under_its_county():
+    candidate = generate_candidate(_austin_isd_government(), _austin_isd_division())
+
     assert candidate.value == (
-        "ocd-division/country:us/state:tx/"
+        "ocd-division/country:us/state:tx/county:travis/"
         "school_district:austin_independent_school_district"
     )
-    assert candidate.rule == "school.state"
+    assert candidate.rule == "school.county"
     assert candidate.hierarchy == (
         "country:us",
         "state:tx",
+        "county:travis",
         "school_district:austin_independent_school_district",
     )
+    assert candidate.transformations == (
+        "state_code.lower",
+        "county_name.slug",
+        "division_name.slug",
+    )
+
+
+def test_school_candidate_requires_a_county_name():
+    with pytest.raises(ValueError, match="county name is required"):
+        generate_candidate(
+            _austin_isd_government(county_name=None), _austin_isd_division()
+        )
 
 
 @pytest.mark.parametrize(
