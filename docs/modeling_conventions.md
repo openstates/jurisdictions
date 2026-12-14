@@ -73,8 +73,9 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     census-designated places, take their counties from the Census national
     place-by-county file; school districts from the NCES EDGE school district
     geographic relationship file (LEA to county); county subdivisions from
-    their own TIGER/Line record. A district takes every county whose area
-    overlaps its boundary. `county_names` are the TIGER/Line county names,
+    their own TIGER/Line record. A county is listed only when a government
+    source links it to the division by identifier; a boundary overlap alone
+    never adds one. `county_names` are the TIGER/Line county names,
     such as "Travis" rather than "Travis County". A county records its own
     `countyfp` and no `county_names`.
   - State legislative districts (`sldust`, `sldlst`) include every district

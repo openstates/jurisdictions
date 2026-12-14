@@ -169,6 +169,15 @@ proposals; raise a new issue if one needs to change.
   `TermDetail.last_known_term_end_date`) so others can populate them. Do not
   propose removing these fields, and do not have the pipeline fill them.
   Consumer-facing explanation lives in `docs/how_to_use_this_data.md`.
+- **Relationships come from identifier links, not overlap** (decided
+  2026-12-14). A relationship between divisions or governments, such as
+  the counties a place lies in, comes only from a government source that
+  links the two by identifier. Geospatial overlap never establishes one: it
+  is a sanity check in tests, with a minimum-overlap threshold so slivers
+  from boundary misalignment fail the check instead of passing as a
+  relationship. Example: TIGER puts about 11,200 m² of Austin (0.001% of
+  its area) in Bastrop County; Austin is not in Bastrop County, and the
+  golden Austin record lists Hays, Travis and Williamson only.
 
 ### Model shape
 

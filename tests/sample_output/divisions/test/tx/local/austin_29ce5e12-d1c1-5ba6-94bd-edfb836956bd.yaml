@@ -37,9 +37,6 @@ identifiers:
   value: '05000'
 - authority: census
   id_type: countyfp
-  value: '021'
-- authority: census
-  id_type: countyfp
   value: '209'
 - authority: census
   id_type: countyfp
@@ -47,9 +44,6 @@ identifiers:
 - authority: census
   id_type: countyfp
   value: '491'
-- authority: census
-  id_type: county_names
-  value: Bastrop
 - authority: census
   id_type: county_names
   value: Hays
