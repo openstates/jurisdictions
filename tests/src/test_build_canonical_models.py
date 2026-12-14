@@ -406,6 +406,88 @@ def test_build_jurisdiction_carries_prior_created_at_forward() -> None:
     assert models.jurisdiction.updated_at == _government().source.retrieval_date
 
 
+def test_build_division_carries_prior_created_at_forward() -> None:
+    first_written = datetime(2025, 3, 1, tzinfo=UTC)
+    prior = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    ).division.model_copy(update={"created_at": first_written})
+
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        prior_division=prior,
+    )
+
+    assert models.division.created_at == first_written
+
+
+def _rechecked(dataset: str) -> Source:
+    return _source(dataset=dataset).model_copy(
+        update={"retrieval_date": datetime(2026, 11, 2, 8, 0, tzinfo=UTC)}
+    )
+
+
+def test_unchanged_regeneration_keeps_updated_at_and_advances_accurate_asof() -> None:
+    last_changed = datetime(2025, 6, 1, tzinfo=UTC)
+    first = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    )
+    prior_division = first.division.model_copy(update={"updated_at": last_changed})
+    prior_jurisdiction = first.jurisdiction.model_copy(
+        update={"updated_at": last_changed}
+    )
+
+    models = build_canonical_models(
+        government=_government(source=_rechecked("Government Units Survey")),
+        resolved_division=_division(geometry_source=_rechecked("TIGER/Line")),
+        validation=_verified(),
+        prior_division=prior_division,
+        prior_jurisdiction=prior_jurisdiction,
+    )
+
+    checked = datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
+    assert models.division.updated_at == last_changed
+    assert models.division.accurate_asof == checked
+    assert models.jurisdiction.updated_at == last_changed
+    assert models.jurisdiction.accurate_asof == checked
+
+
+def test_changed_content_advances_updated_at() -> None:
+    last_changed = datetime(2025, 6, 1, tzinfo=UTC)
+    first = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    )
+
+    models = build_canonical_models(
+        government=_government(
+            source=_rechecked("Government Units Survey"),
+            website="https://www.sausalito.gov/home",
+        ),
+        resolved_division=_division(
+            geometry_source=_rechecked("TIGER/Line"),
+            namelsad="Sausalito town",
+        ),
+        validation=_verified(),
+        prior_division=first.division.model_copy(update={"updated_at": last_changed}),
+        prior_jurisdiction=first.jurisdiction.model_copy(
+            update={"updated_at": last_changed}
+        ),
+    )
+
+    checked = datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
+    assert models.division.updated_at == checked
+    assert models.jurisdiction.updated_at == checked
+    assert models.division.created_at == first.division.created_at
+    assert models.jurisdiction.created_at == first.jurisdiction.created_at
+
+
 def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> None:
     models = build_canonical_models(
         government=_government(),

@@ -95,8 +95,10 @@ The pipeline fills them this way:
   changes; regenerating a record carries it forward.
 - **`updated_at`** changes only when the record's content changes.
   Regenerating an unchanged record keeps its existing value, so two runs on
-  the same inputs produce identical files. Pipeline records default it to the
-  current UTC time.
+  the same inputs produce identical files. The record timestamps and each
+  source's `retrieval_date` are not content: a newer snapshot that confirms
+  the same facts advances `accurate_asof` and leaves `updated_at` alone.
+  Pipeline records default it to the current UTC time.
 - **`deleted_at`** is None for every record the pipeline writes.
 - **`accurate_asof`** is the cited source's retrieval date.
 - **`valid_from` / `valid_to`**: a date known only to the year or month is
