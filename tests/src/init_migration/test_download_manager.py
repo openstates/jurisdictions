@@ -45,6 +45,25 @@ def test_load_master_csv_creates_missing_data_dir(tmp_path):
     assert db_path.exists()
 
 
+def test_load_master_csv_drops_legacy_tables(tmp_path):
+    """Loading the master CSV should drop tables left over from the old local-CSV pipeline."""
+    db_path = str(tmp_path / "test.duckdb")
+    legacy_tables = ["local_ocdids", "local_orphans", "master_orphans"]
+    conn = duckdb.connect(db_path)
+    for table in legacy_tables:
+        conn.execute(f"CREATE TABLE {table} (id TEXT)")
+    conn.close()
+
+    dm = DownloadManager(states=["wa"], db_path=db_path)
+    dm.load_master_csv(b"id,name\nocd-division/country:us/state:wa,Washington\n")
+
+    conn = duckdb.connect(db_path)
+    tables = {row[0] for row in conn.execute("SHOW TABLES").fetchall()}
+    conn.close()
+    assert tables.isdisjoint(legacy_tables)
+    assert "master_ocdids" in tables
+
+
 # --- Async Download Orchestration ---
 
 
