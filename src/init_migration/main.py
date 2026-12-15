@@ -29,7 +29,10 @@ from rich.table import Table
 from tqdm import tqdm
 
 from src.init_migration.download_manager import DownloadManager
-from src.init_migration.generate_pipeline import GeneratePipeline
+from src.init_migration.generate_pipeline import (
+    GeneratePipeline,
+    load_validation_data,
+)
 from src.init_migration.ocdid_matcher import (
     DEFAULT_DB_PATH,
     DEFAULT_PARQUET_PATH,
@@ -278,6 +281,17 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
     if match_results.matched:
         divisions_csv_path, states_csv_path, counties_csv_path = _cache_validation_csv()
         phase3_start = time.perf_counter()
+        validation_df = load_validation_data(
+            str(divisions_csv_path), str(states_csv_path), str(counties_csv_path)
+        )
+        logger.info(
+            "Phase 3 validation data loaded",
+            extra={
+                "elapsed_sec": round(time.perf_counter() - phase3_start, 2),
+                "rows": validation_df.height,
+            },
+        )
+        checked_ancestors: set[str] = set()
         for ingest_resp in tqdm(
             match_results.matched,
             desc=f"Phase 3 generating YAML ({','.join(states)})",
@@ -289,7 +303,11 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
                 validation_data_states_filepath=str(states_csv_path),
                 validation_data_counties_filepath=str(counties_csv_path),
             )
-            pipeline = GeneratePipeline(req)
+            pipeline = GeneratePipeline(
+                req,
+                validation_df=validation_df,
+                checked_ancestors=checked_ancestors,
+            )
             try:
                 response = await pipeline.run()
                 phase3_stats[response.status.status.value] += 1

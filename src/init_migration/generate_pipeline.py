@@ -13,6 +13,7 @@ Responsibilities:
 """
 
 import logging
+import time
 from pathlib import Path
 
 import polars as pl
@@ -117,6 +118,8 @@ class GeneratePipeline:
         req: GeneratorReq,
         division_output_dir: str | Path = DIVISION_OUTPUT_DIR,
         jurisdiction_output_dir: str | Path = JURISDICTION_OUTPUT_DIR,
+        validation_df: pl.DataFrame | None = None,
+        checked_ancestors: set[str] | None = None,
     ) -> None:
         """Initialize the Pipeline with request data and load validation CSV.
 
@@ -124,6 +127,10 @@ class GeneratePipeline:
             req: GeneratorReq object containing OCDid, UUID, flags, and validation data filepath
             division_output_dir: Directory for generated Division YAML files
             jurisdiction_output_dir: Directory for generated Jurisdiction YAML files
+            validation_df: Frame from load_validation_data(). When None, the
+                validation CSVs named in req are loaded and normalized here.
+            checked_ancestors: Run-wide set of ancestor OCD IDs whose stubs were
+                already ensured, shared across pipelines so each is checked once.
         """
         self.req = req
         self.data = req.data
@@ -148,16 +155,26 @@ class GeneratePipeline:
             set()
         )  # Track jurisdiction ocd_ids already created
 
-        # Load and normalize validation CSV (synchronously, cached for all run() calls)
-        self.validation_df: pl.DataFrame = self._load_validation_csv()
-        self.validation_df = self._normalize_validation_data()
+        self.checked_ancestors = checked_ancestors
+
+        # A multi-record run loads the validation frame once and passes it in.
+        if validation_df is None:
+            validation_df = load_validation_data(
+                self.validation_data_division_filepath,
+                self.validation_data_states_filepath,
+                self.validation_data_counties_filepath,
+            )
+        self.validation_df: pl.DataFrame = validation_df
 
         logger.info(
             f"Pipeline initialized for OCDid: {self.data.ocdid.raw_ocdid}",
             extra={"uuid": str(self.uuid)},
         )
 
-    def _load_validation_csv(self) -> pl.DataFrame:
+    @staticmethod
+    def _load_validation_csv(
+        division_filepath: str, states_filepath: str, counties_filepath: str
+    ) -> pl.DataFrame:
         """Load the Divisions, States, and Counties validation tabs into one frame.
 
         The three tabs share a schema, so concatenating them yields a single frame
@@ -171,9 +188,9 @@ class GeneratePipeline:
         """
         frames = []
         for label, filepath in (
-            ("divisions", self.validation_data_division_filepath),
-            ("states", self.validation_data_states_filepath),
-            ("counties", self.validation_data_counties_filepath),
+            ("divisions", division_filepath),
+            ("states", states_filepath),
+            ("counties", counties_filepath),
         ):
             try:
                 df = pl.read_csv(filepath, infer_schema_length=0)
@@ -188,7 +205,8 @@ class GeneratePipeline:
         logger.info(f"Unified validation data: {unified_df.shape[0]} rows")
         return unified_df
 
-    def _normalize_validation_data(self) -> pl.DataFrame:
+    @staticmethod
+    def _normalize_validation_data(validation_df: pl.DataFrame) -> pl.DataFrame:
         """Normalize validation data by adding normalized place names.
 
         Uses place_name.py to strip LSAD from NAMELSAD, adds lowercase normalized column
@@ -201,13 +219,13 @@ class GeneratePipeline:
             # Add normalized place name column (lowercase, LSAD stripped). The LSAD
             # column drives affix removal by table lookup; fall back to regex-only
             # stripping when the source CSV omits it.
-            if "LSAD" in self.validation_df.columns:
+            if "LSAD" in validation_df.columns:
                 name_expr = pl.struct(["NAMELSAD", "LSAD"]).map_elements(
-                    lambda row: namelsad_to_display_name(
-                        row["NAMELSAD"], row["LSAD"]
-                    ).lower()
-                    if row["NAMELSAD"]
-                    else "",
+                    lambda row: (
+                        namelsad_to_display_name(row["NAMELSAD"], row["LSAD"]).lower()
+                        if row["NAMELSAD"]
+                        else ""
+                    ),
                     return_dtype=pl.Utf8,
                 )
             else:
@@ -216,9 +234,7 @@ class GeneratePipeline:
                     return_dtype=pl.Utf8,
                 )
 
-            df = self.validation_df.with_columns(
-                name_expr.alias("normalized_place_name")
-            )
+            df = validation_df.with_columns(name_expr.alias("normalized_place_name"))
             logger.info("Normalized validation data with place names")
             return df
         except Exception:
@@ -540,14 +556,17 @@ class GeneratePipeline:
             # Ensure placeholder stubs exist for every ancestor level (state, county,
             # etc.) before processing the leaf.  Failures here are non-fatal so that
             # a transient I/O error does not abort the main generation work.
+            ancestor_start = time.perf_counter()
             ancestor_results = ensure_ancestor_stubs(
                 self.data.ocdid,
                 self.division_output_dir,
                 self.jurisdiction_output_dir,
+                checked_ancestors=self.checked_ancestors,
             )
             logger.info(
                 "Ancestor stub check complete",
                 extra={
+                    "elapsed_sec": round(time.perf_counter() - ancestor_start, 3),
                     "ocdid": self.data.ocdid.raw_ocdid,
                     "ancestor_count": len(ancestor_results),
                     "generated": sum(
@@ -627,3 +646,18 @@ class GeneratePipeline:
 
         except Exception:
             logger.exception("Failed to save quarantine data")
+
+
+def load_validation_data(
+    division_filepath: str, states_filepath: str, counties_filepath: str
+) -> pl.DataFrame:
+    """Load the three validation CSVs and normalize them into one frame.
+
+    The frame depends only on the file paths, so a run over many records
+    builds it once and passes it to every GeneratePipeline.
+    """
+    return GeneratePipeline._normalize_validation_data(
+        GeneratePipeline._load_validation_csv(
+            division_filepath, states_filepath, counties_filepath
+        )
+    )
