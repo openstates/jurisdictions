@@ -40,7 +40,7 @@ ocd-division/country:us/state:hi/place:honolulu,Honolulu city,25
 
 
 class FakeGeneratePipeline:
-    def __init__(self, req):
+    def __init__(self, req, **kwargs):
         self.req = req
 
     async def run(self):
