@@ -119,7 +119,6 @@ def _create_generator_req(
         build_base_object=True,
         jurisdiction_ai_url=False,
         division_geo_req=False,
-        division_population_req=False,
         asof_datetime=asof_dt,
     )
 

@@ -38,9 +38,6 @@ class GeneratorReq(BaseModel):
     build_base_object: bool = True  # Whether or not to build the base Division object (rather than enrich an existing model)
     jurisdiction_ai_url: bool = False  # Wether or not to populate url data w/ai scraper
     division_geo_req: bool = False  # Whether or not to populate geo request data
-    division_population_req: bool = (
-        False  # Wether or not to populate with Census population API call.
-    )
     asof_datetime: datetime = Field(default_factory=lambda: datetime.now(tz=UTC))
 
 

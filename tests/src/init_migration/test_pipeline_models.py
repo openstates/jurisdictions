@@ -4,7 +4,9 @@ from uuid import UUID
 from uuid import NAMESPACE_URL, uuid5
 
 import pytest
-from src.init_migration.pipeline_models import OCDidIngestResp
+from pydantic import ValidationError
+
+from src.init_migration.pipeline_models import GeneratorReq, OCDidIngestResp
 from src.models.ocdid import OCDIdParsed
 
 
@@ -46,3 +48,15 @@ def test_ocdid_ingest_resp_rejects_plain_string_for_ocdid():
             ocdid="ocd-division/country:us/state:wa/place:seattle",
             raw_record={},
         )
+
+
+def test_generator_req_no_longer_accepts_division_population_req():
+    """Division population comes from Census government units, not a request flag."""
+    resp = OCDidIngestResp(
+        uuid=uuid5(NAMESPACE_URL, "ocd-division/country:us/state:ca"),
+        ocdid=OCDIdParsed.parse_ocdid("ocd-division/country:us/state:ca"),
+        raw_record={},
+    )
+
+    with pytest.raises(ValidationError, match="division_population_req"):
+        GeneratorReq(data=resp, division_population_req=False)

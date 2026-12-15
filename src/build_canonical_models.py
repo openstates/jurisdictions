@@ -12,9 +12,11 @@ from pydantic import BaseModel, ConfigDict
 from src.models.division import (
     Boundary,
     Division,
+    DivisionMetadata,
     Geometry,
     Identifier,
     Identifiers,
+    Population,
 )
 from src.models.jurisdiction import (
     ClassificationEnum,
@@ -31,6 +33,11 @@ from src.ocdid_validation import (
     OCDIDValidationStatus,
 )
 from src.resolve_government import CensusDivisionRecord
+from src.sources.census_2020_population import (
+    CENSUS_DAY,
+    POPULATION_FIELDS,
+    DecennialPopulationTable,
+)
 
 
 class CanonicalModels(BaseModel):
@@ -121,12 +128,55 @@ def _other_division_names(
     return names
 
 
+def _division_population(
+    division: CensusDivisionRecord,
+    government: GovernmentRecord | None,
+    decennial_population: DecennialPopulationTable | None,
+) -> tuple[Population, SourceObj] | None:
+    """The Division's population and its citation, or None when no source has one.
+
+    A government-units record is authoritative for the area it governs: its
+    figure is used, and if it reports none the population stays empty. A
+    Census place with no government-units record falls back to the 2020
+    decennial count.
+    """
+    if government is not None:
+        if government.population is None:
+            return None
+        as_of = (
+            str(government.population_year)
+            if government.population_year is not None
+            else None
+        )
+        return (
+            Population(population=government.population, as_of=as_of),
+            _retarget_source(government.source, POPULATION_FIELDS),
+        )
+
+    if decennial_population is None or division.geography_type != "place":
+        return None
+    count = decennial_population.pop100(division.geoid)
+    if count is None:
+        return None
+    return (
+        Population(population=count, as_of=CENSUS_DAY),
+        _retarget_source(decennial_population.source, POPULATION_FIELDS),
+    )
+
+
 def build_division(
     *,
     division: CensusDivisionRecord,
     validation: OCDIDValidationResult,
+    government: GovernmentRecord | None = None,
+    decennial_population: DecennialPopulationTable | None = None,
 ) -> Division:
-    """Build a canonical Division from resolved geography and verified OCD identity."""
+    """Build a canonical Division from resolved geography and verified OCD identity.
+
+    ``government`` is the government-units record for the government that
+    governs this Division, if any; ``decennial_population`` is the 2020
+    census fallback for places without one.
+    """
     canonical_ocdid = _require_verified_ocdid(validation)
     parsed = OCDIdParsed.parse_ocdid(canonical_ocdid)
     identifiers = _division_identifiers(division)
@@ -139,6 +189,24 @@ def build_division(
         source=_retarget_source(division.geometry_source, ["geometries"]),
     )
 
+    sourcing = [
+        _retarget_source(
+            division.geometry_source,
+            [
+                "display_name",
+                "classification",
+                "government_identifiers",
+                "geometries",
+            ],
+        )
+    ]
+    metadata = None
+    population = _division_population(division, government, decennial_population)
+    if population is not None:
+        value, population_source = population
+        metadata = DivisionMetadata(population=value)
+        sourcing.append(population_source)
+
     return Division(
         ocdid=canonical_ocdid,
         country=parsed.country,
@@ -149,17 +217,8 @@ def build_division(
             display_name=display_name,
         ),
         geometries=[geometry],
-        sourcing=[
-            _retarget_source(
-                division.geometry_source,
-                [
-                    "display_name",
-                    "classification",
-                    "government_identifiers",
-                    "geometries",
-                ],
-            )
-        ],
+        sourcing=sourcing,
+        metadata=metadata,
         government_identifiers=identifiers,
         jurisdiction_id=None,
         last_updated=_source_observation_time(
@@ -234,6 +293,7 @@ def build_canonical_models(
     division = build_division(
         division=resolved_division,
         validation=validation,
+        government=government,
     )
     jurisdiction = build_jurisdiction(
         government=government,

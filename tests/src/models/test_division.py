@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from src.models.division import (
     Boundary,
@@ -11,6 +13,7 @@ from src.models.division import (
     Extent,
     Geometry,
     Identifier,
+    Population,
     find_identifier,
     sort_geometries,
 )
@@ -165,9 +168,6 @@ def test_identifier_json_round_trip_preserves_leading_zeros() -> None:
 
 def test_identifier_rejects_missing_source() -> None:
     """Every identifier must carry provenance."""
-    import pytest
-    from pydantic import ValidationError
-
     with pytest.raises(ValidationError):
         Identifier(authority="census", id_type="geoid", value="0670364")
 
@@ -319,9 +319,6 @@ def test_division_children_defaults_to_empty_list() -> None:
 
 def test_division_children_rejects_malformed_ocdids() -> None:
     """Child ids are validated as OCDids, not accepted as arbitrary strings."""
-    import pytest
-    from pydantic import ValidationError
-
     for bad_child in [
         "sausalito",
         "country:us/state:ca/place:sausalito",
@@ -362,3 +359,17 @@ def test_division_other_names_defaults_to_empty_list() -> None:
 
     assert division.other_names == []
     assert division.model_dump(mode="json")["other_names"] == []
+
+
+def test_population_carries_as_of_as_year_or_date() -> None:
+    assert Population(population=7075, as_of="2024").as_of == "2024"
+    assert Population(population=2993, as_of="2020-04-01").as_of == "2020-04-01"
+
+
+def test_population_as_of_is_optional_for_legacy_records() -> None:
+    assert Population(population=2993).as_of is None
+
+
+def test_population_rejects_non_iso_as_of() -> None:
+    with pytest.raises(ValidationError):
+        Population(population=2993, as_of="April 2020")

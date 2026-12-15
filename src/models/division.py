@@ -42,6 +42,11 @@ class Boundary(BaseModel):
 
 class Population(BaseModel):
     population: int
+    as_of: str | None = Field(
+        default=None,
+        pattern=r"^\d{4}(-\d{2}-\d{2})?$",
+        description="When the count applies, as precise as the source states it: a year ('2024') or an ISO date ('2020-04-01'). The citation lives in the Division's sourcing under 'metadata.population'.",
+    )
 
 
 class DivisionMetadata(BaseModel):

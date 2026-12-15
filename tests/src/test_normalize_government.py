@@ -7,7 +7,9 @@ from src.models.source import SourceObj, SourceType
 from src.sources import census_governments, census_gus
 from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
 from src.normalize_government import (
+    GovernmentRecord,
     GovernmentType,
+    normalize_merge,
     normalize_name,
     normalize_record,
     normalize_records,
@@ -16,7 +18,9 @@ from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
     GovernmentKind,
+    ParseResult,
 )
+from src.sources.government_units_merge import merge
 
 
 def _source() -> SourceObj:
@@ -326,3 +330,89 @@ def test_fixture_provenance_reaches_every_normalized_record():
         assert record.source.source_name == "U.S. Census Bureau"
         assert record.source.release == "2026"
         assert record.source.dataset == parsed.metadata.dataset
+
+
+def test_normalize_record_carries_population_and_year():
+    normalized = normalize_record(
+        _record(population=7075, population_year=2024),
+        source=_source(),
+    )
+
+    assert normalized.population == 7075
+    assert normalized.population_year == 2024
+
+
+def test_normalize_record_keeps_missing_population_empty():
+    normalized = normalize_record(_record(), source=_source())
+
+    assert normalized.population is None
+    assert normalized.population_year is None
+
+
+def _sausalito(normalized) -> GovernmentRecord:
+    return next(
+        record
+        for record in normalized.records
+        if record.census_government_id == "161205"
+    )
+
+
+def test_benchmark_fixture_population_reaches_normalized_record():
+    _, normalized = _normalize_snapshot_fixture(
+        FIXTURE_ROOT / "census_governments" / "govt_units_2022_general_purpose.csv",
+        kind=GovernmentKind.GENERAL_PURPOSE,
+        annual=False,
+    )
+
+    sausalito = _sausalito(normalized)
+    assert (sausalito.population, sausalito.population_year) == (7199, 2021)
+
+
+def _general_purpose_listing(path: Path, adapter) -> ParseResult:
+    return adapter.parse_sheet_snapshot(
+        load_snapshot(path),
+        GovernmentKind.GENERAL_PURPOSE,
+    )
+
+
+def _benchmark_listing() -> ParseResult:
+    return _general_purpose_listing(
+        FIXTURE_ROOT / "census_governments" / "govt_units_2022_general_purpose.csv",
+        census_governments,
+    )
+
+
+def _annual_listing() -> ParseResult:
+    return _general_purpose_listing(
+        FIXTURE_ROOT / "census_gus" / "gov_units_2026_general_purpose.csv",
+        census_gus,
+    )
+
+
+def test_merged_listing_takes_annual_population_and_cites_annual_snapshot():
+    annual = _annual_listing()
+    normalized = normalize_merge(merge(_benchmark_listing(), annual))
+
+    sausalito = _sausalito(normalized)
+    assert (sausalito.population, sausalito.population_year) == (7075, 2024)
+    assert annual.metadata is not None
+    assert sausalito.source.dataset == annual.metadata.dataset
+    assert sausalito.source.release == "2026"
+
+
+def test_merged_listing_cites_benchmark_for_governments_only_in_benchmark():
+    benchmark = _benchmark_listing()
+    annual = _annual_listing()
+    annual_without_sausalito = ParseResult(
+        records=[r for r in annual.records if r.census_id != "161205"],
+        errors=list(annual.errors),
+        metadata=annual.metadata,
+    )
+
+    normalized = normalize_merge(merge(benchmark, annual_without_sausalito))
+
+    sausalito = _sausalito(normalized)
+    assert (sausalito.population, sausalito.population_year) == (7199, 2021)
+    assert benchmark.metadata is not None
+    assert sausalito.source.dataset == benchmark.metadata.dataset
+    assert sausalito.source.release == "2022"

@@ -314,6 +314,26 @@ CSV per layer, with no geometry. National layers cite the exact zip; the
 per-state layers cite the layer directory and name the state files the
 rows came from in `dataset`.
 
+### 7.3 2020 decennial place populations (`src/sources/census_2020_population.py`)
+
+A Census place with no government-units record, such as a statistical
+CDP, takes its Division population from the 2020 decennial count: the
+`POP100` attribute of the TIGERweb `tigerWMS_Census2020` place layers
+(26 Incorporated Places, 28 Census Designated Places). The count describes
+Census Day, so `metadata.population.as_of` is `2020-04-01`.
+`parse_csv_snapshot(snapshot)` reads a `GEOID,NAME,LSADC,POP100` excerpt
+into a `DecennialPopulationTable` keyed by GEOID, with a `SourceObj` from
+the snapshot sidecar; a non-numeric GEOID or `POP100`, or a duplicate
+GEOID, raises. The fixture is
+`tests/fixtures/census_2020/census2020_place_pop100.csv`.
+
+A government-units record is authoritative for the place it governs: its
+`POPULATION` / `POPULATION_YEAR` are used, and the decennial count is not.
+After the benchmark/annual merge, `normalize_merge` cites each record to
+the listing its values came from (the annual listing, or the benchmark for
+`removed` records), so the Division's population sourcing names that
+snapshot.
+
 ## 8. What this layer does not do
 
 - It does not normalize, resolve, or classify anything. Adapters return

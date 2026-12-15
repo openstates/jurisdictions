@@ -1,0 +1,12 @@
+{
+  "dataset": "2020 Census, TIGERweb tigerWMS_Census2020 place layers (26 Incorporated Places, 28 Census Designated Places), POP100 attribute excerpt",
+  "filename": "census2020_place_pop100.csv",
+  "publication_date": null,
+  "release": "2020",
+  "retrieved_at": "2026-12-04T17:18:12+00:00",
+  "sha256": "61c9581f45bcf37feb98f61c106d0f924e23e01210ad4587f5cc34a6f2265794",
+  "size_bytes": 86,
+  "source": "census_2020",
+  "source_name": "U.S. Census Bureau",
+  "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Census2020/MapServer"
+}
