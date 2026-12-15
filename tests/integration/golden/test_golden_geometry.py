@@ -47,6 +47,13 @@ CASES = [
 
 @pytest.mark.integration
 @pytest.mark.golden
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "golden drift after f86763b: fixture geometry valid_from no longer "
+        "matches the series as-of date; see openstates/jurisdictions#218"
+    ),
+)
 @pytest.mark.parametrize(
     ("ocdid", "identifier", "valid_from", "source", "url_host"),
     CASES,

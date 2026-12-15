@@ -1,0 +1,27 @@
+name: Live sources
+
+# Live-source refresh tests (tests/live/): download the real Census
+# Government Units, Census of Governments, OCD master and TIGER files
+# through the source adapters and check they still parse and still hold
+# every record the offline fixtures depend on. Kept out of PR CI so normal
+# PRs never depend on these services; a failure here means an upstream
+# source moved or changed, not that a PR broke something.
+on:
+  schedule:
+    - cron: "17 7 * * 1" # Mondays 07:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras
+      - run: uv run pytest -m live --run-live tests/live

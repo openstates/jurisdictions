@@ -73,11 +73,24 @@ Run the checks below before opening or updating a PR:
 
 ```sh
 uv run ruff check .
-uv run pytest -m "not integration and not slow"
+uv run pytest -m "not integration and not golden"   # unit (offline)
+uv run pytest -m "integration or golden"            # golden integration (offline)
 ```
 
-If your change affects cross-module behavior, pipeline orchestration, or output
-artifacts, also run relevant integration tests.
+PR CI runs both, offline: every test not marked `live` has outbound network
+access blocked, so mock HTTP calls (respx) or use snapshots under
+`tests/fixtures/`. Golden tests fail on any drift from `tests/sample_output/`;
+a PR that changes `tests/sample_output/` also fails the "Golden drift" check
+until a maintainer reviews it and adds the `golden-approved` label.
+
+Tests that contact real upstream sources live in `tests/live/`, are marked
+`live`, and are skipped unless you pass `--run-live`:
+
+```sh
+uv run pytest -m live --run-live tests/live
+```
+
+They run weekly in the "Live sources" workflow, never in PR CI.
 
 For the full checklist, see `ai_tools/system/pre-commit-checks.instruction.md`.
 

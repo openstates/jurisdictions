@@ -4,12 +4,14 @@ import pytest
 import respx
 from pathlib import Path
 import json
+import socket
 import sys
 import asyncio
 import inspect
 import duckdb
 
 from src.init_migration.ocdid_matcher import DEFAULT_DB_PATH
+from tests.network_guard import NetworkBlockedError, is_local
 
 # Ensure project root is on sys.path so `import src` works without installation
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -25,6 +27,63 @@ def pytest_configure(config):
     config.addinivalue_line(
         "markers", "asyncio: mark test as async and run in event loop"
     )
+
+
+# --- Offline by default -----------------------------------------------------
+#
+# Normal tests (unit, integration, golden) must run offline. Every test not
+# marked ``live`` has outbound socket connections blocked, so a hidden
+# dependency on a live service fails loudly instead of passing by luck.
+# ``live`` tests check real upstream sources; they are skipped unless pytest
+# runs with ``--run-live`` and never run in PR CI.
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--run-live",
+        action="store_true",
+        default=False,
+        help="run tests marked 'live', which contact real upstream sources",
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--run-live"):
+        return
+    skip_live = pytest.mark.skip(reason="live-source test; run with --run-live")
+    for item in items:
+        if "live" in item.keywords:
+            item.add_marker(skip_live)
+
+
+@pytest.fixture(autouse=True)
+def _block_network(request, monkeypatch):
+    if request.node.get_closest_marker("live"):
+        yield
+        return
+
+    real_connect = socket.socket.connect
+    real_connect_ex = socket.socket.connect_ex
+
+    def _guard(sock, address):
+        if not is_local(sock.family, address):
+            raise NetworkBlockedError(
+                f"{request.node.nodeid} tried to connect to {address!r}. "
+                "Normal tests run offline: mock the call (respx), use a "
+                "fixture under tests/fixtures/, or mark the test 'live'."
+            )
+
+    def guarded_connect(sock, address):
+        _guard(sock, address)
+        return real_connect(sock, address)
+
+    def guarded_connect_ex(sock, address):
+        _guard(sock, address)
+        return real_connect_ex(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
+    yield
 
 
 def pytest_pyfunc_call(pyfuncitem):
