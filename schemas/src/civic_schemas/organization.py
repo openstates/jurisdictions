@@ -236,14 +236,6 @@ class Organization(Record, RelationshipHolder):
         default_factory=list,
         description="Bodies or governments that legislate for, fund, or appoint this body, e.g. a council that sets a commission's powers. Recorded here only, not on the target.",
     )
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Date the body was, or will be, established. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None,
-        description="Date the body was, or will be, dissolved. None while active.",
-    )
 
     @model_validator(mode="after")
     def derive_id(self) -> "Organization":
@@ -318,16 +310,6 @@ class Organization(Record, RelationshipHolder):
             )
             sessions.append(session)
         self._set("legislative_sessions", sessions)
-
-    @model_validator(mode="after")
-    def check_validity_window(self) -> "Organization":
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
-        return self
 
     @model_validator(mode="after")
     def check_seat_counts(self) -> "Organization":

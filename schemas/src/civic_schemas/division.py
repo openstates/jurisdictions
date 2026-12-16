@@ -29,6 +29,7 @@ from civic_schemas.shared.relationship import (
     RelationshipHolder,
 )
 from civic_schemas.shared.url import LongWebUrl
+from civic_schemas.shared.validity import ValidityWindow
 
 
 class Centroid(CivicModel):
@@ -88,21 +89,15 @@ class DivisionMetadata(Metadata):
     )
 
 
-class Geometry(CivicModel):
+class Geometry(ValidityWindow):
     """A provider-neutral reference to a boundary geometry.
 
     Several geometries on one Division are parts of its boundary.
     Provenance is cited in the Division's sourcing under ``geometries``.
+    Its validity window is when this boundary was in effect: ``valid_to`` is
+    None for a current boundary.
     """
 
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Best approximation of the date this boundary became effective. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None,
-        description="Best approximation of the date this boundary was replaced or made obsolete. None for a current boundary.",
-    )
     boundary: Boundary = Field(
         ..., description="The centroid and extent of the geometry."
     )
@@ -111,16 +106,6 @@ class Geometry(CivicModel):
         description="Provider-neutral retrieval URL for this geometry (e.g. a GeoJSON query endpoint), of any length. Ideally granular to the layer defined by the division id.",
     )
 
-    @model_validator(mode="after")
-    def check_validity_window(self) -> "Geometry":
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
-        return self
-
 
 class Division(Record, RelationshipHolder):
     """A geo-political division: an area, identified by an OCD Division id.
@@ -128,7 +113,8 @@ class Division(Record, RelationshipHolder):
     The OCD ID is recommended but optional; without one, give the ``id``.
     Its OCD ID places it under one parent. ``relationships`` records how its
     area compares with other divisions' where the OCD ID cannot, e.g. a place
-    that lies in two counties.
+    that lies in two counties. Its validity window is when the division was
+    created and retired.
     """
 
     relationship_roles: ClassVar[frozenset[Enum]] = SPATIAL_ROLES
@@ -161,14 +147,6 @@ class Division(Record, RelationshipHolder):
     geometries: list[Geometry] = Field(
         default_factory=list,
         description="The parts of this division's boundary. Empty array if not set.",
-    )
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Date the division became, or will become, active. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None,
-        description="Date the division was, or will be, retired. None while active.",
     )
     identifiers: Identifiers = Field(
         default_factory=Identifiers,
@@ -206,12 +184,6 @@ class Division(Record, RelationshipHolder):
 
     @model_validator(mode="after")
     def check_references(self) -> "Division":
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
         if self.ocdid is not None:
             self._check_ocdid(self.ocdid)
         return self

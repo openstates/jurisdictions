@@ -239,7 +239,7 @@ PINNED = {
     "session": UUID("f48d7c2b-23e9-5328-843c-94c029c359d4"),
     "person": UUID("e24e7ad0-50c3-574b-aef0-dfdaae98df09"),
     "election": UUID("ea11cf62-eedc-5079-a527-a898e6ae11bf"),
-    "membership": UUID("7bf71b1a-c6ab-5947-8ea7-23115b28eb38"),
+    "membership": UUID("f2ad9887-8049-51b9-9ef4-40a0eb348ade"),
 }
 
 

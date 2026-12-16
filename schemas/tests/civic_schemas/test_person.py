@@ -112,11 +112,11 @@ def test_person_round_trips_with_popolo_sub_objects() -> None:
     assert Person.model_validate(person.model_dump(mode="json")) == person
 
 
-def test_contact_detail_validity_dates_may_be_partial() -> None:
+def test_a_partial_contact_detail_date_is_stored_as_the_first_day_of_its_period() -> None:
     detail = ContactDetail.model_validate(
         {"type": "address", "value": "600 4th Ave", "valid_to": "2024-01"}
     )
-    assert detail.valid_to == "2024-01"
+    assert detail.valid_to == datetime(2024, 1, 1, tzinfo=UTC)
 
 
 def test_person_keeps_unknown_fields() -> None:

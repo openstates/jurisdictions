@@ -108,25 +108,18 @@ def test_accurate_asof_is_declared_once_on_record() -> None:
 
 @pytest.mark.parametrize(
     "model",
-    [Division, Jurisdiction, Organization, Membership],
+    [Division, Jurisdiction, Organization, Membership, Person, Election, Event],
     ids=lambda cls: cls.__name__,
 )
-def test_timestamps_follow_the_validity_window(model) -> None:
-    order = model.list_fields()
-    at = order.index("valid_to") + 1
-
-    assert order[at : at + 4] == TIMESTAMPS
-
-
-@pytest.mark.parametrize(
-    "model",
-    [Person, Election, Event],
-    ids=lambda cls: cls.__name__,
-)
-def test_timestamps_precede_shared_fields_without_a_validity_window(model) -> None:
+def test_timestamps_follow_the_validity_window_and_precede_shared_fields(model) -> None:
     order = model.list_fields()
 
-    assert order[-(4 + len(SHARED_FIELDS)) :] == [*TIMESTAMPS, *SHARED_FIELDS]
+    assert order[-(6 + len(SHARED_FIELDS)) :] == [
+        "valid_from",
+        "valid_to",
+        *TIMESTAMPS,
+        *SHARED_FIELDS,
+    ]
 
 
 def test_organization_records_when_its_facts_were_checked() -> None:

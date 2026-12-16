@@ -385,8 +385,9 @@ it in one form:
   time. A partial date becomes the first day of the period. A time with no
   UTC offset is read as UTC, so every stored time can be compared with every
   other. A bare number is rejected, so a timestamp in seconds is not read as
-  a date. A Membership's and a Person's dates (`PartialDate`) keep the
-  precision they were given. An Event's `start_date` and `end_date` take a
+  a date. A Person's `birth_date`, `death_date`, and other-name
+  `start_date` / `end_date` (`PartialDate`) keep the precision they were
+  given. An Event's `start_date` and `end_date` take a
   date, or a date and time with a UTC offset, and are written in one form
   (`2025-03-04T14:00:00-08:00`); the end cannot come before the start.
 - **OCD IDs** are trimmed and lowercased, and a trailing `/` is dropped, so
@@ -455,7 +456,8 @@ above), and theirs in turn. To see the full list in one place, ask the model:
 
 Every model has `list_fields()`. It returns every field, inherited ones
 included, in the order the model writes them out; for a record that is its
-own fields first and the shared fields last. Unknown keys a particular object
+own fields first, then `valid_from` / `valid_to` and the timestamps, and the
+shared fields last. Unknown keys a particular object
 holds are not listed; they are in its `model_extra`. Pydantic's own
 `model_fields` has the same names in declaration order, inherited fields
 first.
@@ -499,11 +501,17 @@ record itself, the data your application holds, not the real world:
 | `updated_at` | `None` | When the record's content last changed. |
 | `deleted_at` | `None` | When the record was soft-deleted; `None` while it is current. |
 
-A record writes them after `valid_to` when it has a validity window, and
-otherwise after its own fields.
+A record writes its own fields, then `valid_from` / `valid_to`, then these
+four timestamps, then any unknown keys, then the shared fields.
 
-Dates about the real world are separate fields on the models that need them:
-`valid_from` / `valid_to` (when a government, seat, or boundary existed). A
+Dates about the real world are the validity window, `valid_from` /
+`valid_to`, which every model built on `ValidityWindow` has: every record,
+and the parts of a record that begin and end on their own (a boundary
+geometry, a relationship, a seat, a contact detail, a ticket offer). The
+window is when the thing existed or applied: when a government, body, seat,
+or boundary existed, when a person held a membership, when a contact detail
+was in use. Both ends are optional, a year or month alone is stored as the
+first day of that period, and `valid_to` cannot be before `valid_from`. A
 dissolved government gets `valid_to`, not `deleted_at`.
 
 ### How applications use them

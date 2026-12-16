@@ -49,9 +49,27 @@ def test_membership_can_be_on_behalf_of_a_party() -> None:
     assert OrganizationClassificationEnum.PARTY.value == "party"
 
 
-@pytest.mark.parametrize("value", ["2024", "2024-01", "2024-01-08"])
-def test_membership_dates_may_be_partial(value) -> None:
-    assert Membership(created_at=CREATED_AT, person_id=PERSON, post_id=SEAT, valid_to=value).valid_to == value
+@pytest.mark.parametrize(
+    ("value", "stored"),
+    [
+        ("2024", datetime(2024, 1, 1, tzinfo=UTC)),
+        ("2024-03", datetime(2024, 3, 1, tzinfo=UTC)),
+        ("2024-01-08", datetime(2024, 1, 8, tzinfo=UTC)),
+    ],
+)
+def test_a_partial_membership_date_is_stored_as_the_first_day_of_its_period(
+    value, stored
+) -> None:
+    membership = Membership(
+        created_at=CREATED_AT, person_id=PERSON, post_id=SEAT, valid_to=value
+    )
+    assert membership.valid_to == stored
+
+
+def test_membership_id_depends_on_the_start_date_not_how_it_is_written() -> None:
+    year = Membership(person_id=PERSON, post_id=SEAT, valid_from="2024")
+    moment = Membership(person_id=PERSON, post_id=SEAT, valid_from="2024-01-01T00:00:00Z")
+    assert year.id == moment.id
 
 
 def test_membership_valid_to_cannot_precede_valid_from() -> None:

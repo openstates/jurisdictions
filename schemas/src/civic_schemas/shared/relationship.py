@@ -17,7 +17,7 @@ from pydantic import Field, field_validator, model_validator
 
 from civic_schemas.ids import generate_id, key_link, key_time
 from civic_schemas.shared.base import CivicEnum, CivicModel
-from civic_schemas.shared.dates import CivicDateTime
+from civic_schemas.shared.validity import ValidityWindow
 
 
 class RelationshipType(CivicEnum):
@@ -152,7 +152,7 @@ def _role_code(relationship_type: Any) -> str:
     return str(relationship_type)
 
 
-class Relationship(CivicModel):
+class Relationship(ValidityWindow):
     """A link from a record to any other ``civic_schemas`` record, naming the target's role.
 
     The target is named by its model (``target_model``) and its ``id``
@@ -199,13 +199,6 @@ class Relationship(CivicModel):
         default=None,
         description="What the relationship covers, in plain text, e.g. 'Allocates the commission's annual funds.'",
     )
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Date the relationship began. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None, description="Date the relationship ended. None while active."
-    )
 
     @field_validator("target_model", mode="before")
     @classmethod
@@ -215,7 +208,7 @@ class Relationship(CivicModel):
         return value
 
     @model_validator(mode="after")
-    def check_target_and_window(self) -> "Relationship":
+    def check_target(self) -> "Relationship":
         spatial = self.relationship_type in SPATIAL_ROLES
         division = self.target_model == TargetModel.DIVISION
         if spatial and not division:
@@ -229,12 +222,6 @@ class Relationship(CivicModel):
                 "relationships: "
                 + ", ".join(sorted(role.value for role in SPATIAL_ROLES))
             )
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
         return self
 
 

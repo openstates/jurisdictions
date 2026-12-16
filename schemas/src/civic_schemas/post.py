@@ -15,6 +15,7 @@ from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.mapping import AppMapping
 from civic_schemas.shared.ocdid import DivisionRef
+from civic_schemas.shared.validity import ValidityWindow
 
 
 class PostClassificationEnum(CivicEnum):
@@ -63,13 +64,14 @@ def post_id(organization_id: UUID | str, label: str) -> UUID:
     return generate_id(f"{key_link(organization_id)}/post:{key_text(label)}")
 
 
-class Post(CivicModel, AppMapping):
+class Post(ValidityWindow, AppMapping):
     """A seat in an Organization, e.g. "District 1" on a city council.
 
     Follows the Popolo/Open Civic Data Post: a post cannot exist outside an
     organization. ``division_id`` is the district the seat represents, usually
     a representation subdivision (council district, ward, sldu). A person's
-    term in the seat is a membership, not part of the Post.
+    term in the seat is a membership, not part of the Post. Its validity
+    window is when the seat was created and abolished.
 
     Provenance is cited in the owning Organization's sourcing under
     ``posts.<post id>``.
@@ -131,28 +133,10 @@ class Post(CivicModel, AppMapping):
         default=False,
         description="True when the seat is filled by a member of another post in the same organization, e.g. a mayor chosen by the council from its members. A concurrent post adds no members to the organization's total_seats.",
     )
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Date the seat was, or will be, created. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None,
-        description="Date the seat was, or will be, abolished. None while active.",
-    )
     identifiers: Identifiers = Field(
         default_factory=Identifiers,
         description="Ids for this seat in other systems, e.g. a state's office code.",
     )
-
-    @model_validator(mode="after")
-    def check_validity_window(self) -> "Post":
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
-        return self
 
     @model_validator(mode="after")
     def check_division_matches_classification(self) -> "Post":

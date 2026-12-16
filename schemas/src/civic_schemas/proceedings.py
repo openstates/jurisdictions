@@ -42,6 +42,7 @@ from civic_schemas.shared.relationship import (
     RelationshipHolder,
 )
 from civic_schemas.shared.url import WebUrl
+from civic_schemas.shared.validity import ValidityWindow
 
 
 class _ProceedingRecord(Record):
@@ -136,10 +137,11 @@ class OfferAvailability(CivicEnum):
     PRE_ORDER = "pre_order"  # not on sale yet
 
 
-class Offer(CivicModel):
+class Offer(ValidityWindow):
     """A ticket or registration for an event (schema.org Offer).
 
-    A free event that needs registration is an Offer with ``price`` 0.
+    A free event that needs registration is an Offer with ``price`` 0. Its
+    validity window is when sales or registration open and close.
     """
 
     name: str | None = Field(
@@ -159,23 +161,11 @@ class Offer(CivicModel):
     availability: OfferAvailability | str | None = _open_code_list(
         "e.g. available, limited, sold_out, pre_order."
     )
-    valid_from: CivicDateTime | None = Field(
-        default=None, description="When sales or registration open."
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None, description="When sales or registration close."
-    )
 
     @model_validator(mode="after")
     def check_offer(self) -> "Offer":
         if self.price is not None and self.price > 0 and self.price_currency is None:
             raise ValueError("a priced offer needs a price_currency")
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
         return self
 
 

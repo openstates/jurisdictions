@@ -96,7 +96,7 @@ def test_jurisdiction_yaml_follows_model_field_order(tmp_path) -> None:
 
 
 def test_nested_geometry_follows_sub_model_field_order(tmp_path) -> None:
-    """Sub-models keep their own declaration order inside the parent file."""
+    """Sub-models keep their own field order inside the parent file."""
     division = _division()
 
     written = division.dump_division(base_dir=tmp_path)
@@ -104,8 +104,9 @@ def test_nested_geometry_follows_sub_model_field_order(tmp_path) -> None:
     geometry_keys = list(data["geometries"][0])
 
     assert geometry_keys == [
-        name for name in Geometry.model_fields if name in geometry_keys
+        name for name in Geometry.list_fields() if name in geometry_keys
     ]
+    assert geometry_keys[-2:] == ["valid_from", "valid_to"]
 
 
 def test_nested_identifier_follows_sub_model_field_order(tmp_path) -> None:

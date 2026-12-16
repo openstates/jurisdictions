@@ -17,7 +17,6 @@ from civic_schemas.organization import Organization
 from civic_schemas.shared.administrative_level import AdministrativeLevelName
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail
-from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.metadata import Metadata
 from civic_schemas.shared.ocdid import OCDIdParsed, OCDIdStr, get_ocdid_type
@@ -144,14 +143,6 @@ class Jurisdiction(Record, RelationshipHolder):
         default_factory=list,
         description="Features available for this jurisdiction, each a string. Empty when none.",
     )
-    valid_from: CivicDateTime | None = Field(
-        default=None,
-        description="Date the government was, or will be, established. None for an open-ended start.",
-    )
-    valid_to: CivicDateTime | None = Field(
-        default=None,
-        description="Date the government was, or will be, dissolved or merged. None while active.",
-    )
     organizations: list[Organization] = Field(
         default_factory=list,
         description="The organizing bodies that govern a jurisdiction. Examples: City Council Committee, Parks and Recreation, Library Board, etc.",
@@ -189,16 +180,6 @@ class Jurisdiction(Record, RelationshipHolder):
                 f"administrative_levels lists {', '.join(repeated)} more than once"
             )
         return levels
-
-    @model_validator(mode="after")
-    def check_validity_window(self) -> "Jurisdiction":
-        if (
-            self.valid_from is not None
-            and self.valid_to is not None
-            and self.valid_to < self.valid_from
-        ):
-            raise ValueError("valid_to cannot be before valid_from")
-        return self
 
     @model_validator(mode="after")
     def validate_jurisdiction_id(self) -> "Jurisdiction":

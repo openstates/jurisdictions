@@ -9,15 +9,19 @@ from typing import Annotated
 from pydantic import Field, StringConstraints, TypeAdapter, model_validator
 
 from civic_schemas.shared.base import CivicModel
-from civic_schemas.shared.dates import PartialDate
 from civic_schemas.shared.url import WebUrl
+from civic_schemas.shared.validity import ValidityWindow
 
 _HTTP_URL = TypeAdapter(WebUrl)
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
-class ContactDetail(CivicModel):
-    """A way to contact a person, office, body, or government (Popolo contact detail)."""
+class ContactDetail(ValidityWindow):
+    """A way to contact a person, office, body, or government (Popolo contact detail).
+
+    Its validity window is when the detail was in use, e.g. from the date an
+    officeholder took office.
+    """
 
     type: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1)] = Field(
         description="Medium: 'address', 'email', 'url', or a telephone type such as 'voice', 'fax', 'cell', 'text'. Stored in lowercase."
@@ -28,12 +32,6 @@ class ContactDetail(CivicModel):
     label: str | None = Field(default=None, description="Human-readable label.")
     note: str | None = Field(
         default=None, description="e.g. 'City Hall', 'District Office', 'Clerk'."
-    )
-    valid_from: PartialDate | None = Field(
-        default=None, description="Date from which the detail is valid."
-    )
-    valid_to: PartialDate | None = Field(
-        default=None, description="Date after which the detail is no longer valid."
     )
 
     @model_validator(mode="after")
