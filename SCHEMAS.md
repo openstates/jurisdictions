@@ -74,6 +74,11 @@ package's own:
   history is kept by versioning files, not by adding geometries to a record.
 - **A Jurisdiction lists one administrative level**, the level of the unit
   that governs its OCD ID (`locality` for a city government).
+- **A Post's levels are its government's.** `post_levels` in
+  `src/admin_levels.py` returns the `administrative_levels` of the
+  Jurisdiction whose Organization holds the Post. The Division a seat is
+  elected from does not change it: a U.S. senator is at `country`, a state
+  legislator at `administrativeArea1`.
 - **`feature_flags`** on a Jurisdiction lists the eligible top-level fields
   (`url`, `metadata`, `sourcing`, `organizations`, `governing_charter`,
   `identifiers`) the record has had populated since it was first written,

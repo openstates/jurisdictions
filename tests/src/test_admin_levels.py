@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from civic_schemas.jurisdiction import Jurisdiction
+from civic_schemas.organization import Organization
+from civic_schemas.post import Post
 from civic_schemas.shared.administrative_level import AdministrativeLevel
 from src.admin_levels import (
     classify_level,
@@ -11,9 +14,102 @@ from src.admin_levels import (
     governing_level,
     jurisdiction_division_ocdid,
     jurisdiction_governs_division,
+    post_levels,
     resolve_output_dir,
     segment_level,
 )
+
+# --- A Post's levels: its Organization's Jurisdiction's ---
+
+
+def _seat(
+    jurisdiction_ocdid: str,
+    levels: list[str],
+    body: str,
+    label: str,
+    division_id: str | None = None,
+    selection: str | None = None,
+) -> tuple[Post, Jurisdiction]:
+    jurisdiction = Jurisdiction(
+        ocdid=jurisdiction_ocdid,
+        name="Government",
+        administrative_levels=levels,
+        organizations=[
+            Organization(
+                name=body,
+                posts=[Post(label=label, division_id=division_id, selection=selection)],
+            )
+        ],
+    )
+    return jurisdiction.organizations[0].posts[0], jurisdiction
+
+
+US = "ocd-jurisdiction/country:us/government"
+WA = "ocd-jurisdiction/country:us/state:wa/government"
+
+
+@pytest.mark.parametrize(
+    ("jurisdiction_ocdid", "levels", "body", "label", "division_id", "selection", "expected"),
+    [
+        pytest.param(
+            US, ["country"], "United States Senate", "Senator from Washington",
+            "ocd-division/country:us/state:wa", "elected",
+            [AdministrativeLevel.COUNTRY],
+            id="us-senator-elected-statewide-serves-the-country",
+        ),
+        pytest.param(
+            WA, ["administrativeArea1"], "Washington House of Representatives",
+            "Representative, District 1, Position 1",
+            "ocd-division/country:us/state:wa/sldl:1", "elected",
+            [AdministrativeLevel.ADMINISTRATIVE_AREA_1],
+            id="state-legislator-from-a-special-division",
+        ),
+        pytest.param(
+            WA, ["administrativeArea1"], "King County Superior Court",
+            "Judge, Position 1", "ocd-division/country:us/state:wa/county:king",
+            "elected", [AdministrativeLevel.ADMINISTRATIVE_AREA_1],
+            id="county-elected-judge-of-a-state-court",
+        ),
+        pytest.param(
+            US, ["country"], "United States House of Representatives",
+            "Delegate from the District of Columbia",
+            "ocd-division/country:us/district:dc", "elected",
+            [AdministrativeLevel.COUNTRY],
+            id="dc-delegate-to-congress",
+        ),
+        pytest.param(
+            "ocd-jurisdiction/country:us/state:wa/regional:sound_transit/transit_authority",
+            ["regional"], "Sound Transit Board", "Seattle Representative",
+            None, "appointed", [AdministrativeLevel.REGIONAL],
+            id="seat-on-a-regional-board-filled-by-a-member-city",
+        ),
+        pytest.param(
+            "ocd-jurisdiction/country:us/state:ca/place:san_francisco/government",
+            ["locality", "administrativeArea2"], "Board of Supervisors",
+            "Supervisor, District 1",
+            "ocd-division/country:us/state:ca/place:san_francisco/council_district:1",
+            "elected",
+            [AdministrativeLevel.LOCALITY, AdministrativeLevel.ADMINISTRATIVE_AREA_2],
+            id="consolidated-city-county",
+        ),
+    ],
+)
+def test_a_post_takes_its_jurisdictions_levels(
+    jurisdiction_ocdid, levels, body, label, division_id, selection, expected
+):
+    post, jurisdiction = _seat(
+        jurisdiction_ocdid, levels, body, label, division_id, selection
+    )
+
+    assert post_levels(post, jurisdiction) == expected
+
+
+def test_a_post_outside_the_jurisdiction_has_no_levels_there():
+    _, washington = _seat(WA, ["administrativeArea1"], "Washington State Senate", "Senator")
+    senator, _ = _seat(US, ["country"], "United States Senate", "Senator")
+
+    with pytest.raises(ValueError, match="not held by any organization"):
+        post_levels(senator, washington)
 
 # --- Classification of the most specific segment ---
 

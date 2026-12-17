@@ -18,6 +18,8 @@ Level definitions live in ``civic_schemas.shared.administrative_level``.
 
 from pathlib import Path
 
+from civic_schemas.jurisdiction import Jurisdiction
+from civic_schemas.post import Post
 from civic_schemas.shared.administrative_level import (
     REPRESENTATION_SUBDIVISIONS,
     US_SEGMENT_LEVELS,
@@ -93,6 +95,28 @@ def governing_level(ocdid: str) -> AdministrativeLevel:
         if candidate is not None and candidate.is_governing_unit:
             level = candidate
     return level
+
+
+def post_levels(post: Post, jurisdiction: Jurisdiction) -> list[AdministrativeLevel]:
+    """The levels of the government a Post belongs to.
+
+    A Post has no level of its own: it takes ``administrative_levels`` from
+    the Jurisdiction of the Organization that holds it. The Division a seat is
+    elected from does not decide its level, so a U.S. senator is at
+    ``country`` and a state legislator at ``administrativeArea1``.
+
+    Raises ``ValueError`` when no Organization in ``jurisdiction`` holds
+    ``post``.
+    """
+    if post.organization_id is None or not any(
+        organization.id == post.organization_id
+        for organization in jurisdiction.organizations
+    ):
+        raise ValueError(
+            f"post {post.label!r} is not held by any organization of "
+            f"{jurisdiction.ocdid}"
+        )
+    return list(jurisdiction.administrative_levels)
 
 
 def _area_code(ocdid: str) -> str:
