@@ -64,6 +64,66 @@ def _similarity(a: str, b: str) -> float:
     ).ratio()
 
 
+_LEGISLATIVE_DISTRICT_LABELS = {
+    "sldl": "State House District",
+    "sldu": "State Senate District",
+    "cd": "Congressional District",
+}
+
+
+def _district_number_label(value: str) -> str:
+    """Show ``010`` as ``10`` and ``at-large`` as ``At-Large``."""
+    text = str(value).strip()
+    if text.isdigit():
+        return str(int(text))
+    return text.replace("_", " ").title()
+
+
+def _state_name_for_parsed(parsed: dict) -> str:
+    code = (
+        parsed.get("state") or parsed.get("district") or parsed.get("territory") or ""
+    ).upper()
+    from src.utils.state_lookup import load_state_code_lookup
+
+    for item in load_state_code_lookup():
+        abbr = (item.get("stateusps") or item.get("stusps") or "").upper()
+        if abbr == code and item.get("name"):
+            return str(item["name"]).strip()
+    return code.title() or "Unknown"
+
+
+def legislative_district_display_name(ocdid: str) -> str | None:
+    """Name an sldl, sldu, or cd division from its OCD ID.
+
+    These ids have no validation row of their own. Returning None means the
+    caller should keep using the validation lookup.
+    """
+    parsed = ocdid_parser(ocdid)
+    kind = next(
+        (key for key in _LEGISLATIVE_DISTRICT_LABELS if parsed.get(key)), None
+    )
+    if kind is None:
+        return None
+    return (
+        f"{_state_name_for_parsed(parsed)} "
+        f"{_LEGISLATIVE_DISTRICT_LABELS[kind]} "
+        f"{_district_number_label(parsed[kind])}"
+    )
+
+
+def apply_legislative_district_identity(division: Division) -> None:
+    """Keep a legislative district from inheriting the state's census identity.
+
+    Census GEOIDs for SLDL/SLDU are not wired up yet. Leaving the state's
+    geoid, statefp, and name on the district is worse than omitting them.
+    """
+    name = legislative_district_display_name(division.ocdid)
+    if name is None:
+        return
+    division.display_name = name
+    division.government_identifiers = []
+
+
 def _ocdid_slug_to_name(slug: str) -> str:
     """Turn an OCDid path segment back into a place name.
 
@@ -238,6 +298,16 @@ class GeneratePipeline:
             # Parse the OCDid. The deepest segment present decides which Census
             # layer the record has to come from, and which name to match on.
             parsed = ocdid_parser(ocdid)  # Returns dict
+            # sldl/sldu/cd have no validation rows. Falling through matches the
+            # state row and copies the state's name, GEOID, and statefp.
+            district_name = legislative_district_display_name(ocdid)
+            if district_name:
+                logger.info(
+                    f"No census row for legislative district {ocdid}; "
+                    f"using {district_name!r}"
+                )
+                return pl.DataFrame({"NAMELSAD": [district_name]})
+
             state = parsed.get("state")
             place = parsed.get("place")
             county = parsed.get("county")
@@ -490,6 +560,8 @@ class GeneratePipeline:
             self.division = div_gen.generate_division(
                 val_rec=matched_row, uuid=self.uuid
             )
+            if self.division is not None:
+                apply_legislative_district_identity(self.division)
             if self.division:
                 response.division_path = str(
                     div_gen.dump_division(output_dir=self.division_output_dir)
