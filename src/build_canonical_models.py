@@ -30,6 +30,7 @@ from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import series_asof
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
+from src.utils.record_timestamps import carry_timestamps
 
 
 class CanonicalModels(BaseModel):
@@ -79,31 +80,6 @@ def _source_observation_time(source: Source, *, label: str):
             f"{label} requires retrieval_date or publication_date for deterministic output"
         )
     return observed_at
-
-
-RECORD_TIMESTAMPS = {"accurate_asof", "created_at", "updated_at", "deleted_at"}
-
-
-def _content(record: Division | Jurisdiction) -> dict:
-    """The record as data, without the fields a re-check changes on its own.
-
-    Record timestamps and each source's ``retrieval_date`` move whenever a
-    newer snapshot confirms the same facts, so they are not content.
-    """
-    data = record.model_dump(mode="json", exclude=RECORD_TIMESTAMPS)
-    for source in data.get("sourcing", {}).get("sources", {}).values():
-        source.pop("retrieval_date", None)
-    return data
-
-
-def _carry_timestamps[R: (Division, Jurisdiction)](record: R, prior: R | None) -> R:
-    """Keep ``prior``'s ``created_at``, and its ``updated_at`` when the content is unchanged."""
-    if prior is None:
-        return record
-    update = {"created_at": prior.created_at}
-    if _content(record) == _content(prior):
-        update["updated_at"] = prior.updated_at
-    return record.model_copy(update=update)
 
 
 COUNTY_ID_TYPES = ("countyfp", "county_names")
@@ -283,7 +259,7 @@ def build_jurisdiction(
         prior.feature_flags if prior is not None else None,
         compute_feature_flags(jurisdiction),
     )
-    return _carry_timestamps(jurisdiction, prior)
+    return carry_timestamps(jurisdiction, prior)
 
 
 def build_canonical_models(
@@ -314,7 +290,7 @@ def build_canonical_models(
     division = division.model_copy(
         update={"jurisdiction_id": jurisdiction.ocdid, "sourcing": sourcing}
     )
-    division = _carry_timestamps(division, prior_division)
+    division = carry_timestamps(division, prior_division)
     return CanonicalModels(
         division=division,
         jurisdiction=jurisdiction,

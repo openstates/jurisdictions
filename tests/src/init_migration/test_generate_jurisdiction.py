@@ -224,6 +224,21 @@ class TestGenerateJurisdiction:
         assert jurisdiction.accurate_asof is not None
         assert jurisdiction.updated_at is not None
 
+    def test_new_jurisdiction_takes_the_run_asof_for_every_timestamp(
+        self, sample_generator_request, sample_division
+    ):
+        run_asof = datetime(2026, 6, 1, tzinfo=UTC)
+        req = sample_generator_request.model_copy(update={"asof_datetime": run_asof})
+        generator = JurGenerator(req=req)
+
+        jurisdiction = generator.generate_jurisdiction(
+            division=sample_division, uuid=generator.uuid
+        )
+
+        assert jurisdiction.accurate_asof == run_asof
+        assert jurisdiction.created_at == run_asof
+        assert jurisdiction.updated_at == run_asof
+
     def test_generated_jurisdiction_fallback_name(self, jur_generator, sample_division):
         """Generated Jurisdiction should use fallback name when AI lookup disabled."""
         jurisdiction = jur_generator.generate_jurisdiction(

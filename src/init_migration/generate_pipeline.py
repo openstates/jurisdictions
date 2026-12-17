@@ -554,6 +554,7 @@ class GeneratePipeline:
                 self.data.ocdid,
                 self.division_output_dir,
                 self.jurisdiction_output_dir,
+                asof=self.asof_datetime,
             )
             logger.info(
                 "Ancestor stub check complete",

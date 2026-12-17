@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,8 @@ import yaml
 
 from civic_schemas.shared.ocdid import OCDIdParsed
 from src.init_migration.generate_recursive import ensure_ancestor_stubs, stub_exists
+
+ASOF = datetime(2026, 6, 1, tzinfo=UTC)
 
 # ---------------------------------------------------------------------------
 # OCDidParsed.build_ancestors — pure, no I/O
@@ -113,7 +116,7 @@ def test_stub_exists_ignores_corrupt_yaml(tmp_path: Path):
 def test_ensure_ancestor_stubs_creates_state_stub(tmp_path: Path):
     """State-level stub Division and Jurisdiction are created for a place OCD ID."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa/place:seattle")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     assert len(results) == 1
     result = results[0]
@@ -145,7 +148,7 @@ def test_ensure_ancestor_stubs_creates_county_stub(tmp_path: Path):
     parsed = OCDIdParsed.parse_ocdid(
         "ocd-division/country:us/state:ca/county:marin/place:sausalito"
     )
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     assert len(results) == 2
     levels = {r["level"] for r in results}
@@ -167,7 +170,7 @@ def test_ensure_ancestor_stubs_creates_county_stub(tmp_path: Path):
 def test_ensure_ancestor_stubs_division_uses_model_fields(tmp_path: Path):
     """Division YAML produced by the stub contains model-validated fields."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:tx/place:austin")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     div_data = yaml.safe_load(
         Path(results[0]["division_path"]).read_text(encoding="utf-8")
@@ -186,7 +189,7 @@ def test_ensure_ancestor_stubs_division_uses_model_fields(tmp_path: Path):
 def test_ensure_ancestor_stubs_jurisdiction_uses_model_fields(tmp_path: Path):
     """Jurisdiction YAML produced by the stub contains model-validated fields."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:tx/place:austin")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     jur_data = yaml.safe_load(
         Path(results[0]["jurisdiction_path"]).read_text(encoding="utf-8")
@@ -201,14 +204,24 @@ def test_ensure_ancestor_stubs_jurisdiction_uses_model_fields(tmp_path: Path):
     assert "updated_at" in jur_data
 
 
+def test_ensure_ancestor_stubs_stamp_the_run_asof(tmp_path: Path):
+    parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:tx/place:austin")
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
+
+    for key in ("division_path", "jurisdiction_path"):
+        data = yaml.safe_load(Path(results[0][key]).read_text(encoding="utf-8"))
+        for field in ("accurate_asof", "created_at", "updated_at"):
+            assert data[field] == "2026-06-01T00:00:00Z", (key, field)
+
+
 def test_ensure_ancestor_stubs_idempotent(tmp_path: Path):
     """Running twice produces no additional writes."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa/place:seattle")
 
-    first = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    first = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     assert all(r["action"] == "created" for r in first)
 
-    second = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    second = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     assert all(r["action"] == "skipped" for r in second)
 
     state_div_dir = tmp_path / "divisions" / "wa"
@@ -219,14 +232,14 @@ def test_ensure_ancestor_stubs_idempotent(tmp_path: Path):
 def test_ensure_ancestor_stubs_no_ancestors_for_state(tmp_path: Path):
     """A state-level OCD ID has no ancestors so the result is an empty list."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     assert results == []
 
 
 def test_ensure_ancestor_stubs_directory_layout_state(tmp_path: Path):
     """State stubs are written under {output}/divisions/{state}/, not local/."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:tx/place:austin")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     div_path = Path(results[0]["division_path"])
     assert "tx" in div_path.parts
@@ -238,7 +251,7 @@ def test_ensure_ancestor_stubs_directory_layout_county(tmp_path: Path):
     parsed = OCDIdParsed.parse_ocdid(
         "ocd-division/country:us/state:ca/county:marin/place:sausalito"
     )
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     county_result = next(r for r in results if r["level"] == "county")
     div_path = Path(county_result["division_path"])
@@ -248,7 +261,7 @@ def test_ensure_ancestor_stubs_directory_layout_county(tmp_path: Path):
 def test_ensure_ancestor_stubs_ocdid_field_matches(tmp_path: Path):
     """The ocdid field in each stub YAML matches the ancestor's raw_ocdid."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa/place:tacoma")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     for result in results:
         data = yaml.safe_load(Path(result["division_path"]).read_text(encoding="utf-8"))
@@ -258,7 +271,7 @@ def test_ensure_ancestor_stubs_ocdid_field_matches(tmp_path: Path):
 def test_ensure_ancestor_stubs_jur_ocdid_format(tmp_path: Path):
     """Jurisdiction stub uses the correct ocd-jurisdiction/…/government format."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa/place:seattle")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     jur_data = yaml.safe_load(
         Path(results[0]["jurisdiction_path"]).read_text(encoding="utf-8")
@@ -270,7 +283,7 @@ def test_ensure_ancestor_stubs_jur_ocdid_format(tmp_path: Path):
 def test_ensure_ancestor_stubs_country_from_parsed_ocdid(tmp_path: Path):
     """The country field in the Division stub comes from the OCDidParsed object."""
     parsed = OCDIdParsed.parse_ocdid("ocd-division/country:us/state:wa/place:seattle")
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     div_data = yaml.safe_load(
         Path(results[0]["division_path"]).read_text(encoding="utf-8")
@@ -285,7 +298,7 @@ def test_place_ancestor_uses_local_layout_and_name(tmp_path: Path):
         "ocd-division/country:us/state:tx/place:austin/council_district:1"
     )
 
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     place_result = next(r for r in results if r["level"] == "place")
 
     div_path = Path(place_result["division_path"])
@@ -325,7 +338,7 @@ def test_county_ancestor_reuses_local_parent_jurisdiction(tmp_path: Path):
         "ocd-division/country:us/state:tx/county:anderson/council_district:1"
     )
 
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     county = next(r for r in results if r["level"] == "county")
 
     assert county["division_path"] is not None
@@ -359,7 +372,7 @@ def test_wrong_path_existing_place_identity_is_reused(tmp_path: Path):
         "ocd-division/country:us/state:tx/place:austin/council_district:1"
     )
 
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     place = next(r for r in results if r["level"] == "place")
 
     assert place["action"] == "skipped"
@@ -398,7 +411,7 @@ def test_duplicate_ancestor_jurisdiction_fails_closed(tmp_path: Path):
     )
 
     with pytest.raises(ValueError, match="Duplicate ancestor Jurisdiction OCDID"):
-        ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+        ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
 
 @pytest.mark.parametrize(
@@ -431,7 +444,7 @@ def test_stub_pairs_share_one_tier_directory(
     ``county/`` and ``local/`` and every later run saw a duplicate OCD ID.
     """
     parsed = OCDIdParsed.parse_ocdid(leaf)
-    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    results = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     result = next(r for r in results if r["level"] == level)
     div_path = Path(result["division_path"])
@@ -459,7 +472,7 @@ def test_county_government_is_not_written_to_both_county_and_local(tmp_path: Pat
     parsed = OCDIdParsed.parse_ocdid(
         "ocd-division/country:us/state:tx/county:anderson/council_district:1"
     )
-    ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
 
     jur_ocdid = "ocd-jurisdiction/country:us/state:tx/county:anderson/government"
     matches = [
@@ -478,10 +491,10 @@ def test_rerunning_ancestor_generation_is_idempotent(tmp_path: Path):
         "ocd-division/country:us/state:tx/county:anderson/council_district:1"
     )
 
-    first = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    first = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     before = sorted(p.name for p in tmp_path.rglob("*.yaml"))
 
-    second = ensure_ancestor_stubs(parsed, tmp_path, tmp_path)
+    second = ensure_ancestor_stubs(parsed, tmp_path, tmp_path, asof=ASOF)
     after = sorted(p.name for p in tmp_path.rglob("*.yaml"))
 
     assert all(r["action"] == "created" for r in first)

@@ -98,7 +98,8 @@ The pipeline fills them this way:
   the same inputs produce identical files. The record timestamps and each
   source's `retrieval_date` are not content: a newer snapshot that confirms
   the same facts advances `accurate_asof` and leaves `updated_at` alone.
-  Pipeline records default it to the current UTC time.
+  Every record a run creates takes the run's one as-of time for both
+  `created_at` and `updated_at`.
 - **`deleted_at`** is None for every record the pipeline writes.
 - **`accurate_asof`** is the cited source's retrieval date.
 - **`valid_from` / `valid_to`**: a date known only to the year or month is

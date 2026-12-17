@@ -13,7 +13,6 @@ Name and URL resolution order:
 """
 
 import logging
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -172,7 +171,7 @@ class JurGenerator:
             for path in ("ocdid", "administrative_levels", "name", "classification"):
                 sourcing.add(path, division_source)
 
-            now = datetime.now(UTC)
+            asof = self.req.asof_datetime
             self.jurisdiction = Jurisdiction(
                 ocdid=jurisdiction_ocdid,
                 administrative_levels=[governing_level(jurisdiction_ocdid)],
@@ -183,9 +182,9 @@ class JurGenerator:
                 organizations=resolve_organizations(jurisdiction_ocdid),
                 metadata=metadata,
                 sourcing=sourcing,
-                accurate_asof=self.req.asof_datetime,
-                created_at=now,
-                updated_at=now,
+                accurate_asof=asof,
+                created_at=asof,
+                updated_at=asof,
             )
 
             logger.info(f"Jurisdiction generated: {jurisdiction_ocdid}")

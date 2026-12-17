@@ -13,7 +13,7 @@ filling in their full data.  The only contract enforced here is:
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -117,10 +117,10 @@ def _write_stub_division(
     display_name: str,
     state_fips: str,
     div_dir: Path,
+    asof: datetime,
 ) -> Path:
     """Write a placeholder Division YAML and return the file path."""
     jur_part = ancestor.raw_ocdid.replace("ocd-division/", "")
-    now = datetime.now(UTC)
     stub_source = Source(
         source_name="ocdid_recursive_stub",
         source_url=_OCD_REPO_URL,
@@ -170,9 +170,9 @@ def _write_stub_division(
         jurisdiction_id=f"ocd-jurisdiction/{jur_part}/government",
         identifiers=identifiers or None,
         sourcing=sourcing,
-        accurate_asof=now,
-        created_at=now,
-        updated_at=now,
+        accurate_asof=asof,
+        created_at=asof,
+        updated_at=asof,
     )
     data = division.model_dump(exclude_none=False, mode="json")
     div_dir.mkdir(parents=True, exist_ok=True)
@@ -188,6 +188,7 @@ def _write_stub_jurisdiction(
     ancestor: OCDIdParsed,
     display_name: str,
     jur_dir: Path,
+    asof: datetime,
 ) -> Path:
     """Build a stub Jurisdiction via the Jurisdiction model and write it as YAML.
 
@@ -195,6 +196,7 @@ def _write_stub_jurisdiction(
         ancestor: OCDIdParsed for this ancestor level.
         display_name: Human-readable name derived from the ancestor.
         jur_dir: Target directory for the YAML file.
+        asof: The run's as-of time, used for every record timestamp.
 
     Returns:
         Path to the written file.
@@ -213,7 +215,6 @@ def _write_stub_jurisdiction(
     for path in ("ocdid", "administrative_levels", "name", "classification"):
         sourcing.add(path, jur_source)
 
-    now = datetime.now(UTC)
     jurisdiction = Jurisdiction(
         ocdid=jur_ocdid,
         administrative_levels=[governing_level(jur_ocdid)],
@@ -224,9 +225,9 @@ def _write_stub_jurisdiction(
         feature_flags=[],
         metadata={"urls": []},
         sourcing=sourcing,
-        accurate_asof=now,
-        created_at=now,
-        updated_at=now,
+        accurate_asof=asof,
+        created_at=asof,
+        updated_at=asof,
     )
 
     data = jurisdiction.model_dump(mode="json", exclude_none=True)
@@ -243,6 +244,8 @@ def ensure_ancestor_stubs(
     parsed_ocdid: OCDIdParsed,
     division_output_dir: Path,
     jurisdiction_output_dir: Path,
+    *,
+    asof: datetime,
 ) -> list[dict]:
     """Walk the OCD ID hierarchy and write stubs for any missing ancestor.
 
@@ -257,6 +260,7 @@ def ensure_ancestor_stubs(
             GeneratePipeline.
         jurisdiction_output_dir: Same `self.jurisdiction_output_dir` used by
             GeneratePipeline.
+        asof: The run's as-of time, used for every timestamp on a new stub.
 
     Returns:
         Ordered list of result dicts, one per ancestor::
@@ -352,7 +356,9 @@ def ensure_ancestor_stubs(
         jur_path: Path | None = None
 
         if not div_exists:
-            div_path = _write_stub_division(ancestor, display_name, state_fips, div_dir)
+            div_path = _write_stub_division(
+                ancestor, display_name, state_fips, div_dir, asof
+            )
             logger.info(
                 "Stub Division created for ancestor %s",
                 ancestor_ocdid,
@@ -360,7 +366,7 @@ def ensure_ancestor_stubs(
             )
 
         if not jur_exists:
-            jur_path = _write_stub_jurisdiction(ancestor, display_name, jur_dir)
+            jur_path = _write_stub_jurisdiction(ancestor, display_name, jur_dir, asof)
             logger.info(
                 "Stub Jurisdiction created for ancestor %s",
                 ancestor_ocdid,

@@ -3,6 +3,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 import pytest
+import yaml
 
 from civic_schemas.shared.identifiers import find_identifier
 from civic_schemas.shared.ocdid import OCDIdParsed
@@ -386,6 +387,80 @@ def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
             matching.append(path)
 
     assert matching == [output_path]
+
+
+def test_promoted_ingest_stub_keeps_its_created_at(tmp_path, monkeypatch):
+    """A promoted stub is the same record: it keeps when it was created.
+
+    Its content changes, so ``updated_at`` takes the run's as-of time.
+    """
+    monkeypatch.chdir(tmp_path)
+    ocdid = "ocd-division/country:us/state:tx/place:mesquite"
+    run_asof = datetime(2026, 6, 1, tzinfo=UTC)
+    stub = Division(
+        accurate_asof=ACCURATE_ASOF,
+        created_at=ACCURATE_ASOF,
+        updated_at=ACCURATE_ASOF,
+        ocdid=ocdid,
+        country="us",
+        display_name="Mesquite",
+        jurisdiction_id=(
+            "ocd-jurisdiction/country:us/state:tx/place:mesquite/government"
+        ),
+        sourcing={
+            "sources": {
+                "ocdid_ingest": {
+                    "source_name": "ocdid_ingest",
+                    "source_type": "human_researched",
+                    "source_url": (
+                        "https://raw.githubusercontent.com/opencivicdata/"
+                        "ocd-division-ids/master/identifiers/country-us.csv"
+                    ),
+                }
+            },
+            "fields": {"ocdid": ["ocdid_ingest"]},
+        },
+    )
+    div_dir = tmp_path / "divisions" / "tx" / "local"
+    div_dir.mkdir(parents=True)
+    (div_dir / f"mesquite_{stub.id}.yaml").write_text(
+        yaml.safe_dump(stub.model_dump(mode="json"), sort_keys=False)
+    )
+    req = _req_for(ocdid).model_copy(update={"asof_datetime": run_asof})
+
+    dg = DivGenerator(req=req)
+    promoted = dg.generate_division(
+        {
+            "GEOID_Census": "4847892",
+            "STATEFP": "48",
+            "NAMELSAD": "Mesquite city",
+            "LSAD": "25",
+            "PLACEFP": "47892",
+            "layer": "tl_2025_48_place",
+        },
+        dg.uuid,
+    )
+
+    assert promoted.created_at == ACCURATE_ASOF
+    assert promoted.updated_at == run_asof
+    assert promoted.accurate_asof == run_asof
+
+
+@pytest.mark.parametrize("stub", [False, True])
+def test_new_division_takes_the_run_asof_for_every_timestamp(stub):
+    ocdid = "ocd-division/country:us/state:tn/county:blount"
+    run_asof = datetime(2026, 6, 1, tzinfo=UTC)
+    req = _req_for(ocdid).model_copy(update={"asof_datetime": run_asof})
+    dg = DivGenerator(req=req)
+
+    if stub:
+        division = dg.generate_division_stub(dg.uuid)
+    else:
+        division = dg.generate_division(COUNTY_VAL_REC, dg.uuid)
+
+    assert division.accurate_asof == run_asof
+    assert division.created_at == run_asof
+    assert division.updated_at == run_asof
 
 
 _SEATTLE_VAL_REC = {

@@ -10,7 +10,6 @@ Responsibilities:
 """
 
 import logging
-from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -29,6 +28,7 @@ from src.models.shared.source import (
 )
 from src.utils.ocdid import ocdid_parser
 from src.utils.place_name import coerce_lsad_code, namelsad_to_display_name
+from src.utils.record_timestamps import carry_timestamps
 from src.utils.state_lookup import load_state_code_lookup
 from src.utils.yaml_manager import find_ocdid_paths
 
@@ -170,6 +170,7 @@ class DivGenerator:
         self.existing_path: Path | None = None
         self.promoted_stub_path: Path | None = None
         self.promoted_stub_id: UUID | None = None
+        self.promoted_stub: Division | None = None
 
     def generate_division(self, val_rec: dict, uuid: UUID) -> Division:
         """Generate a full Division object from a matched validation record."""
@@ -227,6 +228,7 @@ class DivGenerator:
                 )
                 self.promoted_stub_path = existing_path
                 self.promoted_stub_id = existing.id
+                self.promoted_stub = existing
                 self.existing_path = None
 
             civicdata_source = Source(
@@ -266,8 +268,8 @@ class DivGenerator:
             sourcing = Sourcing()
             sourcing.add("identifiers", civicdata_source)
 
-            now = datetime.now(UTC)
-            self.division = Division(
+            asof = self.req.asof_datetime
+            division = Division(
                 id=self.promoted_stub_id,
                 ocdid=raw_ocdid,
                 country="us",
@@ -279,10 +281,11 @@ class DivGenerator:
                 ),
                 identifiers=identifiers,
                 sourcing=sourcing,
-                accurate_asof=self.req.asof_datetime,
-                created_at=now,
-                updated_at=now,
+                accurate_asof=asof,
+                created_at=asof,
+                updated_at=asof,
             )
+            self.division = carry_timestamps(division, self.promoted_stub)
 
             logger.info(f"Division generated for {raw_ocdid}")
             return self.division
@@ -344,7 +347,7 @@ class DivGenerator:
             sourcing = Sourcing()
             sourcing.add("ocdid", stub_source)
 
-            now = datetime.now(UTC)
+            asof = self.req.asof_datetime
             self.division = Division(
                 ocdid=raw_ocdid,
                 country="us",
@@ -354,9 +357,9 @@ class DivGenerator:
                 jurisdiction_id=division_jurisdiction_id(raw_ocdid),
                 identifiers=identifiers,
                 sourcing=sourcing,
-                accurate_asof=self.req.asof_datetime,
-                created_at=now,
-                updated_at=now,
+                accurate_asof=asof,
+                created_at=asof,
+                updated_at=asof,
             )
 
             logger.info(f"Stub Division generated for {raw_ocdid}")

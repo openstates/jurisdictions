@@ -280,6 +280,8 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
     tracking_rows: list[tuple[str, str, str | None, str | None, str | None]] = []
     if match_results.matched:
         divisions_csv_path, states_csv_path, counties_csv_path = _cache_validation_csv()
+        # Every record a run writes carries the same as-of time.
+        run_asof = datetime.now(tz=UTC)
         phase3_start = time.perf_counter()
         for ingest_resp in tqdm(
             match_results.matched,
@@ -291,6 +293,7 @@ async def run_pipeline(args: argparse.Namespace) -> MatchResults:
                 validation_data_division_filepath=str(divisions_csv_path),
                 validation_data_states_filepath=str(states_csv_path),
                 validation_data_counties_filepath=str(counties_csv_path),
+                asof_datetime=run_asof,
             )
             pipeline = GeneratePipeline(req)
             try:
