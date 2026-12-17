@@ -73,7 +73,10 @@ package's own:
   comes from the same Census series and shares one validity window. Boundary
   history is kept by versioning files, not by adding geometries to a record.
 - **A Jurisdiction lists one administrative level**, the level of the unit
-  that governs its OCD ID (`locality` for a city government).
+  that governs its OCD ID (`locality` for a city government). A school
+  system or special-purpose district takes the level of the governing unit
+  its OCD ID sits in, never `special`: the Marin City Community Services
+  District is at `locality`, from `cdp:marin_city`.
 - **A Post's levels are its government's.** `post_levels` in
   `src/admin_levels.py` returns the `administrative_levels` of the
   Jurisdiction whose Organization holds the Post. The Division a seat is
