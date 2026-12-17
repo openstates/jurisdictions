@@ -39,20 +39,13 @@ def test_no_match_ocdid_quarantines_deterministically(tmp_path):
     assert first.quarantine == second.quarantine
     assert first.response.jurisdiction_path is None
 
-    # The stub Division written alongside the quarantine entry is identical
-    # apart from created_at and updated_at, which the generator takes from the
-    # wall clock.
+    # The stub Division written alongside the quarantine entry is identical.
     stub1, stub2 = (
         Path(first.response.division_path),
         Path(second.response.division_path),
     )
     assert stub1.relative_to(tmp_path / "run1") == stub2.relative_to(tmp_path / "run2")
-    differences = compare_records(
-        stub1,
-        stub2,
-        label=stub1.name,
-        ignore_fields=("created_at", "updated_at"),
-    )
+    differences = compare_records(stub1, stub2, label=stub1.name)
     assert not differences, "\n" + format_differences(differences)
 
 

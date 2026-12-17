@@ -592,10 +592,8 @@ def run_pipeline(
 ) -> list[PipelineRun]:
     """Run ``GeneratePipeline`` for each OCDid, writing under ``root`` only.
 
-    One pipeline instance per OCDid, as the CLI does. ``created_at`` and
-    ``updated_at`` on the written records are the wall clock; callers
-    comparing two runs pass ``ignore_fields=("created_at", "updated_at")`` to
-    the comparison.
+    One pipeline instance per OCDid, as the CLI does. Every written record
+    takes ``asof`` for its timestamps.
     """
     refuse_golden_root(root)
     root.mkdir(parents=True, exist_ok=True)
