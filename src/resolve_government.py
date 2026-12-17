@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.sources.census_tiger import (
+    CONSOLIDATED_COUNTY_CLASS_CODE,
     TigerConfig,
     TigerRecord,
     place_layer_key,
@@ -273,6 +274,82 @@ def _division(
         funcstat=record.funcstat,
         geometry_source=tiger_source,
         geometry_url=tiger_geometry_url(config, record),
+    )
+
+
+def _governs_consolidated_county(
+    government: GovernmentRecord,
+    county: TigerRecord,
+    governments: list[GovernmentRecord],
+) -> bool:
+    """Whether ``government`` is the one government of the consolidated ``county``.
+
+    A Census ``H6`` county's government functions are part of a municipal
+    government. The Government Units listing names each government's county
+    by FIPS code; the city governs the county when the listing has no county
+    government there and this city is the only municipal government naming it.
+    """
+    if (
+        county.geography != "county"
+        or county.classfp != CONSOLIDATED_COUNTY_CLASS_CODE
+        or county.statefp != government.state_fips
+        or county.countyfp != government.county_fips
+    ):
+        return False
+
+    in_county = [
+        other
+        for other in governments
+        if other.state_fips == county.statefp and other.county_fips == county.countyfp
+    ]
+    if any(other.government_type is GovernmentType.COUNTY for other in in_county):
+        return False
+    municipal = [
+        other.census_government_id
+        for other in in_county
+        if other.government_type is GovernmentType.MUNICIPAL
+    ]
+    return municipal == [government.census_government_id]
+
+
+def resolve_governed_county(
+    government: GovernmentRecord,
+    records: Iterable[TigerRecord],
+    *,
+    governments: Iterable[GovernmentRecord],
+    config: TigerConfig,
+    tiger_source: Source,
+    county_lookup: CountyLookup | None = None,
+) -> ResolutionResult:
+    """Resolve the consolidated county a municipal government governs, if any.
+
+    ``governments`` is the full Government Units listing for the state or
+    nation, used to confirm that the county has no government of its own and
+    that no other city names it. A county governed by a city is RESOLVED to its
+    TIGER county record; any other case is DIVISION_NOT_FOUND.
+    """
+    if government.government_type is not GovernmentType.MUNICIPAL:
+        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
+
+    listing = list(governments)
+    matches = [
+        record
+        for record in records
+        if _governs_consolidated_county(government, record, listing)
+    ]
+    if len(matches) != 1:
+        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
+
+    division = _division(
+        matches[0],
+        config=config,
+        tiger_source=tiger_source,
+        county_lookup=county_lookup or CountyLookup(),
+    )
+    return ResolutionResult(
+        status=ResolutionStatus.RESOLVED,
+        division=division,
+        candidates=[division],
     )
 
 

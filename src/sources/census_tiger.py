@@ -50,6 +50,8 @@ _DIGITS = re.compile(r"^\d+$")
 LEA_COLUMNS = ("UNSDLEA", "SCSDLEA", "ELSDLEA")
 CDP_CLASS_CODES = frozenset({"U1", "U2"})
 CDP_LSAD = "57"
+# A county whose government functions are part of a municipal government.
+CONSOLIDATED_COUNTY_CLASS_CODE = "H6"
 
 
 @dataclass(frozen=True, slots=True)

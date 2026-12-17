@@ -7,6 +7,8 @@ from civic_schemas.jurisdiction import ClassificationEnum
 from civic_schemas.shared.administrative_level import AdministrativeLevel
 from civic_schemas.shared.source import SourceType
 from src.build_canonical_models import (
+    CanonicalModels,
+    GovernedCounty,
     build_canonical_models,
     build_division,
     validate_canonical_models,
@@ -603,3 +605,126 @@ def test_build_jurisdiction_takes_its_organizations_from_the_resolver(monkeypatc
     [council] = jurisdiction.organizations
     assert council.jurisdiction_id == jurisdiction.ocdid
     assert council.posts[0].organization_id == council.id
+
+
+SF_PLACE = "ocd-division/country:us/state:ca/place:san_francisco"
+SF_COUNTY = "ocd-division/country:us/state:ca/county:san_francisco"
+
+
+def _verified_as(value: str, name: str, rule: str) -> OCDIDValidationResult:
+    return OCDIDValidationResult(
+        status=OCDIDValidationStatus.VERIFIED,
+        candidate=OCDIDCandidate(
+            value=value,
+            rule=rule,
+            rule_version="1",
+            transformations=("state_code.lower", "division_name.slug"),
+            hierarchy=tuple(value.removeprefix("ocd-division/").split("/")),
+        ),
+        canonical_ocdid=value,
+        canonical_name=name,
+    )
+
+
+def _san_francisco_models(**overrides) -> CanonicalModels:
+    values = {
+        "government": _government(
+            census_government_id="161258",
+            name="CITY AND COUNTY OF SAN FRANCISCO",
+            normalized_name="city and county of san francisco",
+            county_fips="075",
+            place_fips="67000",
+            county_name="SAN FRANCISCO",
+            website="https://www.sf.gov/",
+        ),
+        "resolved_division": _division(
+            geoid="0667000",
+            geoidfq="1600000US0667000",
+            name="San Francisco",
+            namelsad="San Francisco city",
+            place_fips="67000",
+        ),
+        "validation": _verified_as(
+            SF_PLACE, "San Francisco city", "municipality.default"
+        ),
+        "governed_county": GovernedCounty(
+            division=_division(
+                layer="county",
+                geography_type="county",
+                geoid="06075",
+                geoidfq="0500000US06075",
+                name="San Francisco",
+                namelsad="San Francisco County",
+                place_fips=None,
+                lsad="06",
+                classfp="H6",
+                mtfcc="G4020",
+                funcstat="C",
+                geometry_source=_source(dataset="TIGER/Line Shapefiles, COUNTY"),
+            ),
+            validation=_verified_as(
+                SF_COUNTY, "San Francisco County", "county.default"
+            ),
+        ),
+    }
+    values.update(overrides)
+    return build_canonical_models(**values)
+
+
+def test_a_city_that_governs_its_county_lists_both_levels() -> None:
+    models = _san_francisco_models()
+
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:ca/place:san_francisco/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.LOCALITY,
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+    ]
+    assert models.division.ocdid == SF_PLACE
+    assert models.division.jurisdiction_id == models.jurisdiction.ocdid
+
+
+def test_the_county_a_city_governs_points_at_the_citys_jurisdiction() -> None:
+    models = _san_francisco_models()
+
+    assert models.county is not None
+    assert models.county.ocdid == SF_COUNTY
+    assert models.county.jurisdiction_id == models.jurisdiction.ocdid
+    assert models.county.identifiers.get("classfp", "census").value == "H6"
+    assert {
+        source.dataset
+        for source in models.county.sourcing.sources_for("jurisdiction_id")
+    } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
+    assert {
+        source.dataset
+        for source in models.jurisdiction.sourcing.sources_for("administrative_levels")
+    } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
+    assert models.county.sourcing.uncited_sources() == []
+
+
+def test_a_city_without_a_county_writes_no_county() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    )
+
+    assert models.county is None
+
+
+def test_the_county_a_city_governs_keeps_its_prior_created_at() -> None:
+    first_written = datetime(2025, 3, 1, tzinfo=UTC)
+    prior = _san_francisco_models().county.model_copy(
+        update={"created_at": first_written}
+    )
+
+    models = _san_francisco_models(prior_county=prior)
+
+    assert models.county.created_at == first_written
+
+
+def test_the_county_a_city_governs_round_trips_through_validation() -> None:
+    models = _san_francisco_models()
+
+    assert validate_canonical_models(models) == models

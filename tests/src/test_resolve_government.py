@@ -8,7 +8,11 @@ from src.normalize_government import (
     GovernmentType,
     normalize_records,
 )
-from src.resolve_government import ResolutionStatus, resolve_government
+from src.resolve_government import (
+    ResolutionStatus,
+    resolve_governed_county,
+    resolve_government,
+)
 from src.sources import census_gus
 from src.sources.census_tiger import (
     TigerRecord,
@@ -1011,3 +1015,168 @@ def test_a_county_without_a_known_name_keeps_its_code() -> None:
     assert result.division.counties.countyfp == ["041"]
     assert result.division.counties.names == []
     assert result.division.counties.names_source is None
+
+
+def _san_francisco(**overrides) -> GovernmentRecord:
+    values = {
+        "census_government_id": "161258",
+        "name": "CITY AND COUNTY OF SAN FRANCISCO",
+        "normalized_name": "city and county of san francisco",
+        "county_fips": "075",
+        "place_fips": "67000",
+        "county_name": "SAN FRANCISCO",
+    }
+    values.update(overrides)
+    return _government(**values)
+
+
+def _county_tiger(**overrides) -> TigerRecord:
+    values = {
+        "layer": "county",
+        "geography": "county",
+        "geoid": "06075",
+        "geoidfq": "0500000US06075",
+        "name": "San Francisco",
+        "namelsad": "San Francisco County",
+        "countyfp": "075",
+        "placefp": None,
+        "lsad": "06",
+        "classfp": "H6",
+        "funcstat": "C",
+        "mtfcc": "G4020",
+    }
+    values.update(overrides)
+    return _tiger(**values)
+
+
+def _governed_county(government, records, governments):
+    return resolve_governed_county(
+        government,
+        records,
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+
+def test_a_city_governs_the_consolidated_county_it_alone_names() -> None:
+    san_francisco = _san_francisco()
+
+    result = _governed_county(san_francisco, [_county_tiger()], [san_francisco])
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geography_type == "county"
+    assert result.division.geoid == "06075"
+    assert result.division.classfp == "H6"
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["075"]
+
+
+def test_a_city_governs_no_county_that_has_its_own_government() -> None:
+    echols = _government(
+        census_government_id="161747",
+        name="COUNTY OF ECHOLS",
+        normalized_name="county of echols",
+        government_type=GovernmentType.COUNTY,
+        government_subtype="1 - COUNTY",
+        state_fips="13",
+        county_fips="101",
+        place_fips="99101",
+    )
+    statenville = _government(
+        census_government_id="999101",
+        name="CITY OF STATENVILLE",
+        normalized_name="city of statenville",
+        state_fips="13",
+        county_fips="101",
+        place_fips="73256",
+    )
+    county = _county_tiger(
+        geoid="13101", geoidfq="0500000US13101", name="Echols",
+        namelsad="Echols County", statefp="13", countyfp="101",
+    )
+
+    result = _governed_county(statenville, [county], [echols, statenville])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert result.division is None
+
+
+def test_a_city_governs_no_ordinary_county() -> None:
+    sausalito = _government()
+    marin = _county_tiger(
+        geoid="06041", geoidfq="0500000US06041", name="Marin",
+        namelsad="Marin County", countyfp="041", classfp="H1", funcstat="A",
+    )
+
+    result = _governed_county(sausalito, [marin], [sausalito])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_no_city_governs_a_consolidated_county_that_several_cities_name() -> None:
+    jacksonville = _government(
+        census_government_id="101942",
+        name="CITY OF JACKSONVILLE",
+        normalized_name="city of jacksonville",
+        state_fips="12",
+        county_fips="031",
+        place_fips="35000",
+    )
+    neptune_beach = jacksonville.model_copy(
+        update={
+            "census_government_id": "124247",
+            "name": "CITY OF NEPTUNE BEACH",
+            "place_fips": "48100",
+        }
+    )
+    duval = _county_tiger(
+        geoid="12031", geoidfq="0500000US12031", name="Duval",
+        namelsad="Duval County", statefp="12", countyfp="031",
+    )
+
+    result = _governed_county(jacksonville, [duval], [jacksonville, neptune_beach])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_a_city_governs_no_consolidated_county_in_another_state() -> None:
+    san_francisco = _san_francisco(state_fips="08")
+
+    result = _governed_county(san_francisco, [_county_tiger()], [san_francisco])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_an_independent_city_is_not_yet_resolved_as_its_county() -> None:
+    baltimore = _government(
+        census_government_id="208246",
+        name="CITY OF BALTIMORE",
+        normalized_name="city of baltimore",
+        state_fips="24",
+        county_fips="510",
+        place_fips="04000",
+    )
+    county = _county_tiger(
+        geoid="24510", geoidfq="0500000US24510", name="Baltimore",
+        namelsad="Baltimore city", statefp="24", countyfp="510",
+        lsad="25", classfp="C7", funcstat="F",
+    )
+
+    result = _governed_county(baltimore, [county], [baltimore])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_only_a_municipal_government_governs_a_consolidated_county() -> None:
+    district = _san_francisco(
+        census_government_id="900001",
+        name="SAN FRANCISCO BAY AREA RAPID TRANSIT DISTRICT",
+        government_type=GovernmentType.SPECIAL_DISTRICT,
+        government_subtype="4 - SPECIAL DISTRICT",
+    )
+
+    result = _governed_county(district, [_county_tiger()], [district])
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND

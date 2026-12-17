@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict
 from civic_schemas.membership import Membership
 from civic_schemas.person import Person
 from civic_schemas.proceedings import Event
+from civic_schemas.shared.administrative_level import AdministrativeLevel
 from civic_schemas.shared.ocdid import OCDIdParsed
 from civic_schemas.shared.relationship import TargetModel
 from src.admin_levels import (
@@ -25,6 +26,7 @@ from src.admin_levels import (
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
+from src.sources.census_tiger import CONSOLIDATED_COUNTY_CLASS_CODE
 
 
 class IssueKind(str, Enum):
@@ -88,6 +90,27 @@ def _county_contains(county: Division | None, division: Division) -> bool:
     )
 
 
+def _city_governs_county(
+    jurisdiction: Jurisdiction | None,
+    city: Division | None,
+    county: Division,
+) -> bool:
+    """Whether the Census places a consolidated ``county`` under a city's government.
+
+    A county with Census class code ``H6`` has its government functions in a
+    municipal government. The city governs it when the city's own Division
+    lies in the county by ``census.statefp`` and ``census.countyfp``, and its
+    Jurisdiction lists ``administrativeArea2``.
+    """
+    if jurisdiction is None or city is None:
+        return False
+    if _census_values(county, "classfp") != {CONSOLIDATED_COUNTY_CLASS_CODE}:
+        return False
+    if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in jurisdiction.administrative_levels:
+        return False
+    return _county_contains(county, city)
+
+
 def check_integrity(
     divisions: Iterable[Division],
     jurisdictions: Iterable[Jurisdiction],
@@ -115,6 +138,7 @@ def check_integrity(
     division_ids = {division.ocdid for division in divisions}
     division_by_id = {division.ocdid: division for division in divisions}
     jurisdiction_ids = {jurisdiction.ocdid for jurisdiction in jurisdictions}
+    jurisdiction_by_id = {jurisdiction.ocdid: jurisdiction for jurisdiction in jurisdictions}
     issues: list[IntegrityIssue] = []
 
     counts = Counter(record.ocdid for record in [*divisions, *jurisdictions])
@@ -144,11 +168,18 @@ def check_integrity(
                     reference=division.jurisdiction_id,
                 )
             )
+        own_division = division_by_id.get(
+            jurisdiction_division_ocdid(division.jurisdiction_id)
+        )
         if not jurisdiction_governs_division(
             division.jurisdiction_id, division.ocdid
-        ) and not _county_contains(
-            division_by_id.get(jurisdiction_division_ocdid(division.jurisdiction_id)),
-            division,
+        ) and not (
+            _county_contains(own_division, division)
+            or _city_governs_county(
+                jurisdiction_by_id.get(division.jurisdiction_id),
+                own_division,
+                division,
+            )
         ):
             issues.append(
                 IntegrityIssue(

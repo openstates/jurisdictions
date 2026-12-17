@@ -72,11 +72,20 @@ package's own:
 - **One geometry series per Division.** Every geometry in a Division file
   comes from the same Census series and shares one validity window. Boundary
   history is kept by versioning files, not by adding geometries to a record.
-- **A Jurisdiction lists one administrative level**, the level of the unit
+- **A Jurisdiction's first administrative level** is the level of the unit
   that governs its OCD ID (`locality` for a city government). A school
   system or special-purpose district takes the level of the governing unit
   its OCD ID sits in, never `special`: the Marin City Community Services
   District is at `locality`, from `cdp:marin_city`.
+- **A city that governs its county lists `administrativeArea2` second.** A
+  county with Census class code `H6` has its government functions in a
+  municipal government. When the Government Units listing has no county
+  government for that county and exactly one municipal government names it,
+  the county's Division points at that city's Jurisdiction, and no county
+  Jurisdiction is written: `county:san_francisco` points at
+  `place:san_francisco/government`, which lists `locality`,
+  `administrativeArea2`. The city's Division must list the county in
+  `census.countyfp`.
 - **A Post's levels are its government's.** `post_levels` in
   `src/admin_levels.py` returns the `administrative_levels` of the
   Jurisdiction whose Organization holds the Post. The Division a seat is
@@ -464,7 +473,7 @@ Census counts both incorporated places and CDPs as places. OCD IDs distinguish t
 
 Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`.
 
-**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. A CDP's OCD ID does not name its county, so when the county governs it, the CDP's `census.countyfp` and `census.statefp` identifiers must match the county's own. An incorporated city has its own Jurisdiction.
+**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. A CDP's OCD ID does not name its county, so when the county governs it, the CDP's `census.countyfp` and `census.statefp` identifiers must match the county's own. An incorporated city has its own Jurisdiction. A consolidated city-county, such as San Francisco, has one Jurisdiction, on the city: the county's Division points at it.
 
 **For detailed information:**
 - [FAQ: What is a place?](FAQ.md#what-is-a-place)

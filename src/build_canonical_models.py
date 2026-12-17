@@ -10,6 +10,7 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict
 
 from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.shared.administrative_level import AdministrativeLevel
 from civic_schemas.shared.ocdid import OCDIdParsed
 from src.admin_levels import governing_level
 from src.models.division import (
@@ -33,13 +34,26 @@ from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
 
 
+class GovernedCounty(BaseModel):
+    """A consolidated county a city governs, with its verified OCD identity."""
+
+    model_config = ConfigDict(frozen=True)
+
+    division: CensusDivisionRecord
+    validation: OCDIDValidationResult
+
+
 class CanonicalModels(BaseModel):
-    """Canonical records produced for one verified government/division pair."""
+    """Canonical records produced for one verified government/division pair.
+
+    ``county`` is the consolidated county the government also governs, if any.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     division: Division
     jurisdiction: Jurisdiction
+    county: Division | None = None
 
 
 _JURISDICTION_CLASSIFICATION = {
@@ -207,9 +221,14 @@ def build_jurisdiction(
     *,
     government: GovernmentRecord,
     division: Division,
+    governed_county: CensusDivisionRecord | None = None,
     prior: Jurisdiction | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
+
+    A city that also governs ``governed_county`` lists ``administrativeArea2``
+    after its own level, cited to the county's TIGER record as well as the
+    government listing.
 
     ``prior`` is the record already on disk for the same OCD ID, if any; its
     ``feature_flags`` carry forward so a regeneration never drops a flag, its
@@ -227,9 +246,24 @@ def build_jurisdiction(
     )
     jurisdiction_ocdid = jurisdiction_candidate.value
 
+    levels = [governing_level(jurisdiction_ocdid)]
+    sourcing = _cite(
+        government.source,
+        [
+            "administrative_levels",
+            "name",
+            "classification",
+            "identifiers.census.gus_pid",
+            "url",
+        ],
+    )
+    if governed_county is not None:
+        levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
+        sourcing.add("administrative_levels", governed_county.geometry_source)
+
     jurisdiction = Jurisdiction(
         ocdid=jurisdiction_ocdid,
-        administrative_levels=[governing_level(jurisdiction_ocdid)],
+        administrative_levels=levels,
         organizations=resolve_organizations(jurisdiction_ocdid),
         name=government.name,
         url=government.website,
@@ -241,16 +275,7 @@ def build_jurisdiction(
                 value=government.census_government_id,
             )
         ],
-        sourcing=_cite(
-            government.source,
-            [
-                "administrative_levels",
-                "name",
-                "classification",
-                "identifiers.census.gus_pid",
-                "url",
-            ],
-        ),
+        sourcing=sourcing,
         accurate_asof=observed_at,
         created_at=observed_at,
         updated_at=observed_at,
@@ -262,19 +287,41 @@ def build_jurisdiction(
     return carry_timestamps(jurisdiction, prior)
 
 
+def _governed_by(
+    division: Division,
+    jurisdiction: Jurisdiction,
+    sources: list[Source],
+) -> Division:
+    """``division`` pointing at ``jurisdiction``, the link cited to ``sources``."""
+    sourcing = division.sourcing.model_copy(deep=True)
+    for source in sources:
+        sourcing.add("jurisdiction_id", source)
+    return division.model_copy(
+        update={"jurisdiction_id": jurisdiction.ocdid, "sourcing": sourcing}
+    )
+
+
 def build_canonical_models(
     *,
     government: GovernmentRecord,
     resolved_division: CensusDivisionRecord,
     validation: OCDIDValidationResult,
+    governed_county: GovernedCounty | None = None,
     prior_division: Division | None = None,
     prior_jurisdiction: Jurisdiction | None = None,
+    prior_county: Division | None = None,
 ) -> CanonicalModels:
-    """Build both canonical models for one verified pipeline record.
+    """Build the canonical models for one verified pipeline record.
 
-    ``prior_division`` and ``prior_jurisdiction`` are the records already on
-    disk for the same OCD IDs, if any. Each new record keeps its prior's
-    ``created_at``, and its ``updated_at`` when the content has not changed.
+    ``governed_county`` is the consolidated county the government also
+    governs. Its Division points at the government's Jurisdiction, and the
+    link is cited to both the government listing and the county's TIGER
+    record, whose class code marks it as governed by a city.
+
+    ``prior_division``, ``prior_jurisdiction`` and ``prior_county`` are the
+    records already on disk for the same OCD IDs, if any. Each new record
+    keeps its prior's ``created_at``, and its ``updated_at`` when the content
+    has not changed.
     """
     division = build_division(
         division=resolved_division,
@@ -283,17 +330,28 @@ def build_canonical_models(
     jurisdiction = build_jurisdiction(
         government=government,
         division=division,
+        governed_county=governed_county.division if governed_county else None,
         prior=prior_jurisdiction,
     )
-    sourcing = division.sourcing.model_copy(deep=True)
-    sourcing.merge(_cite(government.source, ["jurisdiction_id"]))
-    division = division.model_copy(
-        update={"jurisdiction_id": jurisdiction.ocdid, "sourcing": sourcing}
-    )
+    division = _governed_by(division, jurisdiction, [government.source])
     division = carry_timestamps(division, prior_division)
+
+    county = None
+    if governed_county is not None:
+        county = _governed_by(
+            build_division(
+                division=governed_county.division,
+                validation=governed_county.validation,
+            ),
+            jurisdiction,
+            [government.source, governed_county.division.geometry_source],
+        )
+        county = carry_timestamps(county, prior_county)
+
     return CanonicalModels(
         division=division,
         jurisdiction=jurisdiction,
+        county=county,
     )
 
 

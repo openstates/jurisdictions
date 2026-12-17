@@ -198,7 +198,11 @@ SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government
 
 
 def _census_division(
-    ocdid: str, jurisdiction_id: str | None, statefp: str, *countyfp: str
+    ocdid: str,
+    jurisdiction_id: str | None,
+    statefp: str,
+    *countyfp: str,
+    classfp: str | None = None,
 ) -> Division:
     return Division(
         ocdid=ocdid,
@@ -210,6 +214,11 @@ def _census_division(
             *(
                 {"authority": "census", "id_type": "countyfp", "value": code}
                 for code in countyfp
+            ),
+            *(
+                [{"authority": "census", "id_type": "classfp", "value": classfp}]
+                if classfp
+                else []
             ),
         ],
         accurate_asof=ASOF,
@@ -262,6 +271,51 @@ def test_a_county_code_matches_only_within_its_own_state() -> None:
 
     assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, MARIN_CITY) in _kinds(
         check_integrity(divisions, jurisdictions)
+    )
+
+
+SF_COUNTY = f"{CA}/county:san_francisco"
+SF_PLACE = f"{CA}/place:san_francisco"
+SF_GOV = "ocd-jurisdiction/country:us/state:ca/place:san_francisco/government"
+
+
+def _consolidated_corpus(
+    *,
+    county_class: str = "H6",
+    place_counties: tuple[str, ...] = ("075",),
+    levels: tuple[str, ...] = ("locality", "administrativeArea2"),
+):
+    divisions = [
+        _division(CA, CA_GOV),
+        _census_division(SF_COUNTY, SF_GOV, "06", "075", classfp=county_class),
+        _census_division(SF_PLACE, SF_GOV, "06", *place_counties),
+    ]
+    jurisdictions = [
+        _jurisdiction(CA_GOV, administrative_levels=["administrativeArea1"]),
+        _jurisdiction(SF_GOV, administrative_levels=list(levels)),
+    ]
+    return divisions, jurisdictions
+
+
+def test_a_city_governs_the_consolidated_county_it_lies_in() -> None:
+    assert check_integrity(*_consolidated_corpus()) == []
+
+
+def test_a_city_does_not_govern_an_ordinary_county() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, SF_COUNTY) in _kinds(
+        check_integrity(*_consolidated_corpus(county_class="H1"))
+    )
+
+
+def test_a_city_does_not_govern_a_consolidated_county_it_does_not_lie_in() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, SF_COUNTY) in _kinds(
+        check_integrity(*_consolidated_corpus(place_counties=("081",)))
+    )
+
+
+def test_a_city_governing_a_county_lists_the_county_level() -> None:
+    assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, SF_COUNTY) in _kinds(
+        check_integrity(*_consolidated_corpus(levels=("locality",)))
     )
 
 
