@@ -660,8 +660,9 @@ Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #238 (
 broadest to narrowest government), #240 (Open Civic Data `sameAs` and
 corrected Division IDs), #244 (capital, the seat of government, on
 Jurisdictions), #153 (Division time zone from the centroid),
-#210 (Jurisdiction `feature_flags` baseline) and #215
-(Division population) are done. Each changes the
+#210 (Jurisdiction `feature_flags` baseline), #215
+(Division population) and #266 (consolidated city-counties and
+independent cities resolve to the city's Jurisdiction) are done. Each changes the
 models, the Division identifiers or the populated fields, and so the
 golden files.
 
