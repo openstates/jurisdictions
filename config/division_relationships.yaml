@@ -1,0 +1,80 @@
+# How two Divisions' areas compare, where a government source says so.
+#
+# Census place-by-county files link a place to each county it lies in, so a
+# city in one county lies within it. No Census file says that a county lies
+# wholly inside a city, or that a city and a county cover the same area. Add
+# an entry here for such a relationship, citing the government source that
+# states it. Two divisions that cover the same area are `equals`.
+#
+# Fields:
+#   holder             the Census GEOIDFQ of the division that records it
+#   relationship_type  equals, within, contains, overlaps or touches; read
+#                      holder, type, target: `within` means the holder lies
+#                      within the target
+#   target             the Census GEOIDFQ of the other division
+#   reason             what the source says
+#   source             the source, as a Source: source_name, source_type,
+#                      source_url, source_description, dataset, release,
+#                      publication_date, retrieval_date
+
+relationships:
+  - holder: "1600000US4260000"
+    relationship_type: equals
+    target: "0500000US42101"
+    reason: >-
+      Philadelphia city and Philadelphia County cover the same area: every
+      municipality in the county was consolidated with the city in 1854.
+    source:
+      source_name: Pennsylvania Historical and Museum Commission
+      source_type: human_researched
+      source_url: https://www.phmc.state.pa.us/bah/dam/rg/di/IncorporationDatesForMunicipalities/pdfs/philadelphia.pdf
+      source_description: >-
+        Philadelphia County: "On February 2, 1854, all municipalities within
+        the county were consolidated with the city." and "The City of
+        Philadelphia merged (and became synonymous) with Philadelphia County
+        in 1854."
+      dataset: Incorporation Dates for Pennsylvania Municipalities
+      publication_date: 2011-10-24
+      retrieval_date: 2026-12-17
+
+  - holder: "0500000US36005"
+    relationship_type: within
+    target: "1600000US3651000"
+    reason: Bronx County is one of the five counties that make up New York city.
+    source: &new_york_counties
+      source_name: U.S. Census Bureau
+      source_type: human_researched
+      source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
+      source_description: >-
+        New York, County Governments (page 215): "The five county areas
+        comprising the city of New York (Bronx, Kings, New York, Queens, and
+        Richmond) are substantially consolidated with the city for
+        governmental purposes".
+      dataset: "Individual State Descriptions: 2022 Census of Governments"
+      release: "2022"
+      publication_date: 2024-04-30
+      retrieval_date: 2026-12-17
+
+  - holder: "0500000US36047"
+    relationship_type: within
+    target: "1600000US3651000"
+    reason: Kings County is one of the five counties that make up New York city.
+    source: *new_york_counties
+
+  - holder: "0500000US36061"
+    relationship_type: within
+    target: "1600000US3651000"
+    reason: New York County is one of the five counties that make up New York city.
+    source: *new_york_counties
+
+  - holder: "0500000US36081"
+    relationship_type: within
+    target: "1600000US3651000"
+    reason: Queens County is one of the five counties that make up New York city.
+    source: *new_york_counties
+
+  - holder: "0500000US36085"
+    relationship_type: within
+    target: "1600000US3651000"
+    reason: Richmond County is one of the five counties that make up New York city.
+    source: *new_york_counties

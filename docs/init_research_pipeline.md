@@ -55,6 +55,20 @@ Both are cited to the Census Bureau's Individual State Descriptions: 2022
 Census of Governments. The model and loader are in
 `src/sources/consolidated_governments.py`.
 
+## Division relationships no Census file states
+
+The Census place-by-county file lists every county a place lies in, so a city
+in one county lies within it. No Census file says that a county lies wholly
+inside a city, or that a city and a county cover the same area.
+`config/division_relationships.yaml` records such relationships between two
+Census geographies, named by GEOIDFQ, each cited to the government source
+that states it. Philadelphia city equals Philadelphia County, cited to the
+Pennsylvania Historical and Museum Commission, and each of New York City's
+five counties lies within the city, cited to the Census Bureau's Individual
+State Descriptions: 2022 Census of Governments. A Division records an entry
+it holds when the other geography's Division is written in the same build.
+The model and loader are in `src/sources/division_relationships.py`.
+
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)
     Pipeline will run by state:

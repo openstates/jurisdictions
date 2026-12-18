@@ -22,6 +22,7 @@ from src.ocdid_validation import (
     OCDIDValidationStatus,
 )
 from src.resolve_government import CensusDivisionRecord, DivisionCounties
+from src.sources.division_relationships import load_division_relationships
 from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import missing_flagged_fields
 
@@ -735,8 +736,9 @@ NEW_YORK_COUNTY = "ocd-division/country:us/state:ny/county:new_york"
 BRONX = "ocd-division/country:us/state:ny/county:bronx"
 
 
-def _new_york_models() -> CanonicalModels:
+def _new_york_models(**overrides) -> CanonicalModels:
     return build_canonical_models(
+        **overrides,
         government=_government(
             census_government_id="166289",
             name="CITY OF NEW YORK",
@@ -1121,6 +1123,95 @@ def test_a_city_in_several_counties_lies_within_none_of_them() -> None:
     models = _new_york_models()
 
     assert _within(models.division) == []
+
+
+def test_each_county_a_listed_source_puts_inside_the_city_lies_within_it() -> None:
+    models = _new_york_models(division_relationships=load_division_relationships())
+
+    for county in models.counties:
+        [within] = _within(county)
+        assert within.target_id == generate_id(NYC_PLACE)
+        assert {
+            source.dataset
+            for source in county.sourcing.sources_for(f"relationships.{within.id}")
+        } == {"Individual State Descriptions: 2022 Census of Governments"}
+        assert county.sourcing.uncited_sources() == []
+    assert models.division.relationships == []
+
+
+def test_listed_relationships_round_trip_through_validation() -> None:
+    models = _new_york_models(division_relationships=load_division_relationships())
+
+    assert validate_canonical_models(models) == models
+
+
+PHILADELPHIA = "ocd-division/country:us/state:pa/place:philadelphia"
+PHILADELPHIA_COUNTY = "ocd-division/country:us/state:pa/county:philadelphia"
+
+
+def _philadelphia_models(**overrides) -> CanonicalModels:
+    return build_canonical_models(
+        government=_government(
+            census_government_id="138997",
+            name="CITY OF PHILADELPHIA",
+            normalized_name="city of philadelphia",
+            state_fips="42",
+            state="PA",
+            county_fips="101",
+            place_fips="60000",
+            county_name="PHILADELPHIA",
+            website="https://www.phila.gov/",
+        ),
+        resolved_division=_division(
+            geoid="4260000",
+            geoidfq="1600000US4260000",
+            name="Philadelphia",
+            namelsad="Philadelphia city",
+            state_fips="42",
+            place_fips="60000",
+            classfp="C5",
+            counties=DivisionCounties(
+                countyfp=["101"],
+                countyfp_source=_source(dataset="Place by County Relationship File"),
+            ),
+        ),
+        validation=_verified_as(PHILADELPHIA, "Philadelphia city", "municipality.default"),
+        governed_counties=[
+            _governed_county("42", "101", "Philadelphia", PHILADELPHIA_COUNTY)
+        ],
+        **overrides,
+    )
+
+
+def test_a_city_and_county_a_listed_source_makes_one_area_are_equal() -> None:
+    models = _philadelphia_models(division_relationships=load_division_relationships())
+
+    [equals] = models.division.relationships
+    assert equals.relationship_type is RelationshipType.EQUALS
+    assert equals.target_id == generate_id(PHILADELPHIA_COUNTY)
+    assert {
+        source.source_name
+        for source in models.division.sourcing.sources_for(f"relationships.{equals.id}")
+    } == {"Pennsylvania Historical and Museum Commission"}
+    assert models.counties[0].relationships == []
+    assert validate_canonical_models(models) == models
+
+
+def test_without_a_listed_source_a_city_in_one_county_lies_within_it() -> None:
+    [within] = _within(_philadelphia_models().division)
+
+    assert within.target_id == generate_id(PHILADELPHIA_COUNTY)
+
+
+def test_a_listed_relationship_needs_both_divisions_in_the_build() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        division_relationships=load_division_relationships(),
+    )
+
+    assert models.division.relationships == []
 
 
 def test_a_city_and_county_written_as_one_division_relate_to_nothing() -> None:

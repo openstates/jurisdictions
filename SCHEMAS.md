@@ -133,14 +133,19 @@ package's own:
   `administrativeArea2`, and `county:marion` points at it. The Government
   Units listing gives Indianapolis its balance's place code, 36003, which no
   Census file links to the consolidated city, 1836000.
-- **A city that lies in one county it governs lies `within` it.** When the
-  city's Division lists exactly one county in `census.countyfp` and the
-  city governs that county under a separate Division, the city's Division
-  records a `within` relationship to the county's, cited to the source of
-  that county list: `place:indianapolis` lies within `county:marion` (the
-  consolidation's publication), and `place:jacksonville` within
-  `county:duval` (the Census place-by-county file). A city and county
-  written as one Division record no relationship.
+- **A city and the counties it governs record how their areas compare.**
+  `config/division_relationships.yaml` lists relationships no Census file
+  states, between two Census geographies named by GEOIDFQ, each cited to
+  the government source that states it. Two divisions that cover the same
+  area are `equals`: `place:philadelphia` equals `county:philadelphia`.
+  Each of New York City's five counties lies `within` `place:new_york`.
+  Otherwise, when the city's Division lists exactly one county in
+  `census.countyfp` and the city governs that county under a separate
+  Division, the city's Division lies `within` the county's, cited to the
+  source of that county list: `place:indianapolis` lies within
+  `county:marion` (the consolidation's publication), and
+  `place:jacksonville` within `county:duval` (the Census place-by-county
+  file). A city and county written as one Division record no relationship.
 - **An independent city's county ID is `county:<name>_city`** when another
   county in its state has the same name, and `county:<name>` otherwise, as
   in Open Civic Data: `county:baltimore_city` beside Baltimore County's

@@ -38,7 +38,7 @@ from src.ocdid_validation import (
 from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import series_asof
-from src.utils.deterministic_id import generate_id
+from src.sources.division_relationships import DivisionRelationships
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
 
@@ -332,42 +332,83 @@ def _governed_by(
     )
 
 
-def _within_governed_county(
+def _related(
     division: Division,
-    resolved_division: CensusDivisionRecord,
-    governed_counties: Sequence[GovernedCounty],
+    relationship_type: RelationshipType,
+    target: Division,
+    source: Source,
 ) -> Division:
-    """``division`` lying within the one county it is linked to, when the city governs it.
-
-    The link is the list of counties the Census record lies in; a record that
-    lies in exactly one county lies within it. The relationship is cited to
-    the source of that list.
-    """
-    link = resolved_division.counties
-    if link is None or len(link.countyfp) != 1:
-        return division
-    geoid = f"{resolved_division.state_fips}{link.countyfp[0]}"
-    county = next(
-        (governed for governed in governed_counties if governed.division.geoid == geoid),
-        None,
-    )
-    if county is None:
-        return division
-    target_id = generate_id(_require_verified_ocdid(county.validation))
+    """``division`` recording ``relationship_type`` toward ``target``, cited to ``source``."""
     relationship = Relationship(
-        id=relationship_id(division.id, RelationshipType.WITHIN, target_id),
-        relationship_type=RelationshipType.WITHIN,
+        id=relationship_id(division.id, relationship_type, target.id),
+        relationship_type=relationship_type,
         target_model=TargetModel.DIVISION,
-        target_id=target_id,
+        target_id=target.id,
     )
     sourcing = division.sourcing.model_copy(deep=True)
-    sourcing.add(f"relationships.{relationship.id}", link.countyfp_source)
+    sourcing.add(f"relationships.{relationship.id}", source)
     return division.model_copy(
         update={
             "relationships": [*division.relationships, relationship],
             "sourcing": sourcing,
         }
     )
+
+
+def _relate_written_divisions(
+    written: list[tuple[CensusDivisionRecord, Division]],
+    resolved_division: CensusDivisionRecord,
+    listed: DivisionRelationships,
+) -> list[Division]:
+    """The Divisions of one build, each recording how its area compares with the others'.
+
+    ``written`` pairs each Division with the Census record it was built from;
+    the first is the government's own. A listed relationship is recorded on
+    its holder when both of its geographies are written here. Otherwise the
+    government's Division lies ``within`` the one county its record lies in,
+    when that county is written here, cited to the source of its county list.
+    """
+    by_geoidfq = {
+        record.geoidfq: index
+        for index, (record, _) in enumerate(written)
+        if record.geoidfq is not None
+    }
+    divisions = [division for _, division in written]
+    for entry in listed.relationships:
+        holder = by_geoidfq.get(entry.holder)
+        target = by_geoidfq.get(entry.target)
+        if holder is None or target is None:
+            continue
+        divisions[holder] = _related(
+            divisions[holder], entry.relationship_type, divisions[target], entry.source
+        )
+
+    own_record = written[0][0]
+    link = resolved_division.counties
+    if link is None or len(link.countyfp) != 1:
+        return divisions
+    county_geoid = f"{resolved_division.state_fips}{link.countyfp[0]}"
+    county = next(
+        (
+            index
+            for index, (record, _) in enumerate(written)
+            if index > 0 and record.geography_type == "county" and record.geoid == county_geoid
+        ),
+        None,
+    )
+    if county is None:
+        return divisions
+    county_geoidfq = written[county][0].geoidfq
+    if (
+        own_record.geoidfq is not None
+        and county_geoidfq is not None
+        and listed.between(own_record.geoidfq, county_geoidfq) is not None
+    ):
+        return divisions
+    divisions[0] = _related(
+        divisions[0], RelationshipType.WITHIN, divisions[county], link.countyfp_source
+    )
+    return divisions
 
 
 def build_canonical_models(
@@ -379,6 +420,7 @@ def build_canonical_models(
     prior_division: Division | None = None,
     prior_jurisdiction: Jurisdiction | None = None,
     prior_counties: Sequence[Division] = (),
+    division_relationships: DivisionRelationships | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
@@ -387,9 +429,15 @@ def build_canonical_models(
     is cited to the government listing and the county's TIGER record, whose
     class code marks it as governed by a city. A county the listing does not
     name for the government is also cited to the place-by-county link that
-    puts the city in it. A city whose record lies in exactly one county, and
-    governs that county, records that it lies ``within`` the county's
-    Division.
+    puts the city in it.
+
+    ``division_relationships`` lists how two Census geographies' areas
+    compare, each cited to a government source: a Division written here
+    records each entry it holds whose other geography is also written here,
+    as Philadelphia city ``equals`` Philadelphia County and each of New York
+    City's counties lies ``within`` the city. Otherwise a city whose record
+    lies in exactly one county, and governs that county, lies ``within`` the
+    county's Division.
 
     A governed county whose OCD ID validates to the government's own
     canonical OCD ID is the same division under another Open Civic Data id,
@@ -413,14 +461,11 @@ def build_canonical_models(
         if governed.validation.canonical_ocdid != validation.canonical_ocdid
     ]
     records = [resolved_division, *(governed.division for governed in same)]
-    division = build_division(
-        division=next(
-            (record for record in records if record.geoid == validation.canonical_geoid),
-            resolved_division,
-        ),
-        validation=validation,
+    own_record = next(
+        (record for record in records if record.geoid == validation.canonical_geoid),
+        resolved_division,
     )
-    division = _within_governed_county(division, resolved_division, separate)
+    division = build_division(division=own_record, validation=validation)
     jurisdiction = build_jurisdiction(
         government=government,
         division=division,
@@ -439,9 +484,7 @@ def build_canonical_models(
             ),
         ],
     )
-    division = carry_timestamps(division, prior_division)
 
-    priors = {prior.ocdid: prior for prior in prior_counties}
     counties = []
     for governed in separate:
         sources = [
@@ -453,12 +496,25 @@ def build_canonical_models(
         county_code = governed.division.geoid[len(governed.division.state_fips):]
         if county_code != government.county_fips and place_link is not None:
             sources.append(place_link.countyfp_source)
-        county = _governed_by(
-            build_division(division=governed.division, validation=governed.validation),
-            jurisdiction,
-            sources,
+        counties.append(
+            _governed_by(
+                build_division(division=governed.division, validation=governed.validation),
+                jurisdiction,
+                sources,
+            )
         )
-        counties.append(carry_timestamps(county, priors.get(county.ocdid)))
+
+    division, *counties = _relate_written_divisions(
+        [
+            (own_record, division),
+            *((governed.division, county) for governed, county in zip(separate, counties)),
+        ],
+        resolved_division,
+        division_relationships or DivisionRelationships(),
+    )
+    division = carry_timestamps(division, prior_division)
+    priors = {prior.ocdid: prior for prior in prior_counties}
+    counties = [carry_timestamps(county, priors.get(county.ocdid)) for county in counties]
 
     return CanonicalModels(
         division=division,
