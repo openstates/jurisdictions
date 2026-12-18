@@ -22,6 +22,22 @@ applies overrides unless they are passed in. Once upstream carries a change, the
 `ocd master override redundant`; delete it from the file then. The model and
 loader are in `src/sources/ocd_master_overrides.py`.
 
+## Open Civic Data aliases
+
+Some ids in the upstream roster name the same division as another id. The
+roster marks each with `sameAs`, compiled from upstream's
+`identifiers/country-us/aliases.csv`: `place:san_francisco` is
+`county:san_francisco`, and `county:baltimore_city` is `place:baltimore`.
+`config/ocd_aliases.yaml` records further aliases upstream does not mark,
+each with its source: Open Civic Data keeps `place:nashville` as its own id
+but advises `county:davidson` for the government, so the pipeline records
+`place:nashville` as an alias of `county:davidson`. `OCDMasterIndex` reads
+both; a generated id that is an alias validates as its canonical id, and
+each Division lists its aliases as `ocd` / `alias` identifiers. An entry
+whose ids are not both in the roster, or whose alias upstream already marks,
+is skipped and logged as `ocd alias skipped`. The model and loader are in
+`src/sources/ocd_aliases.py`.
+
 ## Consolidated governments Census codes do not identify
 
 When several municipal governments in the Government Units listing name a

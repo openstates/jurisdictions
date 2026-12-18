@@ -87,13 +87,27 @@ package's own:
   political code such as `UNIFIED GOVERNMENT` or `CITY-PARISH`, or by a
   place that is a consolidated city's balance, class `C8`, as Indianapolis's
   is), the county's Division points at that city's Jurisdiction, and no county
-  Jurisdiction is written: `county:san_francisco` points at
-  `place:san_francisco/government`, which lists `locality`,
+  Jurisdiction is written: `county:marion` points at
+  `place:indianapolis/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in
   `census.countyfp`. Where no code marks the governing city,
   `config/consolidated_governments.yaml` names it and its link is also cited
   to the publication the entry cites: `county:duval` points at
   `place:jacksonville/government`.
+- **A Division is written under its canonical Open Civic Data ID and lists
+  its aliases.** The OCD roster marks an ID that names the same division as
+  another with `sameAs` (upstream's `aliases.csv`), and
+  `config/ocd_aliases.yaml` adds aliases upstream does not mark, each with
+  its source. A generated ID that is an alias validates as its canonical ID,
+  and a Division lists every alias of its ID as an `ocd` / `alias`
+  identifier, cited to the roster or the entry's source. When a city and the
+  county it governs have the same canonical ID, one Division is written for
+  both, from the Census record whose GEOID the roster gives that ID, and its
+  link to the city's Jurisdiction is cited to the county's TIGER record too.
+  San Francisco is `county:san_francisco/government`, listing
+  `administrativeArea2`, then `locality`, with alias `place:san_francisco`;
+  Baltimore is `place:baltimore/government`, listing `locality`, then
+  `administrativeArea2`, with alias `county:baltimore_city`.
 - **A city can govern several counties.** The Government Units listing names
   one county per government. A city-governed county that no government
   names is governed by the city whose place, by the Census place-by-county
@@ -105,7 +119,9 @@ package's own:
   its own, its Division is the county and its Jurisdiction is the county's:
   the Metropolitan Government of Nashville-Davidson County is
   `county:davidson/government`, listing `administrativeArea2`, then
-  `locality`. Open Civic Data advises the county ID for these governments.
+  `locality`. Open Civic Data advises the county ID for these governments,
+  and `config/ocd_aliases.yaml` records the city's ID as an alias:
+  `county:davidson` lists `place:nashville`.
 - **A consolidated government can be held on its consolidated city.** A
   Census consolidated city (TIGER `CONCITY`) is the incorporated place whose
   government is consolidated with its county's. When
@@ -117,10 +133,11 @@ package's own:
   `administrativeArea2`, and `county:marion` points at it. The Government
   Units listing gives Indianapolis its balance's place code, 36003, which no
   Census file links to the consolidated city, 1836000.
-- **An independent city's county Division is `county:<name>_city`** when
-  another county in its state has the same name, and `county:<name>`
-  otherwise, as in Open Civic Data: `county:baltimore_city` beside Baltimore
-  County's `county:baltimore`, and `county:alexandria`.
+- **An independent city's county ID is `county:<name>_city`** when another
+  county in its state has the same name, and `county:<name>` otherwise, as
+  in Open Civic Data: `county:baltimore_city` beside Baltimore County's
+  `county:baltimore`, and `county:alexandria`. Open Civic Data marks these
+  IDs as aliases of the city's place ID, so they validate as the place.
 - **A Post's levels are its government's.** `post_levels` in
   `src/admin_levels.py` returns the `administrative_levels` of the
   Jurisdiction whose Organization holds the Post. The Division a seat is
@@ -508,7 +525,7 @@ Census counts both incorporated places and CDPs as places. OCD IDs distinguish t
 
 Incorporated places and CDPs sit directly under the state because both can span several counties. The `cdp:` segment marks an unincorporated area with no municipal government, and sets the Division's `classification` to `cdp`.
 
-**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. A CDP's OCD ID does not name its county, so when the county governs it, the CDP's `census.countyfp` and `census.statefp` identifiers must match the county's own. An incorporated city has its own Jurisdiction. A consolidated city-county, such as San Francisco, has one Jurisdiction, on the city: the county's Division points at it.
+**Important note:** A census-designated place has no municipal government of its own, but it is governed. Its Division's `jurisdiction_id` names the county or special district that governs it; for example, Marin City is governed by the Marin City Community Services District. A CDP's OCD ID does not name its county, so when the county governs it, the CDP's `census.countyfp` and `census.statefp` identifiers must match the county's own. An incorporated city has its own Jurisdiction. A consolidated city-county has one Jurisdiction: Indianapolis's is on the city, and Marion County's Division points at it; San Francisco's city and county are one Division, `county:san_francisco`, which its Jurisdiction governs.
 
 **For detailed information:**
 - [FAQ: What is a place?](FAQ.md#what-is-a-place)

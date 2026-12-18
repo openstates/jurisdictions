@@ -6,10 +6,12 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.resolve_government import CensusDivisionRecord
 from src.sources.ocd_master import OCDMasterIndex
+from src.sources.ocd_master_overrides import CENSUS_GEOID
 
 
 class OCDIDValidationStatus(str, Enum):
@@ -30,7 +32,14 @@ class OCDIDReviewSuggestion(BaseModel):
 
 
 class OCDIDValidationResult(BaseModel):
-    """Result of validating one generated candidate against canonical OCD."""
+    """Result of validating one generated candidate against canonical OCD.
+
+    ``canonical_geoid`` is the Census GEOID the master gives the canonical id
+    (its ``census_geoid`` without the type prefix), when it gives one.
+    ``aliases`` are the ids recorded as aliases of ``canonical_ocdid`` (see
+    ``OCDMasterIndex.aliases_of``), and ``aliases_sources`` are the sources
+    that link them.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -38,8 +47,11 @@ class OCDIDValidationResult(BaseModel):
     candidate: OCDIDCandidate
     canonical_ocdid: str | None
     canonical_name: str | None
+    canonical_geoid: str | None = None
     reason: str | None = None
     review_suggestions: tuple[OCDIDReviewSuggestion, ...] = ()
+    aliases: tuple[str, ...] = ()
+    aliases_sources: tuple[Source, ...] = ()
 
 
 class OCDIDReviewStatus(str, Enum):
@@ -90,7 +102,10 @@ def validate_candidate(
     candidate: OCDIDCandidate,
     index: OCDMasterIndex,
 ) -> OCDIDValidationResult:
-    """Validate by exact membership; suggestions are review context only."""
+    """Validate by exact membership; suggestions are review context only.
+
+    A candidate that is an alias verifies as the canonical id it names.
+    """
     entry = index.get(candidate.value)
 
     if entry is None:
@@ -103,11 +118,26 @@ def validate_candidate(
             review_suggestions=_review_suggestions(candidate, index),
         )
 
+    same_as = index.same_as(entry.ocdid)
+    if same_as is not None:
+        entry = index.get(same_as)
+        if entry is None:
+            return OCDIDValidationResult(
+                status=OCDIDValidationStatus.QUARANTINED,
+                candidate=candidate,
+                canonical_ocdid=None,
+                canonical_name=None,
+                reason="alias_of_unknown_id",
+            )
+
     return OCDIDValidationResult(
         status=OCDIDValidationStatus.VERIFIED,
         candidate=candidate,
         canonical_ocdid=entry.ocdid,
         canonical_name=entry.name,
+        canonical_geoid=entry.attributes.get(CENSUS_GEOID, "").partition("-")[2] or None,
+        aliases=tuple(index.aliases_of(entry.ocdid)),
+        aliases_sources=tuple(index.alias_sources(entry.ocdid)),
     )
 
 

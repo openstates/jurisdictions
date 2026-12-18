@@ -825,6 +825,150 @@ def test_the_county_a_city_governs_round_trips_through_validation() -> None:
     assert validate_canonical_models(models) == models
 
 
+def test_a_division_lists_its_ocd_aliases_cited_to_open_civic_data() -> None:
+    roster = _source(dataset="ocd-division-ids/identifiers/country-us.csv")
+    validation = _verified_as(
+        "ocd-division/country:us/state:md/place:baltimore", "Baltimore city",
+        "municipality.default",
+    ).model_copy(
+        update={
+            "aliases": ("ocd-division/country:us/state:md/county:baltimore_city",),
+            "aliases_sources": (roster,),
+        }
+    )
+
+    division = build_division(division=_division(), validation=validation)
+
+    assert [
+        identifier.value for identifier in division.identifiers.get_all("alias", "ocd")
+    ] == ["ocd-division/country:us/state:md/county:baltimore_city"]
+    assert {
+        source.dataset for source in division.sourcing.sources_for("identifiers.ocd.alias")
+    } == {"ocd-division-ids/identifiers/country-us.csv"}
+    assert division.sourcing.uncited_sources() == []
+
+
+def test_a_division_without_aliases_lists_no_alias() -> None:
+    division = build_division(division=_division(), validation=_verified())
+
+    assert division.identifiers.get_all("alias", "ocd") == []
+
+
+def _roster() -> Source:
+    return _source(dataset="ocd-division-ids/identifiers/country-us.csv")
+
+
+def _canonical(
+    value: str, name: str, rule: str, geoid: str, aliases: tuple[str, ...]
+) -> OCDIDValidationResult:
+    return _verified_as(value, name, rule).model_copy(
+        update={"canonical_geoid": geoid, "aliases": aliases, "aliases_sources": (_roster(),)}
+    )
+
+
+def _coterminous_san_francisco_models() -> CanonicalModels:
+    canonical = _canonical(
+        SF_COUNTY, "San Francisco County", "municipality.default", "06075", (SF_PLACE,)
+    )
+    county = _governed_county("06", "075", "San Francisco", SF_COUNTY)
+    return _san_francisco_models(
+        validation=canonical,
+        governed_counties=[county.model_copy(update={"validation": canonical})],
+    )
+
+
+def test_a_city_and_county_with_one_canonical_id_write_one_division() -> None:
+    models = _coterminous_san_francisco_models()
+
+    assert models.division.ocdid == SF_COUNTY
+    assert models.division.identifiers.get("geoid", "census").value == "06075"
+    assert [
+        identifier.value for identifier in models.division.identifiers.get_all("alias", "ocd")
+    ] == [SF_PLACE]
+    assert models.counties == []
+
+
+def test_a_government_on_its_canonical_county_lists_the_county_level_first() -> None:
+    models = _coterminous_san_francisco_models()
+
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:ca/county:san_francisco/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+        AdministrativeLevel.LOCALITY,
+    ]
+    assert models.division.jurisdiction_id == models.jurisdiction.ocdid
+    assert {
+        source.dataset for source in models.division.sourcing.sources_for("jurisdiction_id")
+    } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
+
+
+def test_one_division_for_a_city_and_county_round_trips_through_validation() -> None:
+    models = _coterminous_san_francisco_models()
+
+    assert validate_canonical_models(models) == models
+
+
+BALTIMORE = "ocd-division/country:us/state:md/place:baltimore"
+BALTIMORE_CITY_COUNTY = "ocd-division/country:us/state:md/county:baltimore_city"
+
+
+def _baltimore_models() -> CanonicalModels:
+    canonical = _canonical(
+        BALTIMORE, "Baltimore city", "municipality.default", "2404000",
+        (BALTIMORE_CITY_COUNTY,),
+    )
+    county = _governed_county("24", "510", "Baltimore", BALTIMORE_CITY_COUNTY)
+    county = county.model_copy(
+        update={
+            "division": county.division.model_copy(update={"classfp": "C7"}),
+            "validation": canonical,
+        }
+    )
+    return build_canonical_models(
+        government=_government(
+            census_government_id="185028",
+            name="CITY OF BALTIMORE",
+            normalized_name="city of baltimore",
+            state_fips="24",
+            state="MD",
+            county_fips="510",
+            place_fips="04000",
+            county_name="BALTIMORE CITY",
+            website="https://www.baltimorecity.gov/",
+        ),
+        resolved_division=_division(
+            geoid="2404000",
+            geoidfq="1600000US2404000",
+            name="Baltimore",
+            namelsad="Baltimore city",
+            state_fips="24",
+            place_fips="04000",
+        ),
+        validation=canonical,
+        governed_counties=[county],
+    )
+
+
+def test_an_independent_city_writes_one_division_on_its_canonical_place() -> None:
+    models = _baltimore_models()
+
+    assert models.division.ocdid == BALTIMORE
+    assert models.division.identifiers.get("geoid", "census").value == "2404000"
+    assert [
+        identifier.value for identifier in models.division.identifiers.get_all("alias", "ocd")
+    ] == [BALTIMORE_CITY_COUNTY]
+    assert models.counties == []
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:md/place:baltimore/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.LOCALITY,
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+    ]
+
+
 INDIANAPOLIS = "ocd-division/country:us/state:in/place:indianapolis"
 MARION = "ocd-division/country:us/state:in/county:marion"
 
@@ -984,6 +1128,44 @@ def test_an_ordinary_county_government_lists_only_the_county_level() -> None:
     assert models.jurisdiction.administrative_levels == [
         AdministrativeLevel.ADMINISTRATIVE_AREA_2
     ]
+
+
+def test_a_city_held_on_its_county_lists_the_citys_id_as_an_alias() -> None:
+    whitelist = _source(dataset="ocd-division-ids/identifiers/country-us/census_whitelist.csv")
+    nashville = "ocd-division/country:us/state:tn/place:nashville"
+    validation = _verified_as(
+        DAVIDSON, "Davidson County", "municipality.consolidated_county"
+    ).model_copy(update={"aliases": (nashville,), "aliases_sources": (whitelist,)})
+
+    models = build_canonical_models(
+        government=_government(
+            census_government_id="175728",
+            name="METROPOLITAN GOVERNMENT OF NASHVILLE-DAVIDSON COUNTY",
+            normalized_name="metropolitan government of nashville-davidson county",
+            political_code="METROPOLITAN GOVERNMENT",
+            state_fips="47",
+            state="TN",
+            county_fips="037",
+            place_fips="52004",
+            county_name="DAVIDSON",
+        ),
+        resolved_division=_division(
+            layer="county", geography_type="county", geoid="47037",
+            geoidfq="0500000US47037", name="Davidson", namelsad="Davidson County",
+            state_fips="47", place_fips=None, lsad="06", classfp="H6",
+            mtfcc="G4020", funcstat="C",
+        ),
+        validation=validation,
+    )
+
+    assert models.division.ocdid == DAVIDSON
+    assert [
+        identifier.value for identifier in models.division.identifiers.get_all("alias", "ocd")
+    ] == [nashville]
+    assert {
+        source.dataset
+        for source in models.division.sourcing.sources_for("identifiers.ocd.alias")
+    } == {"ocd-division-ids/identifiers/country-us/census_whitelist.csv"}
 
 
 def test_a_city_held_on_its_county_round_trips_through_validation() -> None:

@@ -1,0 +1,12 @@
+{
+  "dataset": "ocd-division-ids/identifiers/country-us.csv (excerpt: consolidated and independent cities and their aliases)",
+  "filename": "country-us-aliases.csv",
+  "publication_date": null,
+  "release": "master",
+  "retrieved_at": "2026-12-17T22:05:00+00:00",
+  "sha256": "5c09902c320a2fd5de65e20494b066889ae8d0d773dd4f893d7851417a80dea7",
+  "size_bytes": 2167,
+  "source": "ocd_master",
+  "source_name": "Open Civic Data",
+  "url": "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv"
+}

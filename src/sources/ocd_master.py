@@ -9,6 +9,13 @@ so a caller can see which local ids the master lacks.
 Membership is an exact string match on the id. Fuzzy suggestions exist for
 human review only and are returned by a separate call that never feeds
 membership.
+
+Some master ids are aliases: their ``sameAs`` column names the canonical id
+for the same division, as ``place:san_francisco`` names
+``county:san_francisco``. Upstream keeps these in
+``identifiers/country-us/aliases.csv`` and compiles them into the master.
+Local alias entries (``src/sources/ocd_aliases.py``) mark further aliases
+the same way.
 """
 
 from __future__ import annotations
@@ -28,6 +35,7 @@ from src.errors import OCDIdParsingError
 from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
 from src.init_migration.downloader import AsyncDownloader
 from src.models.shared.source import Source
+from src.sources.ocd_aliases import OCDAlias
 from src.sources.ocd_master_overrides import (
     CENSUS_GEOID,
     VALID_FROM,
@@ -54,6 +62,9 @@ DEFAULT_RELEASE = "master"
 MASTER_FILENAME = MASTER_PATH
 LOCAL_FILENAME = "state-{state}-local_gov.csv"
 LOCAL_COLUMNS = ("id", "name")
+# The canonical id an alias names. Upstream compiles it into the master from
+# identifiers/country-us/aliases.csv.
+SAME_AS = "sameAs"
 
 
 def master_url() -> str:
@@ -276,6 +287,7 @@ class OCDMasterIndex:
         metadata: SnapshotMetadata,
         errors: Iterable[OCDRowError] = (),
         local: Mapping[str, Iterable[str]] | None = None,
+        aliases: Iterable[OCDAlias] = (),
     ) -> None:
         self._entries: dict[str, OCDMasterEntry] = {}
         for entry in entries:
@@ -285,6 +297,31 @@ class OCDMasterIndex:
         self._local: dict[str, frozenset[str]] = {
             state.lower(): frozenset(ids) for state, ids in (local or {}).items()
         }
+        self._local_aliases: dict[str, OCDAlias] = {}
+        for alias in aliases:
+            reason = None
+            if alias.alias not in self._entries or alias.canonical not in self._entries:
+                reason = "not_in_roster"
+            elif self._upstream_same_as(alias.alias) is not None:
+                reason = "upstream_alias"
+            if reason is not None:
+                logger.warning(
+                    "ocd alias skipped",
+                    extra={
+                        "alias": alias.alias,
+                        "canonical": alias.canonical,
+                        "reason": reason,
+                    },
+                )
+                continue
+            self._local_aliases[alias.alias] = alias
+        self._aliases: dict[str, list[str]] = {}
+        for entry in self._entries.values():
+            canonical = self.same_as(entry.ocdid)
+            if canonical is not None:
+                self._aliases.setdefault(canonical, []).append(entry.ocdid)
+        for names in self._aliases.values():
+            names.sort()
 
     @classmethod
     def from_snapshots(
@@ -292,11 +329,14 @@ class OCDMasterIndex:
         master: Snapshot,
         local: Mapping[str, Snapshot] | None = None,
         overrides: Iterable[OCDMasterOverride] = (),
+        aliases: Iterable[OCDAlias] = (),
     ) -> OCDMasterIndex:
         """Build the index from a master snapshot and per-state local snapshots.
 
         ``overrides`` are applied to the master entries; see
-        ``apply_overrides``.
+        ``apply_overrides``. ``aliases`` are local alias entries; one whose
+        ids are not both in the roster, or whose alias upstream already
+        marks, is skipped with a warning.
         """
         entries, errors = parse_master_csv(master.read_text(), master.path.name)
         entries = apply_overrides(entries, overrides)
@@ -316,7 +356,13 @@ class OCDMasterIndex:
                 "release": master.metadata.release,
             },
         )
-        return cls(entries, metadata=master.metadata, errors=errors, local=local_ids)
+        return cls(
+            entries,
+            metadata=master.metadata,
+            errors=errors,
+            local=local_ids,
+            aliases=aliases,
+        )
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -333,6 +379,39 @@ class OCDMasterIndex:
 
     def get(self, ocdid: str) -> OCDMasterEntry | None:
         return self._entries.get(ocdid)
+
+    def _upstream_same_as(self, ocdid: str) -> str | None:
+        entry = self._entries.get(ocdid)
+        if entry is None:
+            return None
+        return (entry.attributes.get(SAME_AS) or "").strip() or None
+
+    def same_as(self, ocdid: str) -> str | None:
+        """The canonical id an alias names; None for any other id.
+
+        An alias is marked by its ``sameAs``, or by a local alias entry.
+        """
+        upstream = self._upstream_same_as(ocdid)
+        if upstream is not None:
+            return upstream
+        local = self._local_aliases.get(ocdid)
+        return local.canonical if local is not None else None
+
+    def aliases_of(self, ocdid: str) -> list[str]:
+        """The aliases that name ``ocdid``, sorted."""
+        return list(self._aliases.get(ocdid, []))
+
+    def alias_sources(self, ocdid: str) -> list[Source]:
+        """The sources for the aliases of ``ocdid``: the roster, then local entries."""
+        aliases = self.aliases_of(ocdid)
+        sources = [self.source()] if any(
+            self._upstream_same_as(alias) for alias in aliases
+        ) else []
+        for alias in aliases:
+            local = self._local_aliases.get(alias)
+            if local is not None and local.source not in sources:
+                sources.append(local.source)
+        return sources
 
     def local_states(self) -> list[str]:
         return sorted(self._local)

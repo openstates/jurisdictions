@@ -13,7 +13,8 @@ from src.ocdid_validation import (
     validate_candidate,
 )
 from src.resolve_government import CensusDivisionRecord
-from src.sources.ocd_master import OCDMasterIndex
+from src.sources.ocd_aliases import OCDAlias
+from src.sources.ocd_master import OCDMasterIndex, parse_master_csv
 from src.sources.snapshot import load_snapshot
 
 FIXTURE = Path("tests/fixtures/ocd_master/country-us.csv")
@@ -148,6 +149,103 @@ def test_verified_candidate_needs_no_review_suggestions(canonical_index):
 
     assert result.status is OCDIDValidationStatus.VERIFIED
     assert result.review_suggestions == ()
+
+
+ALIASES_FIXTURE = Path("tests/fixtures/ocd_master/country-us-aliases.csv")
+SF_COUNTY = "ocd-division/country:us/state:ca/county:san_francisco"
+SF_PLACE = "ocd-division/country:us/state:ca/place:san_francisco"
+
+
+@pytest.fixture
+def alias_index() -> OCDMasterIndex:
+    return OCDMasterIndex.from_snapshots(load_snapshot(ALIASES_FIXTURE))
+
+
+def test_an_alias_is_verified_as_its_canonical_id(alias_index):
+    candidate = _candidate(SF_PLACE, ("country:us", "state:ca", "place:san_francisco"))
+
+    result = validate_candidate(candidate, alias_index)
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.candidate == candidate
+    assert result.canonical_ocdid == SF_COUNTY
+    assert result.canonical_name == "San Francisco County"
+    assert result.canonical_geoid == "06075"
+    assert result.aliases == (SF_PLACE,)
+
+
+def test_an_id_without_a_census_geoid_has_no_canonical_geoid(alias_index):
+    nashville = "ocd-division/country:us/state:tn/place:nashville"
+    result = validate_candidate(
+        _candidate(nashville, ("country:us", "state:tn", "place:nashville")), alias_index
+    )
+
+    assert result.canonical_geoid is None
+
+
+def test_a_canonical_id_carries_its_aliases(alias_index):
+    new_york = "ocd-division/country:us/state:ny/county:new_york"
+    candidate = _candidate(new_york, ("country:us", "state:ny", "county:new_york"))
+
+    result = validate_candidate(candidate, alias_index)
+
+    assert result.canonical_ocdid == new_york
+    assert result.aliases == (
+        "ocd-division/country:us/state:ny/borough:manhattan",
+        "ocd-division/country:us/state:ny/place:new_york/county:new_york",
+    )
+    assert [source.source_name for source in result.aliases_sources] == ["Open Civic Data"]
+
+
+def test_a_canonical_id_carries_its_local_aliases():
+    alias = OCDAlias.model_validate(
+        {
+            "alias": "ocd-division/country:us/state:tn/place:nashville",
+            "canonical": "ocd-division/country:us/state:tn/county:davidson",
+            "reason": "Open Civic Data advises the county ID for the government.",
+            "source": {
+                "source_name": "Open Civic Data",
+                "source_type": "human_researched",
+                "source_url": "https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv",
+                "retrieval_date": "2026-12-17",
+            },
+        }
+    )
+    index = OCDMasterIndex.from_snapshots(load_snapshot(ALIASES_FIXTURE), aliases=[alias])
+    davidson = "ocd-division/country:us/state:tn/county:davidson"
+
+    result = validate_candidate(
+        _candidate(davidson, ("country:us", "state:tn", "county:davidson")), index
+    )
+
+    assert result.aliases == ("ocd-division/country:us/state:tn/place:nashville",)
+    assert result.aliases_sources == (alias.source,)
+
+
+def test_an_id_without_aliases_cites_no_alias_source(canonical_index):
+    result = validate_candidate(
+        _candidate(TACOMA, ("country:us", "state:wa", "place:tacoma")), canonical_index
+    )
+
+    assert result.aliases == ()
+    assert result.aliases_sources == ()
+
+
+def test_an_alias_of_an_unknown_id_is_quarantined():
+    text = (
+        "id,name,sameAs\n"
+        f"{SF_PLACE},San Francisco city,{SF_COUNTY}\n"
+    )
+    entries, _ = parse_master_csv(text)
+    index = OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
+
+    result = validate_candidate(
+        _candidate(SF_PLACE, ("country:us", "state:ca", "place:san_francisco")), index
+    )
+
+    assert result.status is OCDIDValidationStatus.QUARANTINED
+    assert result.canonical_ocdid is None
+    assert result.reason == "alias_of_unknown_id"
 
 
 def _source(

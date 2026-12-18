@@ -9,6 +9,7 @@ import pytest
 from civic_schemas.shared.source import SourceType
 from src.init_migration.download_manager import DownloadManager
 from src.init_migration.downloader import AsyncDownloader
+from src.sources.ocd_aliases import OCDAlias
 from src.sources.ocd_master import (
     OCDMasterIndex,
     OCDRowError,
@@ -192,6 +193,96 @@ class TestParsing:
         rows, errors = parse_local_csv(text, "state-wa-local_gov.csv")
         assert rows == [(TACOMA, "Tacoma"), (SEATTLE_CD1, "")]
         assert [(e.line, e.raw_id) for e in errors] == [(4, "bad")]
+
+
+ALIASES_FIXTURE = Path("tests/fixtures/ocd_master/country-us-aliases.csv")
+SF_COUNTY = "ocd-division/country:us/state:ca/county:san_francisco"
+SF_PLACE = "ocd-division/country:us/state:ca/place:san_francisco"
+NEW_YORK_COUNTY = "ocd-division/country:us/state:ny/county:new_york"
+
+
+@pytest.fixture
+def alias_index() -> OCDMasterIndex:
+    return OCDMasterIndex.from_snapshots(load_snapshot(ALIASES_FIXTURE))
+
+
+class TestAliases:
+    def test_an_alias_names_its_canonical_id(self, alias_index):
+        assert alias_index.same_as(SF_PLACE) == SF_COUNTY
+
+    def test_a_canonical_id_names_none(self, alias_index):
+        assert alias_index.same_as(SF_COUNTY) is None
+        assert alias_index.same_as("ocd-division/country:us/state:ca/place:nowhere") is None
+
+    def test_a_canonical_id_lists_its_aliases_sorted(self, alias_index):
+        assert alias_index.aliases_of(NEW_YORK_COUNTY) == [
+            "ocd-division/country:us/state:ny/borough:manhattan",
+            "ocd-division/country:us/state:ny/place:new_york/county:new_york",
+        ]
+        assert alias_index.aliases_of("ocd-division/country:us/state:md/place:baltimore") == [
+            "ocd-division/country:us/state:md/county:baltimore_city"
+        ]
+
+    def test_an_id_without_aliases_lists_none(self, alias_index):
+        assert alias_index.aliases_of(SF_PLACE) == []
+        assert alias_index.aliases_of("ocd-division/country:us/state:tn/county:davidson") == []
+        assert alias_index.alias_sources(SF_PLACE) == []
+
+    def test_upstream_aliases_cite_the_roster(self, alias_index):
+        assert alias_index.alias_sources(SF_COUNTY) == [alias_index.source()]
+
+
+NASHVILLE = "ocd-division/country:us/state:tn/place:nashville"
+DAVIDSON = "ocd-division/country:us/state:tn/county:davidson"
+
+
+def _local_alias(alias: str = NASHVILLE, canonical: str = DAVIDSON) -> OCDAlias:
+    return OCDAlias.model_validate(
+        {
+            "alias": alias,
+            "canonical": canonical,
+            "reason": "Open Civic Data advises the county ID for the government.",
+            "source": {
+                "source_name": "Open Civic Data",
+                "source_type": "human_researched",
+                "source_url": "https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv",
+                "retrieval_date": "2026-12-17",
+            },
+        }
+    )
+
+
+class TestLocalAliases:
+    def test_a_local_alias_names_its_canonical_id(self):
+        alias = _local_alias()
+        index = OCDMasterIndex.from_snapshots(
+            load_snapshot(ALIASES_FIXTURE), aliases=[alias]
+        )
+
+        assert index.same_as(NASHVILLE) == DAVIDSON
+        assert index.aliases_of(DAVIDSON) == [NASHVILLE]
+        assert index.alias_sources(DAVIDSON) == [alias.source]
+
+    def test_a_local_alias_missing_from_the_roster_is_skipped(self, caplog):
+        memphis = "ocd-division/country:us/state:tn/place:memphis"
+        with caplog.at_level("WARNING"):
+            index = OCDMasterIndex.from_snapshots(
+                load_snapshot(ALIASES_FIXTURE), aliases=[_local_alias(alias=memphis)]
+            )
+
+        assert index.aliases_of(DAVIDSON) == []
+        assert "ocd alias skipped" in caplog.text
+
+    def test_a_local_alias_of_an_upstream_alias_is_skipped(self, caplog):
+        with caplog.at_level("WARNING"):
+            index = OCDMasterIndex.from_snapshots(
+                load_snapshot(ALIASES_FIXTURE),
+                aliases=[_local_alias(alias=SF_PLACE, canonical=SF_COUNTY)],
+            )
+
+        assert index.aliases_of(SF_COUNTY) == [SF_PLACE]
+        assert index.alias_sources(SF_COUNTY) == [index.source()]
+        assert "ocd alias skipped" in caplog.text
 
 
 class TestLocalFiles:

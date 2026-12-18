@@ -185,6 +185,13 @@ def build_division(
             sourcing.add(
                 "identifiers.census.county_names", division.counties.names_source
             )
+    if validation.aliases and validation.aliases_sources:
+        identifiers += [
+            Identifier(authority="ocd", id_type="alias", value=alias)
+            for alias in validation.aliases
+        ]
+        for source in validation.aliases_sources:
+            sourcing.add("identifiers.ocd.alias", source)
 
     return Division(
         ocdid=canonical_ocdid,
@@ -236,7 +243,7 @@ def build_jurisdiction(
 
     A city that also governs ``governed_counties`` lists ``administrativeArea2``
     after its own level, cited to the counties' TIGER records as well as the
-    government listing. A municipal government held on the county it governs
+    government listing. A municipal government whose Division is a county
     lists ``administrativeArea2``, then ``locality``.
 
     ``prior`` is the record already on disk for the same OCD ID, if any; its
@@ -267,12 +274,14 @@ def build_jurisdiction(
         ],
     )
     if governed_counties:
-        levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
+        if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in levels:
+            levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
         for county in governed_counties:
             sourcing.add("administrative_levels", county.geometry_source)
-    elif (
+    if (
         government.government_type is GovernmentType.MUNICIPAL
-        and levels == [AdministrativeLevel.ADMINISTRATIVE_AREA_2]
+        and levels[0] is AdministrativeLevel.ADMINISTRATIVE_AREA_2
+        and AdministrativeLevel.LOCALITY not in levels
     ):
         levels.append(AdministrativeLevel.LOCALITY)
 
@@ -335,13 +344,33 @@ def build_canonical_models(
     name for the government is also cited to the place-by-county link that
     puts the city in it.
 
+    A governed county whose OCD ID validates to the government's own
+    canonical OCD ID is the same division under another Open Civic Data id,
+    as ``place:san_francisco`` is ``county:san_francisco``. One Division is
+    written for both, from the Census record whose GEOID Open Civic Data
+    gives the canonical id, and its link is also cited to the county's.
+
     ``prior_division``, ``prior_jurisdiction`` and ``prior_counties`` are the
     records already on disk for the same OCD IDs, if any. Each new record
     keeps its prior's ``created_at``, and its ``updated_at`` when the content
     has not changed.
     """
+    same = [
+        governed
+        for governed in governed_counties
+        if governed.validation.canonical_ocdid == validation.canonical_ocdid
+    ]
+    separate = [
+        governed
+        for governed in governed_counties
+        if governed.validation.canonical_ocdid != validation.canonical_ocdid
+    ]
+    records = [resolved_division, *(governed.division for governed in same)]
     division = build_division(
-        division=resolved_division,
+        division=next(
+            (record for record in records if record.geoid == validation.canonical_geoid),
+            resolved_division,
+        ),
         validation=validation,
     )
     jurisdiction = build_jurisdiction(
@@ -350,12 +379,23 @@ def build_canonical_models(
         governed_counties=[county.division for county in governed_counties],
         prior=prior_jurisdiction,
     )
-    division = _governed_by(division, jurisdiction, [government.source])
+    division = _governed_by(
+        division,
+        jurisdiction,
+        [
+            government.source,
+            *(
+                source
+                for governed in same
+                for source in (governed.division.geometry_source, *governed.sources)
+            ),
+        ],
+    )
     division = carry_timestamps(division, prior_division)
 
     priors = {prior.ocdid: prior for prior in prior_counties}
     counties = []
-    for governed in governed_counties:
+    for governed in separate:
         sources = [
             government.source,
             governed.division.geometry_source,

@@ -44,12 +44,13 @@ and use the [Google Civic Information API](https://developers.google.com/civic-i
   ID ends below a governing unit, such as a school system or a special
   district, takes the level of the governing unit it sits in.
 - **A city that also governs a county** lists `locality`, then
-  `administrativeArea2`. That is a consolidated city-county, such as San
-  Francisco, or an independent city, which belongs to no county and is its
-  own county equivalent, such as Baltimore. A consolidated government
-  identified by its county's OCD ID, such as Nashville's
-  `county:davidson/government`, lists `administrativeArea2`, then
-  `locality`.
+  `administrativeArea2`. That is a consolidated city-county identified by
+  the city's OCD ID, such as Indianapolis's `place:indianapolis/government`,
+  or an independent city, which belongs to no county and is its own county
+  equivalent, such as Baltimore. A consolidated government identified by its
+  county's OCD ID, such as San Francisco's `county:san_francisco/government`
+  or Nashville's `county:davidson/government`, lists `administrativeArea2`,
+  then `locality`.
 - **A Post has no level of its own.** Its levels are those of the Jurisdiction
   whose Organization holds it, whatever Division the seat is elected from: a
   city council member elected from a ward is at `locality`.

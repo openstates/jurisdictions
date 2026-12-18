@@ -1,0 +1,62 @@
+# Open Civic Data ids recorded as aliases that the master roster does not mark.
+#
+# The master roster marks an alias of another id with sameAs (upstream's
+# identifiers/country-us/aliases.csv). Add an entry here for an id the
+# pipeline should record as an alias of the id it writes when upstream does
+# not mark it, citing the source that links the two. A Division lists its
+# aliases as `ocd` / `alias` identifiers.
+#
+# Fields:
+#   alias      the Open Civic Data division id recorded as an alias
+#   canonical  the Open Civic Data division id the pipeline writes
+#   reason     what the source says
+#   source     the source, as a Source: source_name, source_type, source_url,
+#              source_description, dataset, release, publication_date,
+#              retrieval_date
+#
+# Each place below is a consolidated government's city that Open Civic Data
+# keeps as its own id while advising the county id for the government. The
+# pipeline holds these governments on the county, and people know them by the
+# city's name.
+
+aliases:
+  - alias: ocd-division/country:us/state:ga/place:athens
+    canonical: ocd-division/country:us/state:ga/county:clarke
+    reason: >-
+      Athens is consolidated with Clarke County; Open Civic Data advises the
+      county:clarke id for the government.
+    source: &census_whitelist
+      source_name: Open Civic Data
+      source_type: human_researched
+      source_url: https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv
+      source_description: >-
+        The note on each place's id: "Users are advised that the county:<name>
+        identifier is better for any government stats".
+      dataset: ocd-division-ids/identifiers/country-us/census_whitelist.csv
+      release: master
+      publication_date: 2014-02-27
+      retrieval_date: 2026-12-17
+  - alias: ocd-division/country:us/state:ga/place:augusta
+    canonical: ocd-division/country:us/state:ga/county:richmond
+    reason: >-
+      Augusta is nearly coterminous with Richmond County; Open Civic Data
+      advises the county:richmond id for the government.
+    source: *census_whitelist
+  - alias: ocd-division/country:us/state:ky/place:louisville
+    canonical: ocd-division/country:us/state:ky/county:jefferson
+    reason: >-
+      Louisville/Jefferson County is one metro government; Open Civic Data
+      advises the county:jefferson id for the government.
+    source: *census_whitelist
+  - alias: ocd-division/country:us/state:mt/place:butte
+    canonical: ocd-division/country:us/state:mt/county:silver_bow
+    reason: >-
+      Butte is nearly coterminous with Silver Bow County; Open Civic Data
+      advises the county:silver_bow id for the government.
+    source: *census_whitelist
+  - alias: ocd-division/country:us/state:tn/place:nashville
+    canonical: ocd-division/country:us/state:tn/county:davidson
+    reason: >-
+      Nashville and Davidson County are one metropolitan government; Open
+      Civic Data advises the county:davidson id for the government.
+    source: *census_whitelist
