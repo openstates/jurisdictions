@@ -796,6 +796,23 @@ def test_a_county_no_government_names_cites_the_place_link() -> None:
     assert bronx.sourcing.uncited_sources() == []
 
 
+def test_a_county_cites_further_sources_for_its_link() -> None:
+    publication = _source(dataset="Individual State Descriptions: 2022 Census of Governments")
+    governed = _governed_county("06", "075", "San Francisco", SF_COUNTY).model_copy(
+        update={"sources": [publication]}
+    )
+
+    [county] = _san_francisco_models(governed_counties=[governed]).counties
+
+    assert {
+        source.dataset for source in county.sourcing.sources_for("jurisdiction_id")
+    } == {
+        "Government Units Survey",
+        "TIGER/Line Shapefiles, COUNTY",
+        "Individual State Descriptions: 2022 Census of Governments",
+    }
+
+
 def test_a_city_governing_several_counties_round_trips_through_validation() -> None:
     models = _new_york_models()
 

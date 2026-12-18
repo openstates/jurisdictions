@@ -37,12 +37,17 @@ from src.utils.record_timestamps import carry_timestamps
 
 
 class GovernedCounty(BaseModel):
-    """A county a city governs, with its verified OCD identity."""
+    """A county a city governs, with its verified OCD identity.
+
+    ``sources`` are further sources for the link, such as the publication a
+    listed consolidation cites.
+    """
 
     model_config = ConfigDict(frozen=True)
 
     division: CensusDivisionRecord
     validation: OCDIDValidationResult
+    sources: list[Source] = []
 
 
 class CanonicalModels(BaseModel):
@@ -350,7 +355,11 @@ def build_canonical_models(
     priors = {prior.ocdid: prior for prior in prior_counties}
     counties = []
     for governed in governed_counties:
-        sources = [government.source, governed.division.geometry_source]
+        sources = [
+            government.source,
+            governed.division.geometry_source,
+            *governed.sources,
+        ]
         place_link = resolved_division.counties
         county_code = governed.division.geoid[len(governed.division.state_fips):]
         if county_code != government.county_fips and place_link is not None:

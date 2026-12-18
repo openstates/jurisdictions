@@ -22,6 +22,18 @@ applies overrides unless they are passed in. Once upstream carries a change, the
 `ocd master override redundant`; delete it from the file then. The model and
 loader are in `src/sources/ocd_master_overrides.py`.
 
+## Consolidated governments Census codes do not identify
+
+When several municipal governments in the Government Units listing name a
+consolidated county, the pipeline takes the one Census marks as consolidated,
+by political code or by a consolidated city's balance place.
+`config/consolidated_governments.yaml` names the governing government of a
+county where neither code does, by county GEOID and Government Units id, and
+cites the government publication that records the consolidation. Duval County
+and the City of Jacksonville are the one entry, cited to the Census Bureau's
+Individual State Descriptions: 2022 Census of Governments. The model and loader
+are in `src/sources/consolidated_governments.py`.
+
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)
     Pipeline will run by state:

@@ -19,6 +19,7 @@ from src.sources.census_tiger import (
     load_tiger_config,
     parse_csv_snapshot,
 )
+from src.sources.consolidated_governments import Consolidations
 from src.sources.county_links import (
     CountyLinks,
     CountyLookup,
@@ -1135,6 +1136,168 @@ def test_no_city_governs_a_consolidated_county_that_several_cities_name() -> Non
     )
 
     assert _governed_counties(jacksonville, [duval], [jacksonville, neptune_beach]) == []
+
+
+def _duval_governments() -> list[GovernmentRecord]:
+    jacksonville = _government(
+        census_government_id="101942",
+        name="CITY OF JACKSONVILLE",
+        normalized_name="city of jacksonville",
+        political_code="CITY",
+        state_fips="12",
+        county_fips="031",
+        place_fips="35000",
+    )
+    neptune_beach = jacksonville.model_copy(
+        update={
+            "census_government_id": "124247",
+            "name": "CITY OF NEPTUNE BEACH",
+            "place_fips": "48100",
+        }
+    )
+    return [jacksonville, neptune_beach]
+
+
+def _duval() -> TigerRecord:
+    return _county_tiger(
+        geoid="12031", geoidfq="0500000US12031", name="Duval",
+        namelsad="Duval County", statefp="12", countyfp="031",
+    )
+
+
+def _jacksonville_consolidation(census_government_id: str = "101942") -> Consolidations:
+    return Consolidations.model_validate(
+        {
+            "consolidations": [
+                {
+                    "county_geoid": "12031",
+                    "census_government_id": census_government_id,
+                    "name": "CITY OF JACKSONVILLE",
+                    "reason": "Duval County and the city of Jacksonville are one government.",
+                    "source": {
+                        "source_name": "U.S. Census Bureau",
+                        "source_type": "human_researched",
+                        "source_url": "https://www.census.gov/",
+                        "retrieval_date": "2026-12-17",
+                    },
+                }
+            ]
+        }
+    )
+
+
+def test_a_listed_consolidation_names_the_government_of_its_county() -> None:
+    governments = _duval_governments()
+
+    result = resolve_governed_counties(
+        governments[0],
+        [_duval()],
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        consolidations=_jacksonville_consolidation(),
+    )
+
+    assert _geoids(result) == ["12031"]
+
+
+def test_a_listed_consolidation_rules_out_the_other_cities() -> None:
+    governments = _duval_governments()
+
+    result = resolve_governed_counties(
+        governments[1],
+        [_duval()],
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        consolidations=_jacksonville_consolidation(),
+    )
+
+    assert result == []
+
+
+def test_a_listed_consolidation_names_a_government_by_its_id() -> None:
+    governments = _duval_governments()
+
+    result = resolve_governed_counties(
+        governments[0],
+        [_duval()],
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        consolidations=_jacksonville_consolidation("999999"),
+    )
+
+    assert result == []
+
+
+def _indianapolis_governments() -> list[GovernmentRecord]:
+    indianapolis = _government(
+        census_government_id="207957",
+        name="CITY OF INDIANAPOLIS",
+        normalized_name="city of indianapolis",
+        political_code="CITY",
+        state_fips="18",
+        county_fips="097",
+        place_fips="36003",
+    )
+    beech_grove = indianapolis.model_copy(
+        update={
+            "census_government_id": "207958",
+            "name": "CITY OF BEECH GROVE",
+            "place_fips": "04204",
+        }
+    )
+    return [indianapolis, beech_grove]
+
+
+def _marion_records() -> list[TigerRecord]:
+    return [
+        _county_tiger(
+            geoid="18097", geoidfq="0500000US18097", name="Marion",
+            namelsad="Marion County", statefp="18", countyfp="097",
+        ),
+        _tiger(
+            geoid="1836003", geoidfq="1600000US1836003",
+            name="Indianapolis city (balance)",
+            namelsad="Indianapolis city (balance)", statefp="18",
+            placefp="36003", classfp="C8", funcstat="F",
+        ),
+        _tiger(
+            geoid="1804204", geoidfq="1600000US1804204", name="Beech Grove",
+            namelsad="Beech Grove city", statefp="18", placefp="04204",
+        ),
+    ]
+
+
+def test_a_consolidated_city_balance_marks_the_government_of_its_county() -> None:
+    governments = _indianapolis_governments()
+
+    result = resolve_governed_counties(
+        governments[0],
+        _marion_records(),
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert _geoids(result) == ["18097"]
+
+
+def test_a_consolidated_city_balance_holds_its_government_on_the_county() -> None:
+    governments = _indianapolis_governments()
+
+    result = resolve_government(
+        governments[0],
+        _marion_records(),
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "18097"
 
 
 def _wyandotte_governments(

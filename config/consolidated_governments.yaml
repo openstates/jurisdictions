@@ -1,0 +1,41 @@
+# Consolidated city-county governments that Census codes do not identify.
+#
+# A county with Census class code H6 has its government functions in a
+# municipal government. When several municipal governments in the Government
+# Units listing name such a county, the pipeline takes the one whose political
+# code marks a consolidated government, or whose place is a consolidated
+# city's balance (class C8). Add an entry here only for a county where neither
+# code identifies the governing government, citing the government publication
+# that records the consolidation.
+#
+# Fields:
+#   county_geoid          the county's state and county FIPS code
+#   census_government_id  the governing government's Government Units id
+#                         (CENSUS_ID_PID6)
+#   name                  the government's name in the Government Units listing
+#   reason                what the publication says
+#   source                the publication, as a Source: source_name, source_type,
+#                         source_url, source_description, dataset, release,
+#                         publication_date, retrieval_date
+
+consolidations:
+  - county_geoid: "12031"
+    census_government_id: "101942"
+    name: CITY OF JACKSONVILLE
+    reason: >-
+      Duval County and the city of Jacksonville are consolidated as one
+      government, designated the city of Jacksonville and counted as a
+      municipal government. Its political code is CITY, and its place
+      (Jacksonville city, 35000) is an ordinary incorporated place.
+    source:
+      source_name: U.S. Census Bureau
+      source_type: human_researched
+      source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
+      source_description: >-
+        Florida, County Governments (page 65), and Appendix A, County-Type
+        Areas Without County Government (page A-1): "Duval County
+        (Jacksonville city)".
+      dataset: "Individual State Descriptions: 2022 Census of Governments"
+      release: "2022"
+      publication_date: 2024-04-30
+      retrieval_date: 2026-12-17

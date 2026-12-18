@@ -83,13 +83,17 @@ package's own:
   municipal government, and a county equivalent with class code `C7` is an
   independent city. When the Government Units listing has no county
   government for that county and exactly one municipal government names it,
-  or several do and exactly one of them has a consolidated government's
-  political code (such as `UNIFIED GOVERNMENT` or `CITY-PARISH`), the
-  county's Division points at that city's Jurisdiction, and no county
+  or several do and exactly one of them is marked as consolidated (by a
+  political code such as `UNIFIED GOVERNMENT` or `CITY-PARISH`, or by a
+  place that is a consolidated city's balance, class `C8`, as Indianapolis's
+  is), the county's Division points at that city's Jurisdiction, and no county
   Jurisdiction is written: `county:san_francisco` points at
   `place:san_francisco/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in
-  `census.countyfp`.
+  `census.countyfp`. Where no code marks the governing city,
+  `config/consolidated_governments.yaml` names it and its link is also cited
+  to the publication the entry cites: `county:duval` points at
+  `place:jacksonville/government`.
 - **A city can govern several counties.** The Government Units listing names
   one county per government. A city-governed county that no government
   names is governed by the city whose place, by the Census place-by-county

@@ -15,6 +15,7 @@ from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.sources.census_tiger import (
     CITY_GOVERNED_COUNTY_CLASS_CODES,
+    CONSOLIDATED_CITY_BALANCE_CLASS_CODE,
     TigerConfig,
     TigerRecord,
     place_layer_key,
@@ -22,6 +23,7 @@ from src.sources.census_tiger import (
 from src.sources.census_tiger import (
     geometry_url as tiger_geometry_url,
 )
+from src.sources.consolidated_governments import Consolidations
 from src.sources.county_links import CountyLookup
 from src.sources.government_units import CONSOLIDATED_POLITICAL_CODES
 
@@ -278,10 +280,42 @@ def _division(
     )
 
 
+class _ConsolidationSignals(BaseModel):
+    """What marks one of several cities as the government of its county."""
+
+    model_config = ConfigDict(frozen=True)
+
+    balance_places: frozenset[tuple[str, str]] = frozenset()
+    consolidations: Consolidations = Consolidations()
+
+    @classmethod
+    def from_records(
+        cls, records: list[TigerRecord], consolidations: Consolidations | None
+    ) -> _ConsolidationSignals:
+        return cls(
+            balance_places=frozenset(
+                (record.statefp, record.placefp)
+                for record in records
+                if record.geography == "place"
+                and record.placefp
+                and record.classfp == CONSOLIDATED_CITY_BALANCE_CLASS_CODE
+            ),
+            consolidations=consolidations or Consolidations(),
+        )
+
+    def is_consolidated(self, government: GovernmentRecord) -> bool:
+        return (
+            (government.political_code or "").strip().upper()
+            in CONSOLIDATED_POLITICAL_CODES
+            or (government.state_fips, government.place_fips) in self.balance_places
+        )
+
+
 def _governs_city_governed_county(
     government: GovernmentRecord,
     county: TigerRecord,
     governments: list[GovernmentRecord],
+    signals: _ConsolidationSignals,
 ) -> bool:
     """Whether ``government`` is the one government of the city-governed ``county``.
 
@@ -290,8 +324,10 @@ def _governs_city_governed_county(
     Government Units listing names each government's county by FIPS code; the
     city governs the county when the listing has no county government there
     and this city is the only municipal government naming it. When several
-    municipal governments name the county, the city governs it when it is the
-    only one whose political code marks a consolidated government.
+    municipal governments name the county, the city governs it when a listed
+    consolidation names it, or else when it is the only one marked as
+    consolidated: by its political code, or by a place that is a consolidated
+    city's balance.
     """
     if (
         county.geography != "county"
@@ -313,13 +349,11 @@ def _governs_city_governed_county(
         for other in in_county
         if other.government_type is GovernmentType.MUNICIPAL
     ]
+    listed = signals.consolidations.government_for(county.geoid)
+    if listed is not None:
+        return government.census_government_id == listed.census_government_id
     if len(municipal) > 1:
-        municipal = [
-            other
-            for other in municipal
-            if (other.political_code or "").strip().upper()
-            in CONSOLIDATED_POLITICAL_CODES
-        ]
+        municipal = [other for other in municipal if signals.is_consolidated(other)]
     return [other.census_government_id for other in municipal] == [
         government.census_government_id
     ]
@@ -375,6 +409,7 @@ def resolve_governed_counties(
     config: TigerConfig,
     tiger_source: Source,
     county_lookup: CountyLookup | None = None,
+    consolidations: Consolidations | None = None,
 ) -> list[CensusDivisionRecord]:
     """The counties a municipal government governs, sorted by GEOID.
 
@@ -384,6 +419,8 @@ def resolve_governed_counties(
     that no other city governs it. ``county_lookup`` links places to the
     counties they lie in; with it, a city also governs the city-governed
     counties its place alone lies in that no government names.
+    ``consolidations`` names the government of a county that several cities
+    name when no Census code marks one of them.
     """
     if government.government_type is not GovernmentType.MUNICIPAL:
         return []
@@ -391,10 +428,11 @@ def resolve_governed_counties(
     lookup = county_lookup or CountyLookup()
     records = list(records)
     listing = list(governments)
+    signals = _ConsolidationSignals.from_records(records, consolidations)
     matches = [
         record
         for record in records
-        if _governs_city_governed_county(government, record, listing)
+        if _governs_city_governed_county(government, record, listing, signals)
         or _governs_unlisted_county(government, record, listing, records, lookup)
     ]
     return [
@@ -414,6 +452,7 @@ def resolve_government(
     school_nces_ids: Mapping[str, str] | None = None,
     county_lookup: CountyLookup | None = None,
     governments: Iterable[GovernmentRecord] | None = None,
+    consolidations: Consolidations | None = None,
 ) -> ResolutionResult:
     """Resolve one government to TIGER geography without fuzzy matching.
 
@@ -423,7 +462,8 @@ def resolve_government(
     ``governments`` is the full Government Units listing. With it, a municipal
     government whose own place does not resolve, such as a consolidated city
     whose place code has no active TIGER place, resolves to the county it
-    governs (see ``resolve_governed_counties``).
+    governs (see ``resolve_governed_counties``, which also describes
+    ``consolidations``).
     """
 
     if government.government_type is GovernmentType.SPECIAL_DISTRICT:
@@ -441,10 +481,11 @@ def resolve_government(
         and governments is not None
     ):
         listing = list(governments)
+        signals = _ConsolidationSignals.from_records(records, consolidations)
         matches = [
             record
             for record in records
-            if _governs_city_governed_county(government, record, listing)
+            if _governs_city_governed_county(government, record, listing, signals)
         ]
 
     if not matches:

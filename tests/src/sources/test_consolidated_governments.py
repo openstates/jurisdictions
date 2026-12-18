@@ -1,0 +1,73 @@
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from src.sources.consolidated_governments import (
+    Consolidations,
+    load_consolidations,
+)
+
+
+def _entry(**overrides) -> dict:
+    values = {
+        "county_geoid": "12031",
+        "census_government_id": "101942",
+        "name": "CITY OF JACKSONVILLE",
+        "reason": "Duval County and the city of Jacksonville are one government.",
+        "source": {
+            "source_name": "U.S. Census Bureau",
+            "source_type": "human_researched",
+            "source_url": "https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf",
+            "dataset": "Individual State Descriptions: 2022 Census of Governments",
+            "release": "2022",
+            "retrieval_date": "2026-12-17",
+        },
+    }
+    values.update(overrides)
+    return values
+
+
+def test_the_config_names_jacksonville_for_duval_county() -> None:
+    consolidations = load_consolidations()
+
+    jacksonville = consolidations.government_for("12031")
+
+    assert jacksonville is not None
+    assert jacksonville.census_government_id == "101942"
+    assert jacksonville.source.dataset == (
+        "Individual State Descriptions: 2022 Census of Governments"
+    )
+
+
+def test_a_county_without_an_entry_has_no_government() -> None:
+    assert load_consolidations().government_for("06075") is None
+
+
+def test_a_county_appears_once() -> None:
+    with pytest.raises(ValidationError, match="12031"):
+        Consolidations.model_validate({"consolidations": [_entry(), _entry()]})
+
+
+def test_an_entry_cites_a_source_with_a_retrieval_date() -> None:
+    entry = _entry()
+    del entry["source"]["retrieval_date"]
+
+    with pytest.raises(ValidationError):
+        Consolidations.model_validate({"consolidations": [entry]})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("county_geoid", "1231"), ("census_government_id", "10194")],
+)
+def test_codes_are_census_codes(field: str, value: str) -> None:
+    with pytest.raises(ValidationError):
+        Consolidations.model_validate({"consolidations": [_entry(**{field: value})]})
+
+
+def test_an_empty_file_has_no_consolidations(tmp_path: Path) -> None:
+    path = tmp_path / "consolidated_governments.yaml"
+    path.write_text("")
+
+    assert load_consolidations(path).consolidations == []

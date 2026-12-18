@@ -55,6 +55,8 @@ CONSOLIDATED_COUNTY_CLASS_CODE = "H6"
 # An incorporated place that is independent of any county and is its own
 # county equivalent.
 INDEPENDENT_CITY_CLASS_CODE = "C7"
+# The part of a consolidated city outside the semi-independent places in it.
+CONSOLIDATED_CITY_BALANCE_CLASS_CODE = "C8"
 # County equivalents that a city's government governs.
 CITY_GOVERNED_COUNTY_CLASS_CODES = frozenset(
     {CONSOLIDATED_COUNTY_CLASS_CODE, INDEPENDENT_CITY_CLASS_CODE}
