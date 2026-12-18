@@ -211,6 +211,17 @@ def generate_governed_county_candidate(
     )
 
 
+def _consolidated_county_candidate(
+    government: GovernmentRecord,
+    division: CensusDivisionRecord,
+) -> OCDIDCandidate:
+    # A consolidated government with no Census place of its own is held on
+    # the county it governs, as Open Civic Data advises for Nashville,
+    # Louisville, Athens, Augusta and Butte.
+    county = _county_candidate(government, division)
+    return county.model_copy(update={"rule": "municipality.consolidated_county"})
+
+
 def _municipal_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
@@ -314,6 +325,8 @@ def generate_candidate(
         return _county_candidate(government, division)
 
     if government.government_type is GovernmentType.MUNICIPAL:
+        if division.geography_type == "county":
+            return _consolidated_county_candidate(government, division)
         return _municipal_candidate(government, division)
 
     if government.government_type is GovernmentType.TOWNSHIP_MCD:

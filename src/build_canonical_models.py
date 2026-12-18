@@ -228,7 +228,8 @@ def build_jurisdiction(
 
     A city that also governs ``governed_county`` lists ``administrativeArea2``
     after its own level, cited to the county's TIGER record as well as the
-    government listing.
+    government listing. A municipal government held on the county it governs
+    lists ``administrativeArea2``, then ``locality``.
 
     ``prior`` is the record already on disk for the same OCD ID, if any; its
     ``feature_flags`` carry forward so a regeneration never drops a flag, its
@@ -260,6 +261,11 @@ def build_jurisdiction(
     if governed_county is not None:
         levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
         sourcing.add("administrative_levels", governed_county.geometry_source)
+    elif (
+        government.government_type is GovernmentType.MUNICIPAL
+        and levels == [AdministrativeLevel.ADMINISTRATIVE_AREA_2]
+    ):
+        levels.append(AdministrativeLevel.LOCALITY)
 
     jurisdiction = Jurisdiction(
         ocdid=jurisdiction_ocdid,

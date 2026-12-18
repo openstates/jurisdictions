@@ -90,6 +90,12 @@ package's own:
   `place:san_francisco/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in
   `census.countyfp`.
+- **A consolidated government with no Census place is held on its county.**
+  When the government that governs a county has no active Census place of
+  its own, its Division is the county and its Jurisdiction is the county's:
+  the Metropolitan Government of Nashville-Davidson County is
+  `county:davidson/government`, listing `administrativeArea2`, then
+  `locality`. Open Civic Data advises the county ID for these governments.
 - **An independent city's county Division is `county:<name>_city`** when
   another county in its state has the same name, and `county:<name>`
   otherwise, as in Open Civic Data: `county:baltimore_city` beside Baltimore

@@ -728,3 +728,95 @@ def test_the_county_a_city_governs_round_trips_through_validation() -> None:
     models = _san_francisco_models()
 
     assert validate_canonical_models(models) == models
+
+
+DAVIDSON = "ocd-division/country:us/state:tn/county:davidson"
+
+
+def _nashville_models() -> CanonicalModels:
+    return build_canonical_models(
+        government=_government(
+            census_government_id="175728",
+            name="METROPOLITAN GOVERNMENT OF NASHVILLE-DAVIDSON COUNTY",
+            normalized_name="metropolitan government of nashville-davidson county",
+            political_code="METROPOLITAN GOVERNMENT",
+            state_fips="47",
+            state="TN",
+            county_fips="037",
+            place_fips="52004",
+            county_name="DAVIDSON",
+            website="https://www.nashville.gov/",
+        ),
+        resolved_division=_division(
+            layer="county",
+            geography_type="county",
+            geoid="47037",
+            geoidfq="0500000US47037",
+            name="Davidson",
+            namelsad="Davidson County",
+            state_fips="47",
+            place_fips=None,
+            lsad="06",
+            classfp="H6",
+            mtfcc="G4020",
+            funcstat="C",
+        ),
+        validation=_verified_as(
+            DAVIDSON, "Davidson County", "municipality.consolidated_county"
+        ),
+    )
+
+
+def test_a_city_held_on_its_county_lists_the_county_level_then_locality() -> None:
+    models = _nashville_models()
+
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:tn/county:davidson/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+        AdministrativeLevel.LOCALITY,
+    ]
+    assert models.division.ocdid == DAVIDSON
+    assert models.division.jurisdiction_id == models.jurisdiction.ocdid
+    assert models.county is None
+
+
+def test_an_ordinary_county_government_lists_only_the_county_level() -> None:
+    models = build_canonical_models(
+        government=_government(
+            census_government_id="161189",
+            name="COUNTY OF MARIN",
+            normalized_name="county of marin",
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            place_fips=None,
+        ),
+        resolved_division=_division(
+            layer="county",
+            geography_type="county",
+            geoid="06041",
+            geoidfq="0500000US06041",
+            name="Marin",
+            namelsad="Marin County",
+            place_fips=None,
+            lsad="06",
+            classfp="H1",
+            mtfcc="G4020",
+        ),
+        validation=_verified_as(
+            "ocd-division/country:us/state:ca/county:marin",
+            "Marin County",
+            "county.default",
+        ),
+    )
+
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2
+    ]
+
+
+def test_a_city_held_on_its_county_round_trips_through_validation() -> None:
+    models = _nashville_models()
+
+    assert validate_canonical_models(models) == models

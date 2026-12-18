@@ -261,6 +261,24 @@ def test_a_consolidated_county_keeps_its_county_name():
     assert candidate.rule == "county.default"
 
 
+def test_a_consolidated_government_held_on_its_county_takes_the_county_id():
+    candidate = generate_candidate(
+        _government(
+            census_government_id="175728",
+            name="METROPOLITAN GOVERNMENT OF NASHVILLE-DAVIDSON COUNTY",
+            normalized_name="metropolitan government of nashville-davidson county",
+            state_fips="47",
+            state="TN",
+            county_fips="037",
+            place_fips="52004",
+        ),
+        _county_division("47037", "Davidson", "Davidson County", "H6"),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:tn/county:davidson"
+    assert candidate.rule == "municipality.consolidated_county"
+
+
 def test_municipal_candidate_uses_resolved_division_name():
     government = _government(
         name="CITY OF SAUSALITO",

@@ -376,21 +376,39 @@ def resolve_government(
     tiger_source: Source,
     school_nces_ids: Mapping[str, str] | None = None,
     county_lookup: CountyLookup | None = None,
+    governments: Iterable[GovernmentRecord] | None = None,
 ) -> ResolutionResult:
     """Resolve one government to TIGER geography without fuzzy matching.
 
     ``county_lookup`` lists the counties a place or school district lies in;
     without it, only counties and county subdivisions list a county.
+
+    ``governments`` is the full Government Units listing. With it, a municipal
+    government whose own place does not resolve, such as a consolidated city
+    whose place code has no active TIGER place, resolves to the county it
+    governs (see ``resolve_governed_county``).
     """
 
     if government.government_type is GovernmentType.SPECIAL_DISTRICT:
         return ResolutionResult(status=ResolutionStatus.NO_GEOGRAPHY)
 
+    records = list(records)
     matches = _candidate_records(
         government,
         records,
         school_nces_ids=school_nces_ids or {},
     )
+    if (
+        not matches
+        and government.government_type is GovernmentType.MUNICIPAL
+        and governments is not None
+    ):
+        listing = list(governments)
+        matches = [
+            record
+            for record in records
+            if _governs_city_governed_county(government, record, listing)
+        ]
 
     if not matches:
         return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)

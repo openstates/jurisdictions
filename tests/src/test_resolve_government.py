@@ -1205,6 +1205,127 @@ def test_no_city_governs_a_county_that_two_consolidated_governments_name() -> No
     assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
 
 
+def _nashville_governments() -> list[GovernmentRecord]:
+    nashville = _government(
+        census_government_id="175728",
+        name="METROPOLITAN GOVERNMENT OF NASHVILLE-DAVIDSON COUNTY",
+        normalized_name="metropolitan government of nashville-davidson county",
+        political_code="METROPOLITAN GOVERNMENT",
+        state_fips="47",
+        county_fips="037",
+        place_fips="52004",
+    )
+    belle_meade = nashville.model_copy(
+        update={
+            "census_government_id": "209503",
+            "name": "CITY OF BELLE MEADE",
+            "political_code": "CITY",
+            "place_fips": "04620",
+        }
+    )
+    return [nashville, belle_meade]
+
+
+def _davidson() -> TigerRecord:
+    return _county_tiger(
+        geoid="47037", geoidfq="0500000US47037", name="Davidson",
+        namelsad="Davidson County", statefp="47", countyfp="037",
+    )
+
+
+def _belle_meade_place() -> TigerRecord:
+    return _tiger(
+        geoid="4704620", geoidfq="1600000US4704620", name="Belle Meade",
+        namelsad="Belle Meade city", statefp="47", placefp="04620",
+    )
+
+
+def test_a_consolidated_government_without_a_place_is_held_on_its_county() -> None:
+    governments = _nashville_governments()
+
+    result = resolve_government(
+        governments[0],
+        [_davidson(), _belle_meade_place()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geography_type == "county"
+    assert result.division.geoid == "47037"
+
+
+def test_a_consolidated_government_without_a_place_needs_the_listing() -> None:
+    governments = _nashville_governments()
+
+    result = resolve_government(
+        governments[0],
+        [_davidson(), _belle_meade_place()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_a_city_in_a_consolidated_county_keeps_its_own_place() -> None:
+    governments = _nashville_governments()
+
+    result = resolve_government(
+        governments[1],
+        [_davidson(), _belle_meade_place()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "4704620"
+
+
+def test_a_consolidated_city_with_a_place_is_held_on_its_place() -> None:
+    san_francisco = _san_francisco()
+    place = _tiger(
+        geoid="0667000", geoidfq="1600000US0667000", name="San Francisco",
+        namelsad="San Francisco city", placefp="67000",
+    )
+
+    result = resolve_government(
+        san_francisco,
+        [_county_tiger(), place],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=[san_francisco],
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "0667000"
+
+
+def test_a_city_without_a_place_in_an_ordinary_county_is_not_found() -> None:
+    governments = _nashville_governments()
+    ordinary = _davidson()
+    ordinary = _county_tiger(
+        geoid=ordinary.geoid, geoidfq=ordinary.geoidfq, name=ordinary.name,
+        namelsad=ordinary.namelsad, statefp="47", countyfp="037",
+        classfp="H1", funcstat="A",
+    )
+
+    result = resolve_government(
+        governments[0],
+        [ordinary],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+    )
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
 def test_a_city_governs_no_consolidated_county_in_another_state() -> None:
     san_francisco = _san_francisco(state_fips="08")
 
