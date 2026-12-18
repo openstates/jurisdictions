@@ -307,8 +307,10 @@ def test_resolver_layer_reaches_golden_cities():
         assert result.division.geometry_url.endswith("f=geojson")
 
     dc = results["124214"]
-    assert dc.status is ResolutionStatus.DIVISION_NOT_FOUND
-    assert dc.division is None
+    assert dc.status is ResolutionStatus.RESOLVED
+    assert dc.division is not None
+    assert dc.division.geoid == "11001"
+    assert dc.division.geography_type == "county"
 
 
 def _golden_county_identifiers(geoid: str) -> tuple[list[str], list[str]]:
@@ -373,7 +375,14 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
         for record in quarantines
     }
 
-    assert set(by_census_id) == {"176394", "184255"}
+    assert set(by_census_id) == {"124214", "176394", "184255"}
+
+    dc = by_census_id["124214"]
+    assert dc.candidate.value == (
+        "ocd-division/country:us/state:dc/county:district_of_columbia"
+    )
+    assert dc.reason == "not_in_canonical_corpus"
+    assert dc.review.canonical_ocdid is None
 
     austin = by_census_id["176394"]
     assert austin.candidate.value == (
