@@ -5,6 +5,7 @@ import pytest
 
 from civic_schemas.jurisdiction import ClassificationEnum
 from civic_schemas.shared.administrative_level import AdministrativeLevel
+from civic_schemas.shared.relationship import RelationshipType, TargetModel
 from civic_schemas.shared.source import SourceType
 from src.build_canonical_models import (
     CanonicalModels,
@@ -1042,6 +1043,103 @@ def test_a_city_on_its_consolidated_city_round_trips_through_validation() -> Non
     models = _indianapolis_models()
 
     assert validate_canonical_models(models) == models
+
+
+def _within(division) -> list:
+    return [
+        relationship
+        for relationship in division.relationships
+        if relationship.relationship_type is RelationshipType.WITHIN
+    ]
+
+
+def test_a_consolidated_city_lies_within_the_county_it_governs() -> None:
+    division = _indianapolis_models().division
+
+    [within] = _within(division)
+    assert within.target_model is TargetModel.DIVISION
+    assert within.target_id == generate_id(MARION)
+    assert {
+        source.dataset
+        for source in division.sourcing.sources_for(f"relationships.{within.id}")
+    } == {"Individual State Descriptions: 2022 Census of Governments"}
+
+
+JACKSONVILLE = "ocd-division/country:us/state:fl/place:jacksonville"
+DUVAL = "ocd-division/country:us/state:fl/county:duval"
+
+
+def _jacksonville_models() -> CanonicalModels:
+    return build_canonical_models(
+        government=_government(
+            census_government_id="113475",
+            name="CITY OF JACKSONVILLE",
+            normalized_name="city of jacksonville",
+            state_fips="12",
+            state="FL",
+            county_fips="031",
+            place_fips="35000",
+            county_name="DUVAL",
+            website="https://www.jacksonville.gov/",
+        ),
+        resolved_division=_division(
+            geoid="1235000",
+            geoidfq="1600000US1235000",
+            name="Jacksonville",
+            namelsad="Jacksonville city",
+            state_fips="12",
+            place_fips="35000",
+            counties=DivisionCounties(
+                countyfp=["031"],
+                countyfp_source=_source(dataset="Place by County Relationship File"),
+            ),
+        ),
+        validation=_verified_as(JACKSONVILLE, "Jacksonville", "municipality.default"),
+        governed_counties=[_governed_county("12", "031", "Duval", DUVAL)],
+    )
+
+
+def test_a_city_in_one_county_lies_within_the_county_it_governs() -> None:
+    models = _jacksonville_models()
+
+    [within] = _within(models.division)
+    assert within.target_id == generate_id(DUVAL)
+    assert {
+        source.dataset
+        for source in models.division.sourcing.sources_for(f"relationships.{within.id}")
+    } == {"Place by County Relationship File"}
+    assert _within(models.counties[0]) == []
+
+
+def test_a_city_in_one_county_round_trips_through_validation() -> None:
+    models = _jacksonville_models()
+
+    assert validate_canonical_models(models) == models
+
+
+def test_a_city_in_several_counties_lies_within_none_of_them() -> None:
+    models = _new_york_models()
+
+    assert _within(models.division) == []
+
+
+def test_a_city_and_county_written_as_one_division_relate_to_nothing() -> None:
+    assert _coterminous_san_francisco_models().division.relationships == []
+
+
+def test_a_city_that_governs_no_county_relates_to_nothing() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(
+            counties=DivisionCounties(
+                countyfp=["041"],
+                countyfp_source=_source(dataset="Place by County Relationship File"),
+            ),
+        ),
+        validation=_verified(),
+    )
+
+    assert models.division.relationships == []
 
 
 DAVIDSON = "ocd-division/country:us/state:tn/county:davidson"

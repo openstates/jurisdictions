@@ -14,6 +14,11 @@ from pydantic import BaseModel, ConfigDict
 from civic_schemas.jurisdiction import ClassificationEnum
 from civic_schemas.shared.administrative_level import AdministrativeLevel
 from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.relationship import (
+    RelationshipType,
+    TargetModel,
+    relationship_id,
+)
 from src.admin_levels import governing_level
 from src.models.division import (
     Boundary,
@@ -22,6 +27,7 @@ from src.models.division import (
 )
 from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
+from src.models.shared.relationship import Relationship
 from src.models.shared.source import Source, Sourcing
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import derive_jurisdiction_candidate
@@ -32,6 +38,7 @@ from src.ocdid_validation import (
 from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import series_asof
+from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
 
@@ -325,6 +332,44 @@ def _governed_by(
     )
 
 
+def _within_governed_county(
+    division: Division,
+    resolved_division: CensusDivisionRecord,
+    governed_counties: Sequence[GovernedCounty],
+) -> Division:
+    """``division`` lying within the one county it is linked to, when the city governs it.
+
+    The link is the list of counties the Census record lies in; a record that
+    lies in exactly one county lies within it. The relationship is cited to
+    the source of that list.
+    """
+    link = resolved_division.counties
+    if link is None or len(link.countyfp) != 1:
+        return division
+    geoid = f"{resolved_division.state_fips}{link.countyfp[0]}"
+    county = next(
+        (governed for governed in governed_counties if governed.division.geoid == geoid),
+        None,
+    )
+    if county is None:
+        return division
+    target_id = generate_id(_require_verified_ocdid(county.validation))
+    relationship = Relationship(
+        id=relationship_id(division.id, RelationshipType.WITHIN, target_id),
+        relationship_type=RelationshipType.WITHIN,
+        target_model=TargetModel.DIVISION,
+        target_id=target_id,
+    )
+    sourcing = division.sourcing.model_copy(deep=True)
+    sourcing.add(f"relationships.{relationship.id}", link.countyfp_source)
+    return division.model_copy(
+        update={
+            "relationships": [*division.relationships, relationship],
+            "sourcing": sourcing,
+        }
+    )
+
+
 def build_canonical_models(
     *,
     government: GovernmentRecord,
@@ -342,7 +387,9 @@ def build_canonical_models(
     is cited to the government listing and the county's TIGER record, whose
     class code marks it as governed by a city. A county the listing does not
     name for the government is also cited to the place-by-county link that
-    puts the city in it.
+    puts the city in it. A city whose record lies in exactly one county, and
+    governs that county, records that it lies ``within`` the county's
+    Division.
 
     A governed county whose OCD ID validates to the government's own
     canonical OCD ID is the same division under another Open Civic Data id,
@@ -373,6 +420,7 @@ def build_canonical_models(
         ),
         validation=validation,
     )
+    division = _within_governed_county(division, resolved_division, separate)
     jurisdiction = build_jurisdiction(
         government=government,
         division=division,
