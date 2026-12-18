@@ -8,6 +8,7 @@ Phase 8.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from civic_schemas.shared.ocdid import OCDIdParsed
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.resolve_government import CensusDivisionRecord
+from src.sources.census_tiger import INDEPENDENT_CITY_CLASS_CODE, TigerRecord
 
 RULE_VERSION = "1"
 
@@ -162,6 +164,49 @@ def _county_candidate(
         transformations=(
             "state_code.lower",
             "division_name.slug",
+        ),
+    )
+
+
+def generate_governed_county_candidate(
+    government: GovernmentRecord,
+    county: CensusDivisionRecord,
+    *,
+    state_counties: Iterable[TigerRecord],
+) -> OCDIDCandidate:
+    """Generate the OCD Division ID candidate for a county a city governs.
+
+    ``state_counties`` holds the TIGER county records to compare names with.
+    Open Civic Data names an independent city ``county:<name>_city`` when
+    another county in its state has the same name (``county:baltimore_city``
+    beside ``county:baltimore``), and ``county:<name>`` otherwise.
+    """
+    shares_name = county.classfp == INDEPENDENT_CITY_CLASS_CODE and any(
+        record.geography == "county"
+        and record.statefp == county.state_fips
+        and record.geoid != county.geoid
+        and record.name == county.name
+        for record in state_counties
+    )
+    if not shares_name:
+        return _county_candidate(government, county)
+
+    hierarchy = (
+        "country:us",
+        _state_segment(government),
+        f"county:{slug_segment(county.name)}_city",
+    )
+    return _division_candidate(
+        hierarchy=hierarchy,
+        rule="county.independent_city",
+        transformations=(
+            "state_code.lower",
+            "division_name.slug",
+            "independent_city.suffix",
+        ),
+        exception=OCDIDException(
+            name="independent_city.shared_county_name",
+            category=ExceptionCategory.SLUG_NAME_OVERRIDE,
         ),
     )
 

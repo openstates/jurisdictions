@@ -80,13 +80,18 @@ package's own:
   [Administrative levels](schemas/docs/administrative_levels.md).
 - **A city that governs its county lists `administrativeArea2` second.** A
   county with Census class code `H6` has its government functions in a
-  municipal government. When the Government Units listing has no county
+  municipal government, and a county equivalent with class code `C7` is an
+  independent city. When the Government Units listing has no county
   government for that county and exactly one municipal government names it,
   the county's Division points at that city's Jurisdiction, and no county
   Jurisdiction is written: `county:san_francisco` points at
   `place:san_francisco/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in
   `census.countyfp`.
+- **An independent city's county Division is `county:<name>_city`** when
+  another county in its state has the same name, and `county:<name>`
+  otherwise, as in Open Civic Data: `county:baltimore_city` beside Baltimore
+  County's `county:baltimore`, and `county:alexandria`.
 - **A Post's levels are its government's.** `post_levels` in
   `src/admin_levels.py` returns the `administrative_levels` of the
   Jurisdiction whose Organization holds the Post. The Division a seat is

@@ -10,9 +10,11 @@ from src.ocdid_rule_engine import (
     OCDIDCandidate,
     derive_jurisdiction_candidate,
     generate_candidate,
+    generate_governed_county_candidate,
     slug_segment,
 )
 from src.resolve_government import CensusDivisionRecord
+from src.sources.census_tiger import TigerRecord
 
 
 def _source() -> Source:
@@ -149,6 +151,114 @@ def test_county_candidate():
         "state:ca",
         "county:marin",
     )
+
+
+def _county_division(geoid: str, name: str, namelsad: str, classfp: str) -> CensusDivisionRecord:
+    return _division(
+        layer="county",
+        geography_type="county",
+        geoid=geoid,
+        geoidfq=f"0500000US{geoid}",
+        name=name,
+        namelsad=namelsad,
+        state_fips=geoid[:2],
+        place_fips=None,
+        classfp=classfp,
+    )
+
+
+def _county_record(geoid: str, name: str, classfp: str) -> TigerRecord:
+    return TigerRecord(
+        layer="county",
+        geography="county",
+        geoid=geoid,
+        name=name,
+        statefp=geoid[:2],
+        countyfp=geoid[2:],
+        classfp=classfp,
+    )
+
+
+def _baltimore() -> GovernmentRecord:
+    return _government(
+        census_government_id="208246",
+        name="CITY OF BALTIMORE",
+        normalized_name="city of baltimore",
+        state_fips="24",
+        state="MD",
+        county_fips="510",
+        place_fips="04000",
+        county_name="BALTIMORE CITY",
+    )
+
+
+def test_an_independent_city_named_like_a_county_is_county_name_city():
+    candidate = generate_governed_county_candidate(
+        _baltimore(),
+        _county_division("24510", "Baltimore", "Baltimore city", "C7"),
+        state_counties=[
+            _county_record("24005", "Baltimore", "H1"),
+            _county_record("24510", "Baltimore", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:md/county:baltimore_city"
+    assert candidate.rule == "county.independent_city"
+    assert candidate.exception is not None
+    assert candidate.exception.category is ExceptionCategory.SLUG_NAME_OVERRIDE
+
+
+def test_an_independent_city_with_its_own_name_is_county_name():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="208291",
+            name="CITY OF ALEXANDRIA",
+            normalized_name="city of alexandria",
+            state_fips="51",
+            state="VA",
+            county_fips="510",
+            place_fips="01000",
+        ),
+        _county_division("51510", "Alexandria", "Alexandria city", "C7"),
+        state_counties=[
+            _county_record("51013", "Arlington", "H1"),
+            _county_record("51510", "Alexandria", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:va/county:alexandria"
+    assert candidate.rule == "county.default"
+    assert candidate.exception is None
+
+
+def test_a_same_named_county_in_another_state_does_not_rename_an_independent_city():
+    candidate = generate_governed_county_candidate(
+        _baltimore(),
+        _county_division("24510", "Baltimore", "Baltimore city", "C7"),
+        state_counties=[
+            _county_record("99005", "Baltimore", "H1"),
+            _county_record("24510", "Baltimore", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:md/county:baltimore"
+
+
+def test_a_consolidated_county_keeps_its_county_name():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="161258",
+            name="CITY AND COUNTY OF SAN FRANCISCO",
+            normalized_name="city and county of san francisco",
+            county_fips="075",
+            place_fips="67000",
+        ),
+        _county_division("06075", "San Francisco", "San Francisco County", "H6"),
+        state_counties=[_county_record("06075", "San Francisco", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:ca/county:san_francisco"
+    assert candidate.rule == "county.default"
 
 
 def test_municipal_candidate_uses_resolved_division_name():

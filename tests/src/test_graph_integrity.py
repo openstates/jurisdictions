@@ -301,6 +301,10 @@ def test_a_city_governs_the_consolidated_county_it_lies_in() -> None:
     assert check_integrity(*_consolidated_corpus()) == []
 
 
+def test_an_independent_city_governs_the_county_it_lies_in() -> None:
+    assert check_integrity(*_consolidated_corpus(county_class="C7")) == []
+
+
 def test_a_city_does_not_govern_an_ordinary_county() -> None:
     assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, SF_COUNTY) in _kinds(
         check_integrity(*_consolidated_corpus(county_class="H1"))

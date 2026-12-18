@@ -52,6 +52,13 @@ CDP_CLASS_CODES = frozenset({"U1", "U2"})
 CDP_LSAD = "57"
 # A county whose government functions are part of a municipal government.
 CONSOLIDATED_COUNTY_CLASS_CODE = "H6"
+# An incorporated place that is independent of any county and is its own
+# county equivalent.
+INDEPENDENT_CITY_CLASS_CODE = "C7"
+# County equivalents that a city's government governs.
+CITY_GOVERNED_COUNTY_CLASS_CODES = frozenset(
+    {CONSOLIDATED_COUNTY_CLASS_CODE, INDEPENDENT_CITY_CLASS_CODE}
+)
 
 
 @dataclass(frozen=True, slots=True)

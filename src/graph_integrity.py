@@ -26,7 +26,7 @@ from src.admin_levels import (
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
-from src.sources.census_tiger import CONSOLIDATED_COUNTY_CLASS_CODE
+from src.sources.census_tiger import CITY_GOVERNED_COUNTY_CLASS_CODES
 
 
 class IssueKind(str, Enum):
@@ -95,16 +95,18 @@ def _city_governs_county(
     city: Division | None,
     county: Division,
 ) -> bool:
-    """Whether the Census places a consolidated ``county`` under a city's government.
+    """Whether the Census places ``county`` under a city's government.
 
     A county with Census class code ``H6`` has its government functions in a
-    municipal government. The city governs it when the city's own Division
-    lies in the county by ``census.statefp`` and ``census.countyfp``, and its
-    Jurisdiction lists ``administrativeArea2``.
+    municipal government, and a ``C7`` county equivalent is an independent
+    city. The city governs it when the city's own Division lies in the county
+    by ``census.statefp`` and ``census.countyfp``, and its Jurisdiction lists
+    ``administrativeArea2``.
     """
     if jurisdiction is None or city is None:
         return False
-    if _census_values(county, "classfp") != {CONSOLIDATED_COUNTY_CLASS_CODE}:
+    classes = _census_values(county, "classfp")
+    if len(classes) != 1 or not classes <= CITY_GOVERNED_COUNTY_CLASS_CODES:
         return False
     if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in jurisdiction.administrative_levels:
         return False

@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.sources.census_tiger import (
-    CONSOLIDATED_COUNTY_CLASS_CODE,
+    CITY_GOVERNED_COUNTY_CLASS_CODES,
     TigerConfig,
     TigerRecord,
     place_layer_key,
@@ -277,21 +277,22 @@ def _division(
     )
 
 
-def _governs_consolidated_county(
+def _governs_city_governed_county(
     government: GovernmentRecord,
     county: TigerRecord,
     governments: list[GovernmentRecord],
 ) -> bool:
-    """Whether ``government`` is the one government of the consolidated ``county``.
+    """Whether ``government`` is the one government of the city-governed ``county``.
 
     A Census ``H6`` county's government functions are part of a municipal
-    government. The Government Units listing names each government's county
-    by FIPS code; the city governs the county when the listing has no county
-    government there and this city is the only municipal government naming it.
+    government, and a ``C7`` county equivalent is an independent city. The
+    Government Units listing names each government's county by FIPS code; the
+    city governs the county when the listing has no county government there
+    and this city is the only municipal government naming it.
     """
     if (
         county.geography != "county"
-        or county.classfp != CONSOLIDATED_COUNTY_CLASS_CODE
+        or county.classfp not in CITY_GOVERNED_COUNTY_CLASS_CODES
         or county.statefp != government.state_fips
         or county.countyfp != government.county_fips
     ):
@@ -321,7 +322,9 @@ def resolve_governed_county(
     tiger_source: Source,
     county_lookup: CountyLookup | None = None,
 ) -> ResolutionResult:
-    """Resolve the consolidated county a municipal government governs, if any.
+    """Resolve the county a municipal government governs, if any.
+
+    The county is a consolidated city-county or an independent city.
 
     ``governments`` is the full Government Units listing for the state or
     nation, used to confirm that the county has no government of its own and
@@ -335,7 +338,7 @@ def resolve_governed_county(
     matches = [
         record
         for record in records
-        if _governs_consolidated_county(government, record, listing)
+        if _governs_city_governed_county(government, record, listing)
     ]
     if len(matches) != 1:
         return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)

@@ -1149,8 +1149,8 @@ def test_a_city_governs_no_consolidated_county_in_another_state() -> None:
     assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
 
 
-def test_an_independent_city_is_not_yet_resolved_as_its_county() -> None:
-    baltimore = _government(
+def _baltimore() -> GovernmentRecord:
+    return _government(
         census_government_id="208246",
         name="CITY OF BALTIMORE",
         normalized_name="city of baltimore",
@@ -1158,13 +1158,54 @@ def test_an_independent_city_is_not_yet_resolved_as_its_county() -> None:
         county_fips="510",
         place_fips="04000",
     )
-    county = _county_tiger(
-        geoid="24510", geoidfq="0500000US24510", name="Baltimore",
-        namelsad="Baltimore city", statefp="24", countyfp="510",
-        lsad="25", classfp="C7", funcstat="F",
+
+
+def _baltimore_city_county(**overrides) -> TigerRecord:
+    values = {
+        "geoid": "24510", "geoidfq": "0500000US24510", "name": "Baltimore",
+        "namelsad": "Baltimore city", "statefp": "24", "countyfp": "510",
+        "lsad": "25", "classfp": "C7", "funcstat": "F",
+    }
+    values.update(overrides)
+    return _county_tiger(**values)
+
+
+def test_an_independent_city_governs_the_county_it_alone_names() -> None:
+    baltimore = _baltimore()
+    baltimore_county = _county_tiger(
+        geoid="24005", geoidfq="0500000US24005", name="Baltimore",
+        namelsad="Baltimore County", statefp="24", countyfp="005",
+        classfp="H1", funcstat="A",
     )
 
-    result = _governed_county(baltimore, [county], [baltimore])
+    result = _governed_county(
+        baltimore, [baltimore_county, _baltimore_city_county()], [baltimore]
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "24510"
+    assert result.division.classfp == "C7"
+    assert result.division.counties is not None
+    assert result.division.counties.countyfp == ["510"]
+
+
+def test_an_independent_city_with_a_county_government_governs_no_county() -> None:
+    baltimore = _baltimore()
+    county_government = _government(
+        census_government_id="900510",
+        name="COUNTY OF BALTIMORE CITY",
+        normalized_name="county of baltimore city",
+        government_type=GovernmentType.COUNTY,
+        government_subtype="1 - COUNTY",
+        state_fips="24",
+        county_fips="510",
+        place_fips=None,
+    )
+
+    result = _governed_county(
+        baltimore, [_baltimore_city_county()], [baltimore, county_government]
+    )
 
     assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
 

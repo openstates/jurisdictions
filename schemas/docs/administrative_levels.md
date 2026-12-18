@@ -43,9 +43,10 @@ and use the [Google Civic Information API](https://developers.google.com/civic-i
   `administrativeArea2` for `county:king/government`. A government whose OCD
   ID ends below a governing unit, such as a school system or a special
   district, takes the level of the governing unit it sits in.
-- **A consolidated city-county** lists `locality`, then `administrativeArea2`:
-  one government governs both the city and the county. San Francisco's
-  Jurisdiction lists both.
+- **A city that also governs a county** lists `locality`, then
+  `administrativeArea2`. That is a consolidated city-county, such as San
+  Francisco, or an independent city, which belongs to no county and is its
+  own county equivalent, such as Baltimore.
 - **A Post has no level of its own.** Its levels are those of the Jurisdiction
   whose Organization holds it, whatever Division the seat is elected from: a
   city council member elected from a ward is at `locality`.
