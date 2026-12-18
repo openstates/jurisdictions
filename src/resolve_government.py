@@ -263,7 +263,9 @@ def _division(
     tiger_source: Source,
     county_lookup: CountyLookup,
     counties: DivisionCounties | None = None,
+    layer_sources: Mapping[str, Source] | None = None,
 ) -> CensusDivisionRecord:
+    tiger_source = (layer_sources or {}).get(record.layer, tiger_source)
     return CensusDivisionRecord(
         layer=record.layer,
         geography_type=record.geography,
@@ -417,10 +419,13 @@ def resolve_governed_counties(
     tiger_source: Source,
     county_lookup: CountyLookup | None = None,
     consolidations: Consolidations | None = None,
+    layer_sources: Mapping[str, Source] | None = None,
 ) -> list[CensusDivisionRecord]:
     """The counties a municipal government governs, sorted by GEOID.
 
-    Each is a consolidated city-county or an independent city.
+    Each is a consolidated city-county or an independent city. Each county's
+    TIGER record is cited to ``layer_sources`` for its layer, when given, and
+    otherwise to ``tiger_source``.
     ``governments`` is the full Government Units listing for the state or
     nation, used to confirm that a county has no government of its own and
     that no other city governs it. ``county_lookup`` links places to the
@@ -444,7 +449,11 @@ def resolve_governed_counties(
     ]
     return [
         _division(
-            record, config=config, tiger_source=tiger_source, county_lookup=lookup
+            record,
+            config=config,
+            tiger_source=tiger_source,
+            county_lookup=lookup,
+            layer_sources=layer_sources,
         )
         for record in sorted(matches, key=lambda record: record.geoid)
     ]
@@ -460,8 +469,12 @@ def resolve_government(
     county_lookup: CountyLookup | None = None,
     governments: Iterable[GovernmentRecord] | None = None,
     consolidations: Consolidations | None = None,
+    layer_sources: Mapping[str, Source] | None = None,
 ) -> ResolutionResult:
     """Resolve one government to TIGER geography without fuzzy matching.
+
+    The resolved TIGER record is cited to ``layer_sources`` for its layer,
+    when given, and otherwise to ``tiger_source``.
 
     ``county_lookup`` lists the counties a place or school district lies in;
     without it, only counties and county subdivisions list a county.
@@ -497,6 +510,7 @@ def resolve_government(
             config=config,
             tiger_source=tiger_source,
             county_lookup=lookup,
+            layer_sources=layer_sources,
         )
 
     matches = _candidate_records(
@@ -524,6 +538,7 @@ def resolve_government(
                 config=config,
                 tiger_source=tiger_source,
                 county_lookup=lookup,
+                layer_sources=layer_sources,
             )
             for record in matches
         ]
@@ -538,6 +553,7 @@ def _resolve_consolidated_city(
     config: TigerConfig,
     tiger_source: Source,
     county_lookup: CountyLookup,
+    layer_sources: Mapping[str, Source] | None,
 ) -> ResolutionResult:
     county_geoid = consolidation.county_geoid
     counties = _named_counties(
@@ -551,6 +567,7 @@ def _resolve_consolidated_city(
                 tiger_source=tiger_source,
                 county_lookup=county_lookup,
                 counties=counties,
+                layer_sources=layer_sources,
             )
             for record in records
             if record.geography == "consolidated_city"

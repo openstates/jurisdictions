@@ -1782,3 +1782,53 @@ def test_a_city_governs_no_county_another_government_names() -> None:
     )
 
     assert "36085" not in _geoids(result)
+
+
+def _layer_source(dataset: str) -> Source:
+    return _source().model_copy(update={"dataset": dataset})
+
+
+def test_a_governed_county_cites_its_own_layer_source() -> None:
+    san_francisco = _san_francisco()
+    county_source = _layer_source("TIGER/Line Shapefiles, COUNTY")
+
+    [county] = resolve_governed_counties(
+        san_francisco,
+        [_county_tiger()],
+        governments=[san_francisco],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        layer_sources={"county": county_source},
+    )
+
+    assert county.geometry_source == county_source
+    assert county.counties.countyfp_source == county_source
+
+
+def test_a_consolidated_city_cites_its_own_layer_source() -> None:
+    concity_source = _layer_source("TIGER/Line Shapefiles, CONCITY")
+    governments = _indianapolis_governments()
+
+    result = resolve_government(
+        governments[0],
+        [*_marion_records(), _indianapolis_city()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+        consolidations=_indianapolis_consolidation(),
+        layer_sources={"consolidated_city": concity_source},
+    )
+
+    assert result.division.geometry_source == concity_source
+
+
+def test_a_layer_without_its_own_source_cites_the_tiger_source() -> None:
+    result = resolve_government(
+        _government(),
+        [_tiger()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        layer_sources={"county": _layer_source("TIGER/Line Shapefiles, COUNTY")},
+    )
+
+    assert result.division.geometry_source == _source()
