@@ -3,6 +3,9 @@
     - calls parent pipeline (ocdid_pipline.py)
         - parent pipeline calls child pipeline (generate_pipeline.py)
 
+[Special cases](special_cases.md) lists every kind of location the pipeline
+handles differently from the general rule, and where each rule or list lives.
+
 ## Corrections to the Open Civic Data roster
 
 The upstream roster can lag behind official changes, such as a redistricting

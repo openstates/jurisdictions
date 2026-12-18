@@ -1,0 +1,86 @@
+# Special cases
+
+Most governments map to Divisions by one rule: a municipal government in the
+Census Government Units listing resolves to its Census place, and a county
+government to its county. The locations below are handled differently. This
+page lists each kind of location, how the pipeline recognizes it, and where
+the rule or list lives.
+
+Some cases are recognized from Census codes, so a location the Census
+reclassifies is handled without a change here. Others are listed by hand in
+`config/`, because no Census file records them; each entry there cites the
+government source that does.
+
+| Case | Example | Recognized by | Rule or list |
+|---|---|---|---|
+| OCD ID alias | `place:nashville` is an alias of `county:davidson` | `sameAs` in the Open Civic Data roster, and `config/ocd_aliases.yaml` | `src/sources/ocd_master.py`, `src/sources/ocd_aliases.py` |
+| Roster addition | Census-designated places upstream lacks, as `state:<st>/cdp:<name>` | `config/ocd_master_overrides.yaml` | `src/sources/ocd_master_overrides.py` |
+| Census-designated place | Unincorporated communities the Census delineates | TIGER place class `U1`/`U2`, or LSAD `57` | `place_layer_key` in `src/sources/census_tiger.py` |
+| Independent city | Baltimore, St. Louis, Carson City, Virginia's cities | TIGER county class `C7` | `CITY_GOVERNED_COUNTY_CLASS_CODES` in `src/sources/census_tiger.py` |
+| County governed by a city | San Francisco County, Philadelphia County | TIGER county class `H6` | `CITY_GOVERNED_COUNTY_CLASS_CODES` in `src/sources/census_tiger.py` |
+| Consolidated government | A city-county government | Government Units political code, such as `CITY AND COUNTY` or `CONSOLIDATED GOVERNMENT` | `CONSOLIDATED_POLITICAL_CODES` in `src/sources/government_units.py` |
+| Consolidated city balance | Nashville-Davidson metropolitan government (balance) | TIGER place class `C8` | `CONSOLIDATED_CITY_BALANCE_CLASS_CODE` in `src/sources/census_tiger.py` |
+| Listed consolidation | Duval County and Jacksonville; Marion County and Indianapolis | `config/consolidated_governments.yaml` | `src/sources/consolidated_governments.py` |
+| Listed division relationship | Philadelphia city `equals` Philadelphia County; New York City's five counties lie `within` the city | `config/division_relationships.yaml` | `src/sources/division_relationships.py` |
+| Quarantined government | Washington, DC | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
+
+## OCD ID aliases
+
+Some roster ids name the same division as another id. A generated id that is
+an alias validates as its canonical id, and the Division lists its aliases as
+`ocd` / `alias` identifiers. See
+[Open Civic Data aliases](init_research_pipeline.md#open-civic-data-aliases).
+
+## Roster additions and Census-designated places
+
+A Census-designated place is an unincorporated community the Census
+delineates for statistics; it has no government of its own. Its boundary is
+served from TIGERweb's census-designated-place layer, not the incorporated
+place layer. Upstream Open Civic Data lacks most of them, so each one found is
+added to the roster in `config/ocd_master_overrides.yaml`. See
+[Corrections to the Open Civic Data roster](init_research_pipeline.md#corrections-to-the-open-civic-data-roster).
+
+## Counties a city governs
+
+An independent city (`C7`) is its own county equivalent. A `H6` county's
+government functions are part of a municipal government. In both, the city's
+government also governs the county. The city governs the county when the
+Government Units listing has no county government there and the city is the
+only municipal government naming it. When several municipal governments name
+the county, the one Census marks as consolidated governs it: by its political
+code, or by a place that is a consolidated city's balance (`C8`).
+
+The Government Units listing names one county per government, so a city that
+spans several counties names only one. A city-governed county that no
+government names is governed by the city whose place the Census
+place-by-county file puts in it, when that is the only active incorporated
+place there. This is how New York City governs its five counties.
+
+Open Civic Data names an independent city `county:<name>_city` when another
+county in its state has the same name (`county:baltimore_city` beside
+`county:baltimore`), and `county:<name>` otherwise.
+
+## Listed consolidations
+
+`config/consolidated_governments.yaml` names the governing government of a
+county where no Census code does, and can hold that government on a TIGER
+consolidated city. See
+[Consolidated governments Census codes do not identify](init_research_pipeline.md#consolidated-governments-census-codes-do-not-identify).
+
+## Relationships between a city and its counties
+
+A city that governs exactly one county records that it lies `within` that
+county, cited to the source that links the two: the Census place-by-county
+file, or the listed consolidation.
+`config/division_relationships.yaml` records relationships no Census file
+states: two coextensive divisions are related by `equals`, and a county wholly
+inside a city lies `within` it. See
+[Division relationships no Census file states](init_research_pipeline.md#division-relationships-no-census-file-states).
+
+## Quarantined governments
+
+A government whose generated OCD ID is not in the roster is quarantined for
+review rather than written. Washington, DC resolves to its county equivalent
+(GEOID 11001, class `H6`), whose generated id
+`county:district_of_columbia` is not in the roster; its roster id is
+`district:dc`.
