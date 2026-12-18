@@ -647,28 +647,33 @@ def _san_francisco_models(**overrides) -> CanonicalModels:
         "validation": _verified_as(
             SF_PLACE, "San Francisco city", "municipality.default"
         ),
-        "governed_county": GovernedCounty(
-            division=_division(
-                layer="county",
-                geography_type="county",
-                geoid="06075",
-                geoidfq="0500000US06075",
-                name="San Francisco",
-                namelsad="San Francisco County",
-                place_fips=None,
-                lsad="06",
-                classfp="H6",
-                mtfcc="G4020",
-                funcstat="C",
-                geometry_source=_source(dataset="TIGER/Line Shapefiles, COUNTY"),
-            ),
-            validation=_verified_as(
-                SF_COUNTY, "San Francisco County", "county.default"
-            ),
-        ),
+        "governed_counties": [
+            _governed_county("06", "075", "San Francisco", SF_COUNTY),
+        ],
     }
     values.update(overrides)
     return build_canonical_models(**values)
+
+
+def _governed_county(statefp: str, countyfp: str, name: str, ocdid: str) -> GovernedCounty:
+    return GovernedCounty(
+        division=_division(
+            layer="county",
+            geography_type="county",
+            geoid=f"{statefp}{countyfp}",
+            geoidfq=f"0500000US{statefp}{countyfp}",
+            name=name,
+            namelsad=f"{name} County",
+            state_fips=statefp,
+            place_fips=None,
+            lsad="06",
+            classfp="H6",
+            mtfcc="G4020",
+            funcstat="C",
+            geometry_source=_source(dataset="TIGER/Line Shapefiles, COUNTY"),
+        ),
+        validation=_verified_as(ocdid, f"{name} County", "county.default"),
+    )
 
 
 def test_a_city_that_governs_its_county_lists_both_levels() -> None:
@@ -688,19 +693,19 @@ def test_a_city_that_governs_its_county_lists_both_levels() -> None:
 def test_the_county_a_city_governs_points_at_the_citys_jurisdiction() -> None:
     models = _san_francisco_models()
 
-    assert models.county is not None
-    assert models.county.ocdid == SF_COUNTY
-    assert models.county.jurisdiction_id == models.jurisdiction.ocdid
-    assert models.county.identifiers.get("classfp", "census").value == "H6"
+    [county] = models.counties
+    assert county.ocdid == SF_COUNTY
+    assert county.jurisdiction_id == models.jurisdiction.ocdid
+    assert county.identifiers.get("classfp", "census").value == "H6"
     assert {
         source.dataset
-        for source in models.county.sourcing.sources_for("jurisdiction_id")
+        for source in county.sourcing.sources_for("jurisdiction_id")
     } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
     assert {
         source.dataset
         for source in models.jurisdiction.sourcing.sources_for("administrative_levels")
     } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
-    assert models.county.sourcing.uncited_sources() == []
+    assert county.sourcing.uncited_sources() == []
 
 
 def test_a_city_without_a_county_writes_no_county() -> None:
@@ -710,18 +715,91 @@ def test_a_city_without_a_county_writes_no_county() -> None:
         validation=_verified(),
     )
 
-    assert models.county is None
+    assert models.counties == []
 
 
 def test_the_county_a_city_governs_keeps_its_prior_created_at() -> None:
     first_written = datetime(2025, 3, 1, tzinfo=UTC)
-    prior = _san_francisco_models().county.model_copy(
+    prior = _san_francisco_models().counties[0].model_copy(
         update={"created_at": first_written}
     )
 
-    models = _san_francisco_models(prior_county=prior)
+    models = _san_francisco_models(prior_counties=[prior])
 
-    assert models.county.created_at == first_written
+    assert models.counties[0].created_at == first_written
+
+
+NYC_PLACE = "ocd-division/country:us/state:ny/place:new_york"
+NEW_YORK_COUNTY = "ocd-division/country:us/state:ny/county:new_york"
+BRONX = "ocd-division/country:us/state:ny/county:bronx"
+
+
+def _new_york_models() -> CanonicalModels:
+    return build_canonical_models(
+        government=_government(
+            census_government_id="166289",
+            name="CITY OF NEW YORK",
+            normalized_name="city of new york",
+            state_fips="36",
+            state="NY",
+            county_fips="061",
+            place_fips="51000",
+            county_name="NEW YORK",
+            website="https://www.nyc.gov/",
+        ),
+        resolved_division=_division(
+            geoid="3651000",
+            geoidfq="1600000US3651000",
+            name="New York",
+            namelsad="New York city",
+            state_fips="36",
+            place_fips="51000",
+            counties=DivisionCounties(
+                countyfp=["005", "061"],
+                countyfp_source=_source(dataset="Place by County Relationship File"),
+            ),
+        ),
+        validation=_verified_as(NYC_PLACE, "New York city", "municipality.default"),
+        governed_counties=[
+            _governed_county("36", "005", "Bronx", BRONX),
+            _governed_county("36", "061", "New York", NEW_YORK_COUNTY),
+        ],
+    )
+
+
+def test_a_city_governing_several_counties_points_each_at_its_jurisdiction() -> None:
+    models = _new_york_models()
+
+    assert [county.ocdid for county in models.counties] == [BRONX, NEW_YORK_COUNTY]
+    assert {county.jurisdiction_id for county in models.counties} == {
+        models.jurisdiction.ocdid
+    }
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.LOCALITY,
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+    ]
+
+
+def test_a_county_no_government_names_cites_the_place_link() -> None:
+    bronx, new_york = _new_york_models().counties
+
+    assert {
+        source.dataset for source in bronx.sourcing.sources_for("jurisdiction_id")
+    } == {
+        "Government Units Survey",
+        "TIGER/Line Shapefiles, COUNTY",
+        "Place by County Relationship File",
+    }
+    assert {
+        source.dataset for source in new_york.sourcing.sources_for("jurisdiction_id")
+    } == {"Government Units Survey", "TIGER/Line Shapefiles, COUNTY"}
+    assert bronx.sourcing.uncited_sources() == []
+
+
+def test_a_city_governing_several_counties_round_trips_through_validation() -> None:
+    models = _new_york_models()
+
+    assert validate_canonical_models(models) == models
 
 
 def test_the_county_a_city_governs_round_trips_through_validation() -> None:
@@ -779,7 +857,7 @@ def test_a_city_held_on_its_county_lists_the_county_level_then_locality() -> Non
     ]
     assert models.division.ocdid == DAVIDSON
     assert models.division.jurisdiction_id == models.jurisdiction.ocdid
-    assert models.county is None
+    assert models.counties == []
 
 
 def test_an_ordinary_county_government_lists_only_the_county_level() -> None:

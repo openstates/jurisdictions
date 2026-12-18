@@ -10,7 +10,7 @@ from src.normalize_government import (
 )
 from src.resolve_government import (
     ResolutionStatus,
-    resolve_governed_county,
+    resolve_governed_counties,
     resolve_government,
 )
 from src.sources import census_gus
@@ -1049,28 +1049,31 @@ def _county_tiger(**overrides) -> TigerRecord:
     return _tiger(**values)
 
 
-def _governed_county(government, records, governments):
-    return resolve_governed_county(
+def _governed_counties(government, records, governments, county_lookup=None):
+    return resolve_governed_counties(
         government,
         records,
         governments=governments,
         config=load_tiger_config(),
         tiger_source=_source(),
+        county_lookup=county_lookup,
     )
+
+
+def _geoids(counties) -> list[str]:
+    return [county.geoid for county in counties]
 
 
 def test_a_city_governs_the_consolidated_county_it_alone_names() -> None:
     san_francisco = _san_francisco()
 
-    result = _governed_county(san_francisco, [_county_tiger()], [san_francisco])
+    [county] = _governed_counties(san_francisco, [_county_tiger()], [san_francisco])
 
-    assert result.status is ResolutionStatus.RESOLVED
-    assert result.division is not None
-    assert result.division.geography_type == "county"
-    assert result.division.geoid == "06075"
-    assert result.division.classfp == "H6"
-    assert result.division.counties is not None
-    assert result.division.counties.countyfp == ["075"]
+    assert county.geography_type == "county"
+    assert county.geoid == "06075"
+    assert county.classfp == "H6"
+    assert county.counties is not None
+    assert county.counties.countyfp == ["075"]
 
 
 def test_a_city_governs_no_county_that_has_its_own_government() -> None:
@@ -1097,10 +1100,7 @@ def test_a_city_governs_no_county_that_has_its_own_government() -> None:
         namelsad="Echols County", statefp="13", countyfp="101",
     )
 
-    result = _governed_county(statenville, [county], [echols, statenville])
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
-    assert result.division is None
+    assert _governed_counties(statenville, [county], [echols, statenville]) == []
 
 
 def test_a_city_governs_no_ordinary_county() -> None:
@@ -1110,9 +1110,7 @@ def test_a_city_governs_no_ordinary_county() -> None:
         namelsad="Marin County", countyfp="041", classfp="H1", funcstat="A",
     )
 
-    result = _governed_county(sausalito, [marin], [sausalito])
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert _governed_counties(sausalito, [marin], [sausalito]) == []
 
 
 def test_no_city_governs_a_consolidated_county_that_several_cities_name() -> None:
@@ -1136,9 +1134,7 @@ def test_no_city_governs_a_consolidated_county_that_several_cities_name() -> Non
         namelsad="Duval County", statefp="12", countyfp="031",
     )
 
-    result = _governed_county(jacksonville, [duval], [jacksonville, neptune_beach])
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert _governed_counties(jacksonville, [duval], [jacksonville, neptune_beach]) == []
 
 
 def _wyandotte_governments(
@@ -1182,27 +1178,21 @@ def _wyandotte() -> TigerRecord:
 def test_the_consolidated_government_governs_a_county_that_several_cities_name() -> None:
     governments = _wyandotte_governments()
 
-    result = _governed_county(governments[0], [_wyandotte()], list(governments))
+    result = _governed_counties(governments[0], [_wyandotte()], list(governments))
 
-    assert result.status is ResolutionStatus.RESOLVED
-    assert result.division is not None
-    assert result.division.geoid == "20209"
+    assert _geoids(result) == ["20209"]
 
 
 def test_an_ordinary_city_does_not_govern_a_county_a_consolidated_government_names() -> None:
     governments = _wyandotte_governments()
 
-    result = _governed_county(governments[2], [_wyandotte()], list(governments))
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert _governed_counties(governments[2], [_wyandotte()], list(governments)) == []
 
 
 def test_no_city_governs_a_county_that_two_consolidated_governments_name() -> None:
     governments = _wyandotte_governments(edwardsville_code="CONSOLIDATED GOVERNMENT")
 
-    result = _governed_county(governments[0], [_wyandotte()], list(governments))
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert _governed_counties(governments[0], [_wyandotte()], list(governments)) == []
 
 
 def _nashville_governments() -> list[GovernmentRecord]:
@@ -1329,9 +1319,7 @@ def test_a_city_without_a_place_in_an_ordinary_county_is_not_found() -> None:
 def test_a_city_governs_no_consolidated_county_in_another_state() -> None:
     san_francisco = _san_francisco(state_fips="08")
 
-    result = _governed_county(san_francisco, [_county_tiger()], [san_francisco])
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    assert _governed_counties(san_francisco, [_county_tiger()], [san_francisco]) == []
 
 
 def _baltimore() -> GovernmentRecord:
@@ -1363,16 +1351,14 @@ def test_an_independent_city_governs_the_county_it_alone_names() -> None:
         classfp="H1", funcstat="A",
     )
 
-    result = _governed_county(
+    [county] = _governed_counties(
         baltimore, [baltimore_county, _baltimore_city_county()], [baltimore]
     )
 
-    assert result.status is ResolutionStatus.RESOLVED
-    assert result.division is not None
-    assert result.division.geoid == "24510"
-    assert result.division.classfp == "C7"
-    assert result.division.counties is not None
-    assert result.division.counties.countyfp == ["510"]
+    assert county.geoid == "24510"
+    assert county.classfp == "C7"
+    assert county.counties is not None
+    assert county.counties.countyfp == ["510"]
 
 
 def test_an_independent_city_with_a_county_government_governs_no_county() -> None:
@@ -1388,11 +1374,9 @@ def test_an_independent_city_with_a_county_government_governs_no_county() -> Non
         place_fips=None,
     )
 
-    result = _governed_county(
+    assert _governed_counties(
         baltimore, [_baltimore_city_county()], [baltimore, county_government]
-    )
-
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+    ) == []
 
 
 def test_only_a_municipal_government_governs_a_consolidated_county() -> None:
@@ -1403,6 +1387,113 @@ def test_only_a_municipal_government_governs_a_consolidated_county() -> None:
         government_subtype="4 - SPECIAL DISTRICT",
     )
 
-    result = _governed_county(district, [_county_tiger()], [district])
+    assert _governed_counties(district, [_county_tiger()], [district]) == []
 
-    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+NYC_COUNTIES = {
+    "005": "Bronx", "047": "Kings", "061": "New York", "081": "Queens", "085": "Richmond",
+}
+
+
+def _new_york_city() -> GovernmentRecord:
+    return _government(
+        census_government_id="166289",
+        name="CITY OF NEW YORK",
+        normalized_name="city of new york",
+        state_fips="36",
+        county_fips="061",
+        place_fips="51000",
+    )
+
+
+def _nyc_records(*, staten_island_class: str = "H6") -> list[TigerRecord]:
+    counties = [
+        _county_tiger(
+            geoid=f"36{code}", geoidfq=f"0500000US36{code}", name=name,
+            namelsad=f"{name} County", statefp="36", countyfp=code,
+            classfp=staten_island_class if code == "085" else "H6",
+        )
+        for code, name in NYC_COUNTIES.items()
+    ]
+    place = _tiger(
+        geoid="3651000", geoidfq="1600000US3651000", name="New York",
+        namelsad="New York city", statefp="36", placefp="51000",
+    )
+    return [*counties, place]
+
+
+def _nyc_lookup(**places: list[str]) -> CountyLookup:
+    links = {"3651000": sorted(NYC_COUNTIES)}
+    links.update(places)
+    return CountyLookup(
+        places=CountyLinks(
+            counties=links,
+            source=_county_source("Place by County Relationship File"),
+        )
+    )
+
+
+def test_a_city_governs_the_consolidated_counties_its_place_alone_lies_in() -> None:
+    new_york = _new_york_city()
+
+    result = _governed_counties(
+        new_york, _nyc_records(), [new_york], county_lookup=_nyc_lookup()
+    )
+
+    assert _geoids(result) == ["36005", "36047", "36061", "36081", "36085"]
+
+
+def test_a_city_governs_no_unlisted_county_without_the_place_links() -> None:
+    new_york = _new_york_city()
+
+    result = _governed_counties(new_york, _nyc_records(), [new_york])
+
+    assert _geoids(result) == ["36061"]
+
+
+def test_a_city_governs_no_unlisted_county_another_place_lies_in() -> None:
+    new_york = _new_york_city()
+    records = [
+        *_nyc_records(),
+        _tiger(
+            geoid="3699999", geoidfq="1600000US3699999", name="Elsewhere",
+            namelsad="Elsewhere village", statefp="36", placefp="99999",
+        ),
+    ]
+
+    result = _governed_counties(
+        new_york, records, [new_york], county_lookup=_nyc_lookup(**{"3699999": ["085"]})
+    )
+
+    assert _geoids(result) == ["36005", "36047", "36061", "36081"]
+
+
+def test_a_city_governs_no_ordinary_county_its_place_lies_in() -> None:
+    new_york = _new_york_city()
+
+    result = _governed_counties(
+        new_york,
+        _nyc_records(staten_island_class="H1"),
+        [new_york],
+        county_lookup=_nyc_lookup(),
+    )
+
+    assert _geoids(result) == ["36005", "36047", "36061", "36081"]
+
+
+def test_a_city_governs_no_county_another_government_names() -> None:
+    new_york = _new_york_city()
+    other = new_york.model_copy(
+        update={
+            "census_government_id": "999085",
+            "name": "VILLAGE OF ELSEWHERE",
+            "county_fips": "085",
+            "place_fips": "99999",
+        }
+    )
+
+    result = _governed_counties(
+        new_york, _nyc_records(), [new_york, other], county_lookup=_nyc_lookup()
+    )
+
+    assert "36085" not in _geoids(result)

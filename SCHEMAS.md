@@ -90,6 +90,12 @@ package's own:
   `place:san_francisco/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in
   `census.countyfp`.
+- **A city can govern several counties.** The Government Units listing names
+  one county per government. A city-governed county that no government
+  names is governed by the city whose place, by the Census place-by-county
+  file, is the only active incorporated place in it, and its link is also
+  cited to that file. New York City names New York County, and also governs
+  Bronx, Kings, Queens and Richmond counties.
 - **A consolidated government with no Census place is held on its county.**
   When the government that governs a county has no active Census place of
   its own, its Division is the county and its Jurisdiction is the county's:

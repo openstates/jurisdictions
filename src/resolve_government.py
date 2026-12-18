@@ -325,7 +325,49 @@ def _governs_city_governed_county(
     ]
 
 
-def resolve_governed_county(
+def _governs_unlisted_county(
+    government: GovernmentRecord,
+    county: TigerRecord,
+    governments: list[GovernmentRecord],
+    records: list[TigerRecord],
+    county_lookup: CountyLookup,
+) -> bool:
+    """Whether ``government`` governs a city-governed county no government names.
+
+    The Government Units listing names one county for each government, so a
+    city that spans several counties, such as New York City, names only one.
+    A city-governed county that no government names is governed by the city
+    whose place the Census place-by-county links put in it, when that is the
+    only active incorporated place there.
+    """
+    links = county_lookup.places
+    if (
+        links is None
+        or government.place_fips is None
+        or county.geography != "county"
+        or county.classfp not in CITY_GOVERNED_COUNTY_CLASS_CODES
+        or county.statefp != government.state_fips
+        or county.countyfp == government.county_fips
+    ):
+        return False
+    if any(
+        other.state_fips == county.statefp and other.county_fips == county.countyfp
+        for other in governments
+    ):
+        return False
+    places = [
+        record.placefp
+        for record in records
+        if record.geography == "place"
+        and record.statefp == county.statefp
+        and place_layer_key(record) == "place"
+        and (record.funcstat or "").upper() in _ACTIVE_GOVERNMENT_FUNCSTATS
+        and county.countyfp in links.counties_for(record.geoid)
+    ]
+    return places == [government.place_fips]
+
+
+def resolve_governed_counties(
     government: GovernmentRecord,
     records: Iterable[TigerRecord],
     *,
@@ -333,39 +375,34 @@ def resolve_governed_county(
     config: TigerConfig,
     tiger_source: Source,
     county_lookup: CountyLookup | None = None,
-) -> ResolutionResult:
-    """Resolve the county a municipal government governs, if any.
+) -> list[CensusDivisionRecord]:
+    """The counties a municipal government governs, sorted by GEOID.
 
-    The county is a consolidated city-county or an independent city.
-
+    Each is a consolidated city-county or an independent city.
     ``governments`` is the full Government Units listing for the state or
-    nation, used to confirm that the county has no government of its own and
-    that no other city names it. A county governed by a city is RESOLVED to its
-    TIGER county record; any other case is DIVISION_NOT_FOUND.
+    nation, used to confirm that a county has no government of its own and
+    that no other city governs it. ``county_lookup`` links places to the
+    counties they lie in; with it, a city also governs the city-governed
+    counties its place alone lies in that no government names.
     """
     if government.government_type is not GovernmentType.MUNICIPAL:
-        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
+        return []
 
+    lookup = county_lookup or CountyLookup()
+    records = list(records)
     listing = list(governments)
     matches = [
         record
         for record in records
         if _governs_city_governed_county(government, record, listing)
+        or _governs_unlisted_county(government, record, listing, records, lookup)
     ]
-    if len(matches) != 1:
-        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
-
-    division = _division(
-        matches[0],
-        config=config,
-        tiger_source=tiger_source,
-        county_lookup=county_lookup or CountyLookup(),
-    )
-    return ResolutionResult(
-        status=ResolutionStatus.RESOLVED,
-        division=division,
-        candidates=[division],
-    )
+    return [
+        _division(
+            record, config=config, tiger_source=tiger_source, county_lookup=lookup
+        )
+        for record in sorted(matches, key=lambda record: record.geoid)
+    ]
 
 
 def resolve_government(
@@ -386,7 +423,7 @@ def resolve_government(
     ``governments`` is the full Government Units listing. With it, a municipal
     government whose own place does not resolve, such as a consolidated city
     whose place code has no active TIGER place, resolves to the county it
-    governs (see ``resolve_governed_county``).
+    governs (see ``resolve_governed_counties``).
     """
 
     if government.government_type is GovernmentType.SPECIAL_DISTRICT:
