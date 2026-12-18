@@ -76,6 +76,18 @@ def test_normalize_record_preserves_authoritative_name_and_identifiers():
     assert normalized.source == source
 
 
+def test_normalize_record_keeps_the_political_code():
+    record = _record(
+        census_id="164911",
+        name="UNIFIED GOVERNMENT OF WYANDOTTE COUNTY AND KANSAS CITY",
+        political_code="UNIFIED GOVERNMENT",
+    )
+
+    normalized = normalize_record(record, source=_source())
+
+    assert normalized.political_code == "UNIFIED GOVERNMENT"
+
+
 @pytest.mark.parametrize(
     ("unit_type", "expected_type"),
     [

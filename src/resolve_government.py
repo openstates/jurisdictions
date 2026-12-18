@@ -23,6 +23,7 @@ from src.sources.census_tiger import (
     geometry_url as tiger_geometry_url,
 )
 from src.sources.county_links import CountyLookup
+from src.sources.government_units import CONSOLIDATED_POLITICAL_CODES
 
 
 class ResolutionStatus(str, Enum):
@@ -288,7 +289,9 @@ def _governs_city_governed_county(
     government, and a ``C7`` county equivalent is an independent city. The
     Government Units listing names each government's county by FIPS code; the
     city governs the county when the listing has no county government there
-    and this city is the only municipal government naming it.
+    and this city is the only municipal government naming it. When several
+    municipal governments name the county, the city governs it when it is the
+    only one whose political code marks a consolidated government.
     """
     if (
         county.geography != "county"
@@ -306,11 +309,20 @@ def _governs_city_governed_county(
     if any(other.government_type is GovernmentType.COUNTY for other in in_county):
         return False
     municipal = [
-        other.census_government_id
+        other
         for other in in_county
         if other.government_type is GovernmentType.MUNICIPAL
     ]
-    return municipal == [government.census_government_id]
+    if len(municipal) > 1:
+        municipal = [
+            other
+            for other in municipal
+            if (other.political_code or "").strip().upper()
+            in CONSOLIDATED_POLITICAL_CODES
+        ]
+    return [other.census_government_id for other in municipal] == [
+        government.census_government_id
+    ]
 
 
 def resolve_governed_county(

@@ -83,7 +83,9 @@ package's own:
   municipal government, and a county equivalent with class code `C7` is an
   independent city. When the Government Units listing has no county
   government for that county and exactly one municipal government names it,
-  the county's Division points at that city's Jurisdiction, and no county
+  or several do and exactly one of them has a consolidated government's
+  political code (such as `UNIFIED GOVERNMENT` or `CITY-PARISH`), the
+  county's Division points at that city's Jurisdiction, and no county
   Jurisdiction is written: `county:san_francisco` points at
   `place:san_francisco/government`, which lists `locality`,
   `administrativeArea2`. The city's Division must list the county in

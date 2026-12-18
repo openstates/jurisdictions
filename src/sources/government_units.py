@@ -87,6 +87,23 @@ KNOWN_COLUMNS = frozenset(
     )
 )
 
+# POLITICAL_CODE_DESCRIPTION values that mark a municipal government formed by
+# consolidating a city with its county. Ordinary municipal governments are
+# CITY, TOWN, VILLAGE, BOROUGH, MUNICIPALITY or CORPORATION.
+CONSOLIDATED_POLITICAL_CODES = frozenset(
+    {
+        "CITY AND BOROUGH",
+        "CITY AND COUNTY",
+        "CITY-PARISH",
+        "CONSOLIDATED GOVERNMENT",
+        "COUNTY",
+        "METRO GOVERNMENT",
+        "METROPOLITAN GOVERNMENT",
+        "UNIFIED GOVERNMENT",
+        "URBAN COUNTY GOVERNMENT",
+    }
+)
+
 _CENSUS_ID = re.compile(r"^\d{6}$")
 _STATE = re.compile(r"^[A-Z]{2}$")
 _FIPS_STATE = re.compile(r"^\d{2}$")

@@ -1141,6 +1141,70 @@ def test_no_city_governs_a_consolidated_county_that_several_cities_name() -> Non
     assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
 
 
+def _wyandotte_governments(
+    *, edwardsville_code: str = "CITY"
+) -> tuple[GovernmentRecord, GovernmentRecord, GovernmentRecord]:
+    kansas_city = _government(
+        census_government_id="164911",
+        name="UNIFIED GOVERNMENT OF WYANDOTTE COUNTY AND KANSAS CITY",
+        normalized_name="unified government of wyandotte county and kansas city",
+        political_code="UNIFIED GOVERNMENT",
+        state_fips="20",
+        county_fips="209",
+        place_fips="36000",
+    )
+    bonner_springs = kansas_city.model_copy(
+        update={
+            "census_government_id": "164910",
+            "name": "CITY OF BONNER SPRINGS",
+            "political_code": "CITY",
+            "place_fips": "07975",
+        }
+    )
+    edwardsville = kansas_city.model_copy(
+        update={
+            "census_government_id": "190251",
+            "name": "CITY OF EDWARDSVILLE",
+            "political_code": edwardsville_code,
+            "place_fips": "20000",
+        }
+    )
+    return kansas_city, bonner_springs, edwardsville
+
+
+def _wyandotte() -> TigerRecord:
+    return _county_tiger(
+        geoid="20209", geoidfq="0500000US20209", name="Wyandotte",
+        namelsad="Wyandotte County", statefp="20", countyfp="209",
+    )
+
+
+def test_the_consolidated_government_governs_a_county_that_several_cities_name() -> None:
+    governments = _wyandotte_governments()
+
+    result = _governed_county(governments[0], [_wyandotte()], list(governments))
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "20209"
+
+
+def test_an_ordinary_city_does_not_govern_a_county_a_consolidated_government_names() -> None:
+    governments = _wyandotte_governments()
+
+    result = _governed_county(governments[2], [_wyandotte()], list(governments))
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_no_city_governs_a_county_that_two_consolidated_governments_name() -> None:
+    governments = _wyandotte_governments(edwardsville_code="CONSOLIDATED GOVERNMENT")
+
+    result = _governed_county(governments[0], [_wyandotte()], list(governments))
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
 def test_a_city_governs_no_consolidated_county_in_another_state() -> None:
     san_francisco = _san_francisco(state_fips="08")
 

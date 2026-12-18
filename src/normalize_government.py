@@ -44,6 +44,7 @@ class GovernmentRecord(BaseModel):
 
     government_type: GovernmentType
     government_subtype: str | None = None
+    political_code: str | None = None
 
     state_fips: str
     county_fips: str | None = None
@@ -130,6 +131,7 @@ def normalize_record(
         normalized_name=normalize_name(record.name),
         government_type=government_type,
         government_subtype=government_subtype,
+        political_code=record.political_code,
         state_fips=record.fips_state,
         county_fips=record.fips_county,
         place_fips=record.fips_place,
