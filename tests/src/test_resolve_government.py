@@ -1300,6 +1300,128 @@ def test_a_consolidated_city_balance_holds_its_government_on_the_county() -> Non
     assert result.division.geoid == "18097"
 
 
+def _indianapolis_city() -> TigerRecord:
+    return _tiger(
+        layer="consolidated_city", geography="consolidated_city",
+        geoid="1836000", geoidfq="1700000US1836000", name="Indianapolis",
+        namelsad="Indianapolis city", statefp="18", placefp=None,
+        concityfp="36000", classfp="C3", mtfcc="G4120",
+    )
+
+
+def _indianapolis_consolidation(**overrides) -> Consolidations:
+    values = {
+        "county_geoid": "18097",
+        "census_government_id": "207957",
+        "consolidated_city_geoid": "1836000",
+        "name": "CITY OF INDIANAPOLIS",
+        "reason": "Marion County and the city of Indianapolis are one government.",
+        "source": {
+            "source_name": "U.S. Census Bureau",
+            "source_type": "human_researched",
+            "source_url": "https://www.census.gov/",
+            "dataset": "Individual State Descriptions: 2022 Census of Governments",
+            "retrieval_date": "2026-12-17",
+        },
+    }
+    values.update(overrides)
+    return Consolidations.model_validate({"consolidations": [values]})
+
+
+def _resolve_indianapolis(records, consolidations, county_lookup=None):
+    governments = _indianapolis_governments()
+    return resolve_government(
+        governments[0],
+        records,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+        consolidations=consolidations,
+        county_lookup=county_lookup,
+    )
+
+
+def test_a_listed_consolidated_city_holds_its_government() -> None:
+    consolidations = _indianapolis_consolidation()
+
+    result = _resolve_indianapolis(
+        [*_marion_records(), _indianapolis_city()], consolidations
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    division = result.division
+    assert division is not None
+    assert (division.geography_type, division.geoid) == ("consolidated_city", "1836000")
+    assert (division.concity_fips, division.place_fips) == ("36000", None)
+    assert division.classfp == "C3"
+    assert "Places_CouSub_ConCity_SubMCD/MapServer/3/" in division.geometry_url
+
+
+def test_a_listed_consolidated_city_lies_in_the_county_its_listing_names() -> None:
+    consolidations = _indianapolis_consolidation()
+    lookup = CountyLookup(
+        names=county_names_from_tiger(
+            _marion_records()[:1], source=_county_source("TIGER/Line Shapefiles, COUNTY")
+        )
+    )
+
+    result = _resolve_indianapolis(
+        [*_marion_records(), _indianapolis_city()], consolidations, lookup
+    )
+
+    assert result.division is not None
+    counties = result.division.counties
+    assert counties is not None
+    assert (counties.countyfp, counties.names) == (["097"], ["Marion"])
+    assert counties.countyfp_source == consolidations.consolidations[0].source
+
+
+def test_an_unlisted_consolidated_city_holds_no_government() -> None:
+    result = _resolve_indianapolis(
+        [*_marion_records(), _indianapolis_city()], Consolidations()
+    )
+
+    assert result.division is not None
+    assert result.division.geoid == "18097"
+
+
+def test_a_listed_consolidated_city_missing_from_tiger_is_not_found() -> None:
+    result = _resolve_indianapolis(_marion_records(), _indianapolis_consolidation())
+
+    assert result.status is ResolutionStatus.DIVISION_NOT_FOUND
+
+
+def test_a_consolidated_city_listed_for_another_government_is_not_its_division() -> None:
+    governments = _indianapolis_governments()
+
+    result = resolve_government(
+        governments[1],
+        [*_marion_records(), _indianapolis_city()],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=governments,
+        consolidations=_indianapolis_consolidation(),
+    )
+
+    assert result.division is not None
+    assert result.division.geoid == "1804204"
+
+
+def test_a_government_on_its_consolidated_city_governs_its_county() -> None:
+    governments = _indianapolis_governments()
+
+    result = resolve_governed_counties(
+        governments[0],
+        [*_marion_records(), _indianapolis_city()],
+        governments=governments,
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        consolidations=_indianapolis_consolidation(),
+    )
+
+    assert _geoids(result) == ["18097"]
+
+
 def _wyandotte_governments(
     *, edwardsville_code: str = "CITY"
 ) -> tuple[GovernmentRecord, GovernmentRecord, GovernmentRecord]:

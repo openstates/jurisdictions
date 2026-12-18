@@ -17,13 +17,15 @@ geography's parents and itself:
 | County | 5 | `06041` | Marin |
 | County subdivision | 10 | `0604193140` | Southeast Marin |
 | Place | 7 | `0670364` | Sausalito |
+| Consolidated city | 7 | `1836000` | Indianapolis city |
 | Elementary school district | 7 | `0636000` | Sausalito Elementary School District |
 | Secondary school district | 7 | `0638790` | Tamalpais Union High School District |
 | Unified school district | 7 | `4808940` | Austin Independent School District |
 
-Because a place and a school district both use a 7-digit GEOID, the same
-GEOID value can name two different geographies. **GEOID is not unique on
-its own.**
+Because a place, a consolidated city and a school district all use a 7-digit
+GEOID, the same GEOID value can name two different geographies. **GEOID is
+not unique on its own.** A consolidated city's code, `census.concityfp`
+(TIGER column CONCTYFP), is a FIPS place code.
 
 A **GEOIDFQ** (fully qualified GEOID) adds a prefix that names the summary
 level, which makes it unique across all layers:
@@ -46,6 +48,7 @@ GEOIDFQ = <summary level: 3 digits> <geographic variant: 2> <geographic componen
 | `050` | County | `0500000US06041` |
 | `060` | County subdivision | `0600000US0604193140` |
 | `160` | Place | `1600000US0670364` |
+| `170` | Consolidated city | `1700000US1836000` |
 | `950` | Elementary school district | `9500000US0636000` |
 | `960` | Secondary school district | `9600000US0638790` |
 | `970` | Unified school district | `9700000US4808940` |

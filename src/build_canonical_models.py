@@ -118,6 +118,7 @@ def _division_identifiers(
         *(("census", "county_names", name) for name in (counties.names if counties else [])),
         ("census", "placefp", division.place_fips),
         ("census", "cousubfp", division.cousub_fips),
+        ("census", "concityfp", division.concity_fips),
         ("nces", "lea", division.lea),
         ("census", "lsad", division.lsad),
         ("census", "classfp", division.classfp),

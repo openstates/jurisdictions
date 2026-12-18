@@ -1,0 +1,12 @@
+{
+  "dataset": "TIGER/Line Shapefiles, CONCITY (attribute tables of tl_2025_09_concity, tl_2025_13_concity, tl_2025_18_concity, tl_2025_20_concity, tl_2025_21_concity, tl_2025_30_concity, tl_2025_47_concity)",
+  "filename": "tl_2025_concity.csv",
+  "publication_date": "2025-09-22T23:46:05+00:00",
+  "release": "2025",
+  "retrieved_at": "2026-12-18T04:27:23+00:00",
+  "sha256": "0e070f84ff1d223e5dcd8f7b8ed216687b93071118691956a60c34017cb99e50",
+  "size_bytes": 1317,
+  "source": "tiger",
+  "source_name": "Census TIGER/Line",
+  "url": "https://www2.census.gov/geo/tiger/TIGER2025/CONCITY/"
+}

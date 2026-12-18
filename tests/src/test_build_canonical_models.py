@@ -825,6 +825,81 @@ def test_the_county_a_city_governs_round_trips_through_validation() -> None:
     assert validate_canonical_models(models) == models
 
 
+INDIANAPOLIS = "ocd-division/country:us/state:in/place:indianapolis"
+MARION = "ocd-division/country:us/state:in/county:marion"
+
+
+def _indianapolis_models() -> CanonicalModels:
+    publication = _source(dataset="Individual State Descriptions: 2022 Census of Governments")
+    return build_canonical_models(
+        government=_government(
+            census_government_id="207957",
+            name="CITY OF INDIANAPOLIS",
+            normalized_name="city of indianapolis",
+            state_fips="18",
+            state="IN",
+            county_fips="097",
+            place_fips="36003",
+            county_name="MARION",
+            website="https://www.indy.gov/",
+        ),
+        resolved_division=_division(
+            layer="consolidated_city",
+            geography_type="consolidated_city",
+            geoid="1836000",
+            geoidfq="1700000US1836000",
+            name="Indianapolis",
+            namelsad="Indianapolis city",
+            state_fips="18",
+            place_fips=None,
+            concity_fips="36000",
+            classfp="C3",
+            mtfcc="G4120",
+            geometry_source=_source(dataset="TIGER/Line Shapefiles, CONCITY"),
+            counties=DivisionCounties(countyfp=["097"], countyfp_source=publication),
+        ),
+        validation=_verified_as(INDIANAPOLIS, "Indianapolis", "municipality.default"),
+        governed_counties=[
+            _governed_county("18", "097", "Marion", MARION).model_copy(
+                update={"sources": [publication]}
+            ),
+        ],
+    )
+
+
+def test_a_city_on_its_consolidated_city_governs_its_county() -> None:
+    models = _indianapolis_models()
+
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:in/place:indianapolis/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.LOCALITY,
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+    ]
+    [marion] = models.counties
+    assert marion.ocdid == MARION
+    assert marion.jurisdiction_id == models.jurisdiction.ocdid
+
+
+def test_a_consolidated_city_lists_its_code_and_its_county() -> None:
+    division = _indianapolis_models().division
+
+    assert division.identifiers.get("concityfp", "census").value == "36000"
+    assert division.identifiers.get("placefp", "census") is None
+    assert division.identifiers.get("countyfp", "census").value == "097"
+    assert {
+        source.dataset
+        for source in division.sourcing.sources_for("identifiers.census.countyfp")
+    } == {"Individual State Descriptions: 2022 Census of Governments"}
+
+
+def test_a_city_on_its_consolidated_city_round_trips_through_validation() -> None:
+    models = _indianapolis_models()
+
+    assert validate_canonical_models(models) == models
+
+
 DAVIDSON = "ocd-division/country:us/state:tn/county:davidson"
 
 

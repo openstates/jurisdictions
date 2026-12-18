@@ -4,21 +4,49 @@
 # municipal government. When several municipal governments in the Government
 # Units listing name such a county, the pipeline takes the one whose political
 # code marks a consolidated government, or whose place is a consolidated
-# city's balance (class C8). Add an entry here only for a county where neither
-# code identifies the governing government, citing the government publication
-# that records the consolidation.
+# city's balance (class C8). Add an entry here, citing the government
+# publication that records the consolidation, for a county where neither
+# code identifies the governing government, or for a government held on its
+# TIGER consolidated city: the listing gives such a government its balance's
+# place code, and no Census file links that code to the consolidated city.
 #
 # Fields:
-#   county_geoid          the county's state and county FIPS code
-#   census_government_id  the governing government's Government Units id
-#                         (CENSUS_ID_PID6)
-#   name                  the government's name in the Government Units listing
-#   reason                what the publication says
-#   source                the publication, as a Source: source_name, source_type,
-#                         source_url, source_description, dataset, release,
-#                         publication_date, retrieval_date
+#   county_geoid             the county's state and county FIPS code
+#   census_government_id     the governing government's Government Units id
+#                            (CENSUS_ID_PID6)
+#   consolidated_city_geoid  optional: the TIGER consolidated city (state FIPS
+#                            code and CONCTYFP) the government is held on
+#   name                     the government's name in the Government Units
+#                            listing
+#   reason                   what the publication says
+#   source                   the publication, as a Source: source_name,
+#                            source_type, source_url, source_description,
+#                            dataset, release, publication_date, retrieval_date
 
 consolidations:
+  - county_geoid: "18097"
+    census_government_id: "207957"
+    consolidated_city_geoid: "1836000"
+    name: CITY OF INDIANAPOLIS
+    reason: >-
+      Marion County and the city of Indianapolis are consolidated to operate
+      as one government, designated under the city of Indianapolis and
+      counted as a municipal government. The listing gives it the place code
+      of Indianapolis city (balance), 36003; TIGER's consolidated city
+      Indianapolis city is 1836000.
+    source:
+      source_name: U.S. Census Bureau
+      source_type: human_researched
+      source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
+      source_description: >-
+        Indiana, County Governments (page 97), and Appendix A, County-Type
+        Areas Without County Government (page A-1): "Marion County
+        (Indianapolis city)".
+      dataset: "Individual State Descriptions: 2022 Census of Governments"
+      release: "2022"
+      publication_date: 2024-04-30
+      retrieval_date: 2026-12-17
+
   - county_geoid: "12031"
     census_government_id: "101942"
     name: CITY OF JACKSONVILLE

@@ -279,6 +279,34 @@ def test_a_consolidated_government_held_on_its_county_takes_the_county_id():
     assert candidate.rule == "municipality.consolidated_county"
 
 
+def test_a_government_held_on_its_consolidated_city_takes_a_place_id():
+    candidate = generate_candidate(
+        _government(
+            census_government_id="207957",
+            name="CITY OF INDIANAPOLIS",
+            normalized_name="city of indianapolis",
+            state_fips="18",
+            state="IN",
+            county_fips="097",
+            place_fips="36003",
+        ),
+        _division(
+            layer="consolidated_city",
+            geography_type="consolidated_city",
+            geoid="1836000",
+            geoidfq="1700000US1836000",
+            name="Indianapolis",
+            namelsad="Indianapolis city",
+            state_fips="18",
+            place_fips=None,
+            concity_fips="36000",
+        ),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:in/place:indianapolis"
+    assert candidate.rule == "municipality.default"
+
+
 def test_municipal_candidate_uses_resolved_division_name():
     government = _government(
         name="CITY OF SAUSALITO",

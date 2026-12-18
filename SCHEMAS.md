@@ -106,6 +106,17 @@ package's own:
   the Metropolitan Government of Nashville-Davidson County is
   `county:davidson/government`, listing `administrativeArea2`, then
   `locality`. Open Civic Data advises the county ID for these governments.
+- **A consolidated government can be held on its consolidated city.** A
+  Census consolidated city (TIGER `CONCITY`) is the incorporated place whose
+  government is consolidated with its county's. When
+  `config/consolidated_governments.yaml` holds a government on one, its
+  Division is the consolidated city, its OCD ID is the place ID, and it lists
+  the county the entry names in `census.countyfp`, cited to the publication
+  the entry cites, and its own code in `census.concityfp`. Indianapolis is
+  `place:indianapolis/government`, listing `locality`, then
+  `administrativeArea2`, and `county:marion` points at it. The Government
+  Units listing gives Indianapolis its balance's place code, 36003, which no
+  Census file links to the consolidated city, 1836000.
 - **An independent city's county Division is `county:<name>_city`** when
   another county in its state has the same name, and `county:<name>`
   otherwise, as in Open Civic Data: `county:baltimore_city` beside Baltimore

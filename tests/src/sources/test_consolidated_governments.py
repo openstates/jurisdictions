@@ -40,6 +40,49 @@ def test_the_config_names_jacksonville_for_duval_county() -> None:
     )
 
 
+def test_the_config_holds_indianapolis_on_its_consolidated_city() -> None:
+    consolidations = load_consolidations()
+
+    indianapolis = consolidations.government_for("18097")
+
+    assert indianapolis is not None
+    assert indianapolis.census_government_id == "207957"
+    assert indianapolis.consolidated_city_geoid == "1836000"
+    assert consolidations.consolidated_city_of("207957") == indianapolis
+
+
+def test_jacksonville_is_held_on_its_own_place() -> None:
+    consolidations = load_consolidations()
+
+    assert consolidations.consolidated_city_of("101942") is None
+
+
+def test_a_consolidated_city_lies_in_its_county_state() -> None:
+    with pytest.raises(ValidationError, match="1836000"):
+        Consolidations.model_validate(
+            {"consolidations": [_entry(consolidated_city_geoid="1836000")]}
+        )
+
+
+def test_a_consolidated_city_geoid_is_a_place_geoid() -> None:
+    with pytest.raises(ValidationError):
+        Consolidations.model_validate(
+            {"consolidations": [_entry(consolidated_city_geoid="1235000X")]}
+        )
+
+
+def test_a_government_names_one_consolidated_city() -> None:
+    with pytest.raises(ValidationError, match="101942"):
+        Consolidations.model_validate(
+            {
+                "consolidations": [
+                    _entry(consolidated_city_geoid="1235000"),
+                    _entry(county_geoid="12089", consolidated_city_geoid="1235001"),
+                ]
+            }
+        )
+
+
 def test_a_county_without_an_entry_has_no_government() -> None:
     assert load_consolidations().government_for("06075") is None
 

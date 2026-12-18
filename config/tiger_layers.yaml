@@ -59,6 +59,20 @@ layers:
       service: Places_CouSub_ConCity_SubMCD
       layer: 5
 
+  # A consolidated city: an incorporated place whose government is
+  # consolidated with its county's, published only for the states that
+  # have one. Its code (CONCTYFP) is a FIPS place code.
+  consolidated_city:
+    geography: consolidated_city
+    geoid_length: 7
+    tiger_line:
+      directory: CONCITY
+      filename: "tl_{year}_{state}_concity.zip"
+      scope: state
+    tigerweb:
+      service: Places_CouSub_ConCity_SubMCD
+      layer: 3
+
   county_subdivision:
     geography: county_subdivision
     geoid_length: 10

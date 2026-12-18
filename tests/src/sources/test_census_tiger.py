@@ -52,8 +52,9 @@ class TestConfig:
     def test_default_config_path_is_the_repo_file(self):
         assert DEFAULT_CONFIG_PATH == Path("config/tiger_layers.yaml").resolve()
 
-    def test_five_geographies(self, config):
+    def test_six_geographies(self, config):
         assert config.geographies() == [
+            "consolidated_city",
             "county",
             "county_subdivision",
             "place",
@@ -68,6 +69,13 @@ class TestConfig:
             ("county", "county", "State_County", 1, 5),
             ("place", "place", "Places_CouSub_ConCity_SubMCD", 4, 7),
             ("census_designated_place", "place", "Places_CouSub_ConCity_SubMCD", 5, 7),
+            (
+                "consolidated_city",
+                "consolidated_city",
+                "Places_CouSub_ConCity_SubMCD",
+                3,
+                7,
+            ),
             (
                 "county_subdivision",
                 "county_subdivision",
@@ -119,6 +127,7 @@ class TestTigerLineNaming:
         [
             ("place", "PLACE/tl_2025_06_place.zip"),
             ("census_designated_place", "PLACE/tl_2025_06_place.zip"),
+            ("consolidated_city", "CONCITY/tl_2025_06_concity.zip"),
             ("county_subdivision", "COUSUB/tl_2025_06_cousub.zip"),
             ("school_district_unified", "UNSD/tl_2025_06_unsd.zip"),
             ("school_district_secondary", "SCSD/tl_2025_06_scsd.zip"),
@@ -172,6 +181,11 @@ class TestTigerWebUrls:
                 "place",
                 "4805000",
                 "Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D'4805000'",
+            ),
+            (
+                "consolidated_city",
+                "1836000",
+                "Places_CouSub_ConCity_SubMCD/MapServer/3/query?where=GEOID%3D'1836000'",
             ),
             (
                 "county_subdivision",
@@ -241,6 +255,20 @@ class TestFixtures:
             ),
             ("tl_2025_elsd.csv", "school_district_elementary", ["0636000"]),
             ("tl_2025_scsd.csv", "school_district_secondary", ["0638790"]),
+            (
+                "tl_2025_concity.csv",
+                "consolidated_city",
+                [
+                    "0947500",
+                    "1303436",
+                    "1304200",
+                    "1836000",
+                    "2028410",
+                    "2148003",
+                    "3011390",
+                    "4752004",
+                ],
+            ),
         ],
     )
     def test_each_layer_parses_offline(self, config, file, key, geoids):
@@ -270,6 +298,29 @@ class TestFixtures:
         assert place_layer_key(marin_city) == "census_designated_place"
         assert geometry_url(config, marin_city) == MARIN_CITY_URL
         assert records["4805000"].placefp == "05000"
+
+    def test_consolidated_city_records(self, config):
+        result = parse_csv_snapshot(
+            load_snapshot(FIXTURES / "tl_2025_concity.csv"), config, "consolidated_city"
+        )
+        indianapolis = {r.geoid: r for r in result.records}["1836000"]
+        assert (indianapolis.name, indianapolis.namelsad) == (
+            "Indianapolis",
+            "Indianapolis city",
+        )
+        assert (indianapolis.statefp, indianapolis.concityfp) == ("18", "36000")
+        assert indianapolis.placefp is None
+        assert (indianapolis.classfp, indianapolis.funcstat, indianapolis.mtfcc) == (
+            "C3",
+            "A",
+            "G4120",
+        )
+        assert indianapolis.attributes["CONCTYNS"] == "02395423"
+        assert place_layer_key(indianapolis) == "consolidated_city"
+        assert geometry_url(config, indianapolis).endswith(
+            "Places_CouSub_ConCity_SubMCD/MapServer/3/"
+            "query?where=GEOID%3D'1836000'&outFields=*&outSR=4326&f=geojson"
+        )
 
     def test_school_records_carry_lea(self, config):
         result = parse_csv_snapshot(

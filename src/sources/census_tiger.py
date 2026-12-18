@@ -231,6 +231,7 @@ class TigerRecord:
     countyfp: str | None = None
     placefp: str | None = None
     cousubfp: str | None = None
+    concityfp: str | None = None
     lea: str | None = None
     lsad: str | None = None
     classfp: str | None = None
@@ -264,6 +265,7 @@ NAMED_COLUMNS = frozenset(
         "COUNTYFP",
         "PLACEFP",
         "COUSUBFP",
+        "CONCTYFP",
         "LSAD",
         "CLASSFP",
         "FUNCSTAT",
@@ -303,6 +305,7 @@ def parse_row(
     countyfp = _code(cells.get("COUNTYFP", ""), _COUNTYFP, "COUNTYFP", problems)
     placefp = _code(cells.get("PLACEFP", ""), _FIVE_DIGITS, "PLACEFP", problems)
     cousubfp = _code(cells.get("COUSUBFP", ""), _FIVE_DIGITS, "COUSUBFP", problems)
+    concityfp = _code(cells.get("CONCTYFP", ""), _FIVE_DIGITS, "CONCTYFP", problems)
     lea = None
     for column in LEA_COLUMNS:
         if cells.get(column):
@@ -322,6 +325,7 @@ def parse_row(
         countyfp=countyfp,
         placefp=placefp,
         cousubfp=cousubfp,
+        concityfp=concityfp,
         lea=lea,
         lsad=cells.get("LSAD") or None,
         classfp=cells.get("CLASSFP") or None,

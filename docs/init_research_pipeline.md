@@ -29,10 +29,15 @@ consolidated county, the pipeline takes the one Census marks as consolidated,
 by political code or by a consolidated city's balance place.
 `config/consolidated_governments.yaml` names the governing government of a
 county where neither code does, by county GEOID and Government Units id, and
-cites the government publication that records the consolidation. Duval County
-and the City of Jacksonville are the one entry, cited to the Census Bureau's
-Individual State Descriptions: 2022 Census of Governments. The model and loader
-are in `src/sources/consolidated_governments.py`.
+cites the government publication that records the consolidation. An entry
+can also hold its government on a TIGER consolidated city, by that city's
+GEOID: the Government Units listing gives such a government its balance's
+place code, which no Census file links to the consolidated city. The entries
+are Duval County and the City of Jacksonville, and Marion County and the City
+of Indianapolis, held on the consolidated city Indianapolis city (1836000).
+Both are cited to the Census Bureau's Individual State Descriptions: 2022
+Census of Governments. The model and loader are in
+`src/sources/consolidated_governments.py`.
 
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)

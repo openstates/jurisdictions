@@ -23,7 +23,7 @@ from src.sources.census_tiger import (
 from src.sources.census_tiger import (
     geometry_url as tiger_geometry_url,
 )
-from src.sources.consolidated_governments import Consolidations
+from src.sources.consolidated_governments import Consolidation, Consolidations
 from src.sources.county_links import CountyLookup
 from src.sources.government_units import CONSOLIDATED_POLITICAL_CODES
 
@@ -68,6 +68,7 @@ class CensusDivisionRecord(BaseModel):
     counties: DivisionCounties | None = None
     place_fips: str | None = None
     cousub_fips: str | None = None
+    concity_fips: str | None = None
     lea: str | None = None
 
     lsad: str | None = None
@@ -234,13 +235,18 @@ def _counties(
 
     if not codes or source is None:
         return None
+    return _named_counties(record.statefp, codes, source, county_lookup)
 
+
+def _named_counties(
+    state_fips: str, codes: list[str], source: Source, county_lookup: CountyLookup
+) -> DivisionCounties:
     names: list[str] = []
     if county_lookup.names is not None:
         names = [
             name
             for code in codes
-            if (name := county_lookup.names.name_for(record.statefp, code))
+            if (name := county_lookup.names.name_for(state_fips, code))
         ]
     return DivisionCounties(
         countyfp=codes,
@@ -256,6 +262,7 @@ def _division(
     config: TigerConfig,
     tiger_source: Source,
     county_lookup: CountyLookup,
+    counties: DivisionCounties | None = None,
 ) -> CensusDivisionRecord:
     return CensusDivisionRecord(
         layer=record.layer,
@@ -265,11 +272,11 @@ def _division(
         name=record.name,
         namelsad=record.namelsad,
         state_fips=record.statefp,
-        counties=_counties(
-            record, tiger_source=tiger_source, county_lookup=county_lookup
-        ),
+        counties=counties
+        or _counties(record, tiger_source=tiger_source, county_lookup=county_lookup),
         place_fips=record.placefp,
         cousub_fips=record.cousubfp,
+        concity_fips=record.concityfp,
         lea=record.lea,
         lsad=record.lsad,
         classfp=record.classfp,
@@ -464,12 +471,34 @@ def resolve_government(
     whose place code has no active TIGER place, resolves to the county it
     governs (see ``resolve_governed_counties``, which also describes
     ``consolidations``).
+
+    A municipal government that ``consolidations`` holds on a TIGER
+    consolidated city resolves to that consolidated city, which lies in the
+    county the consolidation names, and to nothing else.
     """
 
     if government.government_type is GovernmentType.SPECIAL_DISTRICT:
         return ResolutionResult(status=ResolutionStatus.NO_GEOGRAPHY)
 
     records = list(records)
+    lookup = county_lookup or CountyLookup()
+    listed_city = (
+        (consolidations or Consolidations()).consolidated_city_of(
+            government.census_government_id
+        )
+        if government.government_type is GovernmentType.MUNICIPAL
+        else None
+    )
+    if listed_city is not None:
+        return _resolve_consolidated_city(
+            government,
+            records,
+            listed_city,
+            config=config,
+            tiger_source=tiger_source,
+            county_lookup=lookup,
+        )
+
     matches = _candidate_records(
         government,
         records,
@@ -488,18 +517,52 @@ def resolve_government(
             if _governs_city_governed_county(government, record, listing, signals)
         ]
 
-    if not matches:
-        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
+    return _result(
+        [
+            _division(
+                record,
+                config=config,
+                tiger_source=tiger_source,
+                county_lookup=lookup,
+            )
+            for record in matches
+        ]
+    )
 
-    candidates = [
-        _division(
-            record,
-            config=config,
-            tiger_source=tiger_source,
-            county_lookup=county_lookup or CountyLookup(),
-        )
-        for record in matches
-    ]
+
+def _resolve_consolidated_city(
+    government: GovernmentRecord,
+    records: list[TigerRecord],
+    consolidation: Consolidation,
+    *,
+    config: TigerConfig,
+    tiger_source: Source,
+    county_lookup: CountyLookup,
+) -> ResolutionResult:
+    county_geoid = consolidation.county_geoid
+    counties = _named_counties(
+        county_geoid[:2], [county_geoid[2:]], consolidation.source, county_lookup
+    )
+    return _result(
+        [
+            _division(
+                record,
+                config=config,
+                tiger_source=tiger_source,
+                county_lookup=county_lookup,
+                counties=counties,
+            )
+            for record in records
+            if record.geography == "consolidated_city"
+            and record.statefp == government.state_fips
+            and record.geoid == consolidation.consolidated_city_geoid
+        ]
+    )
+
+
+def _result(candidates: list[CensusDivisionRecord]) -> ResolutionResult:
+    if not candidates:
+        return ResolutionResult(status=ResolutionStatus.DIVISION_NOT_FOUND)
 
     if len(candidates) > 1:
         return ResolutionResult(
