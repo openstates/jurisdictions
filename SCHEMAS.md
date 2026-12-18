@@ -76,7 +76,8 @@ package's own:
   that governs its OCD ID (`locality` for a city government). A school
   system or special-purpose district takes the level of the governing unit
   its OCD ID sits in, never `special`: the Marin City Community Services
-  District is at `locality`, from `cdp:marin_city`.
+  District is at `locality`, from `cdp:marin_city`. The levels are listed in
+  [Administrative levels](schemas/docs/administrative_levels.md).
 - **A city that governs its county lists `administrativeArea2` second.** A
   county with Census class code `H6` has its government functions in a
   municipal government. When the Government Units listing has no county

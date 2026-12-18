@@ -99,7 +99,7 @@ Only the fields a record cannot do without are required: here, the `name` and an
 - **Mapping hooks**, `from_app` and `to_app`, are placeholders on every record and on every `Post`, `Vote`, and `LegislativeSession`. Subclass a model and override them with the mapping between your data and the model.
 - **The guide**, [How to use this package](docs/how_to_use_this_package.md), covers the interoperability fields, mapping your own data (with Popolo and app-specific examples), relationships between governments, schema.org alignment, and making the models stricter.
 
-[How the models relate](docs/model_relationships.md) maps the models and the fields that link them, and each field is described in its model's field descriptions. Mappings to Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, and schema.org are in [docs/schema_alignment/](docs/schema_alignment/).
+[How the models relate](docs/model_relationships.md) maps the models and the fields that link them, [Administrative levels](docs/administrative_levels.md) lists the levels a Jurisdiction can be at, and each field is described in its model's field descriptions. Mappings to Open Civic Data, Popolo, Open States, CivicPatch, NIST, Google Civic Information, and schema.org are in [docs/schema_alignment/](docs/schema_alignment/).
 
 ## Run the tests
 

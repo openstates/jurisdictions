@@ -39,19 +39,9 @@ governing Jurisdiction to find every government over the address
 
 ## Administrative levels
 
-| API `levels` value | `AdministrativeLevel` | Governing unit | Typical OCD segment types |
-|---|---|---|---|
-| `international` | `INTERNATIONAL` | No | |
-| `country` | `COUNTRY` | Yes | `country` |
-| `administrativeArea1` | `ADMINISTRATIVE_AREA_1` | Yes | `state`, `territory`, `district` (D.C., directly under the country) |
-| `regional` | `REGIONAL` | Yes | `regional` |
-| `administrativeArea2` | `ADMINISTRATIVE_AREA_2` | Yes | `county`, `parish`, `borough`, `census_area`, `municipio` |
-| `locality` | `LOCALITY` | Yes | `place`, `cdp`, `subdivision`, `municipality`, `anc` |
-| `subLocality1` | `SUB_LOCALITY_1` | No | `ward`, `council_district`, `commissioner_district`, `executive_district` |
-| `subLocality2` | `SUB_LOCALITY_2` | No | `precinct` |
-| `special` | `SPECIAL` | No | Legislative, judicial, school, and special-purpose districts (`cd`, `sldu`, `sldl`, `school_district`, `water`, ...) |
-
-The segment-to-level map is `US_SEGMENT_LEVELS`.
+Each API `levels` value is an `AdministrativeLevel`, written as the same
+token. The levels, and the OCD segment types at each, are listed in
+[Administrative levels](../administrative_levels.md).
 
 | | API | Here |
 |---|---|---|
@@ -59,11 +49,6 @@ The segment-to-level map is `US_SEGMENT_LEVELS`.
 | How many | One or more per office | Zero or more per Jurisdiction, each listed once. The first is the level of the unit the Jurisdiction's OCD ID names; a consolidated city-county lists `locality`, then `administrativeArea2`. |
 | Order | Unordered | Ordered by depth (`country` = 1), so levels can be compared and Posts ordered from the broadest government to the narrowest. `special` sorts last because it lies across the hierarchy rather than below it. |
 | Governing unit | Not present | Each level records whether a Division at that level can have a government of its own (`is_governing_unit`). |
-
-`administrative_levels` is optional, and the package does not fill it from the
-OCD ID. To find the level for an OCD ID, look up the type of its deepest
-governing segment in `US_SEGMENT_LEVELS`: a city ward's government is at
-`locality`, and a county council district's at `administrativeArea2`.
 
 ## Model-by-model mapping
 
