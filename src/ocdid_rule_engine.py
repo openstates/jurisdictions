@@ -153,6 +153,30 @@ def _state_candidate(
     )
 
 
+class _CountySegment(BaseModel):
+    """The county segment of a candidate and how it departs from ``county:``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    segment: str
+    transformations: tuple[str, ...] = ()
+    exception: OCDIDException | None = None
+
+
+def _county_segment(government: GovernmentRecord, county: str) -> _CountySegment:
+    # Open Civic Data names every Louisiana county equivalent ``parish:<name>``.
+    if government.state.strip().upper() == "LA":
+        return _CountySegment(
+            segment=f"parish:{county}",
+            transformations=("county_segment.to_parish",),
+            exception=OCDIDException(
+                name="louisiana.parish_segment",
+                category=ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE,
+            ),
+        )
+    return _CountySegment(segment=f"county:{county}")
+
+
 def _county_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
@@ -164,10 +188,11 @@ def _county_candidate(
     if not county:
         raise ValueError("resolved county name is required for OCDID generation")
 
+    segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
         _state_segment(government),
-        f"county:{county}",
+        segment.segment,
     )
     return _division_candidate(
         hierarchy=hierarchy,
@@ -175,7 +200,9 @@ def _county_candidate(
         transformations=(
             "state_code.lower",
             "division_name.slug",
+            *segment.transformations,
         ),
+        exception=segment.exception,
     )
 
 
@@ -273,10 +300,11 @@ def _mcd_candidate(
 
     # Census geography is a county subdivision, but existing U.S. civic OCD
     # identifiers represent functioning towns/townships as place segments.
+    segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
         _state_segment(government),
-        f"county:{county}",
+        segment.segment,
         f"place:{place}",
     )
     return _division_candidate(
@@ -286,7 +314,9 @@ def _mcd_candidate(
             "state_code.lower",
             "county_name.slug",
             "division_name.slug",
+            *segment.transformations,
         ),
+        exception=segment.exception,
     )
 
 
@@ -305,10 +335,11 @@ def _school_candidate(
         )
 
     # Open Civic Data files a school district under the county of its government.
+    segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
         _state_segment(government),
-        f"county:{county}",
+        segment.segment,
         f"school_district:{school}",
     )
     return _division_candidate(
@@ -318,7 +349,9 @@ def _school_candidate(
             "state_code.lower",
             "county_name.slug",
             "division_name.slug",
+            *segment.transformations,
         ),
+        exception=segment.exception,
     )
 
 

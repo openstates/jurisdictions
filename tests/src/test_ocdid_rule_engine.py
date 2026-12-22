@@ -419,6 +419,101 @@ def test_school_candidate_is_nested_under_its_county():
     )
 
 
+def _terrebonne_parish() -> CensusDivisionRecord:
+    return _county_division("22109", "Terrebonne", "Terrebonne Parish", "H6")
+
+
+def _terrebonne_government(**overrides) -> GovernmentRecord:
+    values = {
+        "census_government_id": "127857",
+        "name": "CONSOLIDATED GOVERNMENT OF TERREBONNE",
+        "normalized_name": "consolidated government of terrebonne",
+        "state": "LA",
+        "state_fips": "22",
+        "county_fips": "109",
+        "place_fips": "36255",
+        "county_name": "TERREBONNE",
+    }
+    values.update(overrides)
+    return _government(**values)
+
+
+def test_a_louisiana_county_government_takes_a_parish_id():
+    candidate = generate_candidate(
+        _terrebonne_government(
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            place_fips=None,
+        ),
+        _terrebonne_parish(),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:terrebonne"
+    assert candidate.rule == "county.default"
+    assert "county_segment.to_parish" in candidate.transformations
+    assert candidate.exception is not None
+    assert candidate.exception.name == "louisiana.parish_segment"
+    assert candidate.exception.category is ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE
+
+
+def test_a_louisiana_consolidated_government_held_on_its_parish_takes_the_parish_id():
+    candidate = generate_candidate(_terrebonne_government(), _terrebonne_parish())
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:terrebonne"
+    assert candidate.rule == "municipality.consolidated_county"
+
+
+def test_a_louisiana_parish_a_city_governs_takes_a_parish_id():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="166094",
+            name="CITY OF NEW ORLEANS",
+            normalized_name="city of new orleans",
+            state="LA",
+            state_fips="22",
+            county_fips="071",
+            place_fips="55000",
+            county_name="ORLEANS",
+        ),
+        _county_division("22071", "Orleans", "Orleans Parish", "H6"),
+        state_counties=[_county_record("22071", "Orleans", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:orleans"
+
+
+def test_a_louisiana_school_district_is_nested_under_its_parish():
+    candidate = generate_candidate(
+        _austin_isd_government(
+            census_government_id="219005",
+            name="TERREBONNE PARISH SCHOOL BOARD",
+            normalized_name="terrebonne parish school board",
+            state="LA",
+            state_fips="22",
+            county_fips="109",
+            county_name="TERREBONNE",
+        ),
+        _division(
+            layer="school_district_unified",
+            geography_type="school_district",
+            geoid="2201740",
+            geoidfq="9700000US2201740",
+            name="Terrebonne Parish",
+            namelsad=None,
+            state_fips="22",
+            county_fips=None,
+            place_fips=None,
+            lea="01740",
+        ),
+    )
+
+    assert candidate.value == (
+        "ocd-division/country:us/state:la/parish:terrebonne/"
+        "school_district:terrebonne_parish"
+    )
+    assert candidate.rule == "school.county"
+
+
 def test_school_candidate_requires_a_county_name():
     with pytest.raises(ValueError, match="county name is required"):
         generate_candidate(

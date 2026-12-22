@@ -22,6 +22,7 @@ government source that does.
 | Consolidated city balance | Nashville-Davidson metropolitan government (balance) | TIGER place class `C8` | `CONSOLIDATED_CITY_BALANCE_CLASS_CODE` in `src/sources/census_tiger.py` |
 | Listed consolidation | Duval County and Jacksonville; Marion County and Indianapolis | `config/consolidated_governments.yaml` | `src/sources/consolidated_governments.py` |
 | Listed division relationship | Philadelphia city `equals` Philadelphia County; New York City's five counties lie `within` the city | `config/division_relationships.yaml` | `src/sources/division_relationships.py` |
+| Louisiana parish | `state:la/parish:terrebonne` | Government state `LA` | `_county_segment` in `src/ocdid_rule_engine.py` |
 | District of Columbia | Washington, DC | Government state `DC` | `_dc_candidate` in `src/ocdid_rule_engine.py` |
 | Quarantined government | — | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
 
@@ -77,6 +78,14 @@ file, or the listed consolidation.
 states: two coextensive divisions are related by `equals`, and a county wholly
 inside a city lies `within` it. See
 [Division relationships no Census file states](init_research_pipeline.md#division-relationships-no-census-file-states).
+
+## Louisiana parishes
+
+Open Civic Data names every Louisiana county equivalent `parish:<name>`, so a
+Louisiana county, and a school district or town filed under one, takes a
+`parish:` segment instead of `county:`. The Consolidated Government of
+Terrebonne is held on Houma, a nonfunctioning place, so it resolves to the
+parish it governs and takes `state:la/parish:terrebonne`.
 
 ## The District of Columbia
 

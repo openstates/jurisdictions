@@ -1581,6 +1581,43 @@ def test_a_consolidated_city_with_a_place_is_held_on_its_place() -> None:
     assert result.division.geoid == "0667000"
 
 
+def test_a_consolidated_government_on_a_nonfunctioning_place_is_held_on_its_parish() -> None:
+    terrebonne = _government(
+        census_government_id="127857",
+        name="CONSOLIDATED GOVERNMENT OF TERREBONNE",
+        normalized_name="consolidated government of terrebonne",
+        political_code="CONSOLIDATED GOVERNMENT",
+        state="LA",
+        state_fips="22",
+        county_fips="109",
+        place_fips="36255",
+        county_name="TERREBONNE",
+    )
+    houma = _tiger(
+        geoid="2236255", geoidfq="1600000US2236255", name="Houma",
+        namelsad="Houma city", statefp="22", placefp="36255",
+        classfp="C9", funcstat="N",
+    )
+    parish = _county_tiger(
+        geoid="22109", geoidfq="0500000US22109", name="Terrebonne",
+        namelsad="Terrebonne Parish", statefp="22", countyfp="109",
+        lsad="15", funcstat="A",
+    )
+
+    result = resolve_government(
+        terrebonne,
+        [houma, parish],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+        governments=[terrebonne],
+    )
+
+    assert result.status is ResolutionStatus.RESOLVED
+    assert result.division is not None
+    assert result.division.geoid == "22109"
+    assert result.division.geography_type == "county"
+
+
 def test_a_city_without_a_place_in_an_ordinary_county_is_not_found() -> None:
     governments = _nashville_governments()
     ordinary = _davidson()
