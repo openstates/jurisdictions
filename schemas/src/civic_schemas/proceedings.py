@@ -23,7 +23,7 @@ from pydantic import (
     model_validator,
 )
 
-from civic_schemas.ids import generate_id, key_link, key_text
+from civic_schemas.ids import generate_id, key_link, key_text, key_time
 from civic_schemas.shared.base import CivicEnum, CivicModel
 from civic_schemas.shared.contact import Link
 from civic_schemas.shared.dates import (
@@ -46,9 +46,25 @@ from civic_schemas.shared.validity import ValidityWindow
 
 
 class _ProceedingRecord(Record):
-    """Fields shared by proceedings records."""
+    """Fields shared by proceedings records.
 
-    id: UUID = Field(default_factory=uuid4, description="Opaque UUID.")
+    Each record type derives its ``id`` as a UUID5 from a key of its own
+    fields when those fields are present, and takes a random UUID when they
+    are not. The id is derived when omitted and then kept, so filling in the
+    key fields later does not change it.
+    """
+
+    id: UUID | None = Field(default=None, description="Opaque UUID.")
+
+    def _keep_or_derive_id(self, key: str | None) -> None:
+        """Keep a given id; otherwise derive it from ``key``, or pick a random one."""
+        if self.id is None:
+            self._set("id", generate_id(key) if key is not None else uuid4())
+
+
+def _first_link(*values: UUID | None) -> str:
+    """The first present link, as it appears in an id key."""
+    return key_link(next((value for value in values if value is not None), None))
 
 
 def _open_code_list(description: str):
@@ -306,6 +322,10 @@ class Motion(_ProceedingRecord):
     """A formal proposal put to a body for a decision (Popolo Motion).
     """
 
+    id: UUID | None = Field(
+        default=None,
+        description="UUID5 derived from the motion's most specific link (event_id, else legislative_session_id, else organization_id) and its identifier, or its date and text when it has no identifier; random when it has neither an identifier nor a date. Derived when omitted, then kept.",
+    )
     organization_id: UUID | None = Field(
         default=None, description="id of the Organization the motion is put to."
     )
@@ -339,6 +359,20 @@ class Motion(_ProceedingRecord):
             )
         return self
 
+    @model_validator(mode="after")
+    def derive_id(self) -> "Motion":
+        context = _first_link(
+            self.event_id, self.legislative_session_id, self.organization_id
+        )
+        if self.identifier is not None:
+            key = f"motion:{context}/{key_text(self.identifier)}"
+        elif self.date is not None:
+            key = f"motion:{context}/{key_time(self.date)}/{key_text(self.text)}"
+        else:
+            key = None
+        self._keep_or_derive_id(key)
+        return self
+
 
 class VoteOption(CivicEnum):
     YES = "yes"
@@ -366,6 +400,10 @@ class VoteEvent(_ProceedingRecord):
     """A single vote on a motion, with its tallies (Popolo Vote event).
     """
 
+    id: UUID | None = Field(
+        default=None,
+        description="UUID5 derived from the vote event's most specific link (motion_id, else event_id, else legislative_session_id, else organization_id) and its identifier, or its start_date (in UTC, to the second) when it has no identifier; random when it has neither. Derived when omitted, then kept.",
+    )
     organization_id: UUID | None = Field(
         default=None, description="id of the Organization voting."
     )
@@ -396,6 +434,23 @@ class VoteEvent(_ProceedingRecord):
                 "A vote event needs an organization_id, motion_id, "
                 "legislative_session_id, or event_id"
             )
+        return self
+
+    @model_validator(mode="after")
+    def derive_id(self) -> "VoteEvent":
+        context = _first_link(
+            self.motion_id,
+            self.event_id,
+            self.legislative_session_id,
+            self.organization_id,
+        )
+        if self.identifier is not None:
+            key = f"vote_event:{context}/{key_text(self.identifier)}"
+        elif self.start_date is not None:
+            key = f"vote_event:{context}/{key_time(self.start_date)}"
+        else:
+            key = None
+        self._keep_or_derive_id(key)
         return self
 
 
@@ -451,9 +506,18 @@ class SpeechType(CivicEnum):
 
 
 class Speech(_ProceedingRecord):
-    """A speech, question, or answer given at an event (Popolo Speech).
+    """A speech, question, or answer (Popolo Speech).
+
+    A speech is a turn in an event's transcript, with a ``position``, or a
+    standalone address, with a ``date`` and ``title``. It links to the graph
+    through its event, its speaker, or, for a speaker who is not a known
+    Person, its ``attribution_text``.
     """
 
+    id: UUID | None = Field(
+        default=None,
+        description="UUID5 derived from event_id and position for a transcript turn; otherwise from event_id, the speaker (creator_id, or attribution_text), date (in UTC, to the second), and title when it has a date and a title; random when it has neither. Derived when omitted, then kept.",
+    )
     creator_id: UUID | None = Field(
         default=None, description="id of the Person speaking."
     )
@@ -475,6 +539,39 @@ class Speech(_ProceedingRecord):
     position: int | None = Field(
         default=None, description="Order of the speech within its event."
     )
-    event_id: UUID = Field(
-        description="id of the Event the speech was given at; its link to the graph."
+    event_id: UUID | None = Field(
+        default=None, description="id of the Event the speech was given at."
     )
+
+    @model_validator(mode="after")
+    def check_link(self) -> "Speech":
+        if (
+            self.event_id is None
+            and self.creator_id is None
+            and self.attribution_text is None
+        ):
+            raise ValueError(
+                "A speech needs an event_id, creator_id, or attribution_text"
+            )
+        if self.position is not None and self.event_id is None:
+            raise ValueError("A speech position needs an event_id: it orders the event's speeches")
+        return self
+
+    @model_validator(mode="after")
+    def derive_id(self) -> "Speech":
+        event = key_link(self.event_id)
+        if self.position is not None:
+            key = f"speech:{event}/{self.position}"
+        elif self.date is not None and self.title is not None:
+            speaker = (
+                key_link(self.creator_id)
+                if self.creator_id is not None
+                else key_text(self.attribution_text)
+            )
+            key = (
+                f"speech:{event}/{speaker}/{key_time(self.date)}/{key_text(self.title)}"
+            )
+        else:
+            key = None
+        self._keep_or_derive_id(key)
+        return self

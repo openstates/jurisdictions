@@ -144,12 +144,24 @@ first, so values written differently give the same `id`:
 | Election | `division_id`, `date`, `name` |
 | Contest | `election_id`, `name` |
 | Candidacy | `contest_id`, `post_id`, `person_id` |
-| ContestResult | `contest_id`, `division_id`, `status`, `reported_at` |
+| ContestResult | `contest_id`, `division_id`. One record per contest and reporting Division, updated in place as results move from unofficial to certified. |
 | Event | the organizer, `start_date`, `name` |
+| Motion | its most specific link (`event_id`, else `legislative_session_id`, else `organization_id`), and `identifier`; or `date` and `text` when it has no `identifier` |
+| VoteEvent | its most specific link (`motion_id`, else `event_id`, else `legislative_session_id`, else `organization_id`), and `identifier`; or `start_date` when it has no `identifier` |
 | Vote | `vote_event_id`, `voter_id` |
+| Speech | a turn in a transcript: `event_id`, `position`; a standalone address: `event_id` (when it has one), the speaker (`creator_id`, or `attribution_text`), `date`, `title` |
 | Relationship | the holder's `id`, `relationship_type`, the target, and `valid_from` when it is set |
 
 Stable `id`s are automatically generated when you leave out the `id` field.
+
+An Event, Motion, VoteEvent, Vote, or Speech whose key fields are missing
+gets a random `id` instead: an Event with neither `start_date` nor `name`, a
+Motion with neither `identifier` nor `date`, a VoteEvent with neither
+`identifier` nor `start_date`, a Vote with no `voter_id`, and a Speech with
+neither a `position` nor both a `date` and a `title`. A random `id` cannot be
+recomputed: loading the same record twice gives two `id`s, and two sources
+that describe it get different ones. An application that needs stable `id`s
+for these records subclasses them and requires the key fields.
 Some are generated only once the record's parent is known:
 
 - An Organization's, once it has a `jurisdiction_id` or is placed in a
@@ -177,10 +189,11 @@ its old `id`, validation raises `civic_schemas.errors.IdMismatchError` (a
 `id` to derive it again. An `id` with no key fields to check it against, such
 as that of a Division with no `ocdid`, is kept as given.
 
-Two kinds of record are exempt. A Person's `id` is derived once, when the
-record is created, and kept when the legal name changes. An Event's `id` is
-kept when its time or name changes, since a rescheduled meeting is still the
-same meeting.
+Some records are exempt. A Person's `id` is derived once, when the record is
+created, and kept when the legal name changes. An Event's `id` is kept when
+its time or name changes, since a rescheduled meeting is still the same
+meeting. A Motion's, VoteEvent's, or Speech's `id` is likewise derived once
+and kept, so a corrected title or text does not change it.
 
 An application that would rather keep the record and flag it overrides the
 hook the check calls: `on_id_mismatch(expected)` for the record's own `id`,

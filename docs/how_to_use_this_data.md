@@ -69,9 +69,10 @@ Where the specifications allow either an embedded object or an id, these
 models use the id, and each relationship is stored on the record that points:
 a `Contest` names its `Election`, a `Vote` names its `VoteEvent`, and neither
 parent lists its children. OCDEP 20 leaves results to a later proposal, so
-`ContestResult` follows NIST instead. Each report is its own record — one per
-contest, reporting Division, status (`unofficial-partial` … `certified`), and
-publication time — so unofficial and certified results coexist.
+`ContestResult` follows NIST instead. There is one record per contest and
+reporting Division, updated in place as the results move from
+`unofficial-partial` to `certified`; earlier reports are in the file's git
+history.
 
 The pipeline populates Organizations and their Posts from each government's
 charter or statute, alongside term rules. Until a charter source is
@@ -157,10 +158,11 @@ or a council of governments the body belongs to (`member_of`).
 | VoteEvent | `motion_id`, `organization_id`, `legislative_session_id`, or `event_id` | Motion, Organization, LegislativeSession, or Event |
 | Vote | `vote_event_id` | VoteEvent |
 | Vote | `voter_id` | Person |
-| Speech | `event_id` | Event |
+| Speech | `event_id`, `creator_id` | Event, Person |
 
 Each model requires the reference that connects it: an `Event` must name its
-organizer, a `Speech` its Event, a `Motion` its Organization, session, or
+organizer, a `Speech` its Event, its speaker, or (for a speaker who is not a
+known Person) its `attribution_text`, a `Motion` its Organization, session, or
 Event, a `VoteEvent` its Motion, Organization, session, or Event, and a `Vote`
 its VoteEvent. A session (e.g. "2025-2026") is the period a body acts in; an
 Event is one sitting within it.

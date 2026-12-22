@@ -126,7 +126,7 @@ does not define the class; this model follows Open Civic Data (see
 
 | | |
 |---|---|
-| Same idea | `vote_event_id`, `voter_id` (required here), `option`, `group_id`, `role`, `weight`, `pair_id` |
+| Same idea | `vote_event_id`, `voter_id`, `option`, `group_id`, `role`, `weight`, `pair_id` |
 
 ### Speech ↔ Speech
 

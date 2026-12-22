@@ -97,11 +97,14 @@ def test_an_event_id_is_the_same_for_the_same_instant(start):
     assert Event(name="Meeting", start_date=start, organizer=organizer).id == reference.id
 
 
-def test_a_result_id_is_the_same_for_the_same_reporting_instant():
-    utc = ContestResult(contest_id=CONTEST, reported_at="2025-11-05T06:00:00Z")
-    pacific = ContestResult(contest_id=CONTEST, reported_at="2025-11-04T22:00:00-08:00")
-    naive = ContestResult(contest_id=CONTEST, reported_at="2025-11-05T06:00:00")
-    assert utc.id == pacific.id == naive.id
+def test_a_result_id_does_not_change_with_its_status_or_report_time():
+    unofficial = ContestResult(
+        contest_id=CONTEST, status="unofficial-partial", reported_at="2025-11-05T06:00:00Z"
+    )
+    certified = ContestResult(
+        contest_id=CONTEST, status="certified", reported_at="2025-11-25T12:00:00Z"
+    )
+    assert unofficial.id == certified.id == generate_id(f"result:{CONTEST}/")
 
 
 def test_post_labels_and_election_names_are_normalized():

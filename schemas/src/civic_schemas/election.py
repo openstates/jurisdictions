@@ -23,7 +23,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from civic_schemas.ids import generate_id, key_link, key_text, key_time
+from civic_schemas.ids import generate_id, key_link, key_text
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.ocdid import DivisionRef
@@ -440,13 +440,14 @@ class ContestResult(_ElectionRecord):
 
     Results for a precinct, county, or the whole contest are separate records
     (NIST reports counts per GpUnit; here the reporting unit is an OCD
-    Division). Each report is its own record, so unofficial and certified
-    results for the same contest and Division coexist.
+    Division). There is one record per contest and Division, updated in
+    place as the results move from unofficial to certified; ``status`` and
+    ``reported_at`` describe the latest report.
     """
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from contest_id, division_id, status, and reported_at (in UTC, to the second). Derived when omitted, checked when given.",
+        description="UUID5 derived from contest_id and division_id. Derived when omitted, checked when given.",
     )
     contest_id: UUID = Field(description="id of the Contest.")
     division_id: DivisionRef | None = Field(
@@ -496,7 +497,6 @@ class ContestResult(_ElectionRecord):
         self._settle_id(
             generate_id(
                 f"result:{key_link(self.contest_id)}/{key_link(self.division_id)}"
-                f"/{key_text(_code(self.status))}/{key_time(self.reported_at)}"
             )
         )
         return self

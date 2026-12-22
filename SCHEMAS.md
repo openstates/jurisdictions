@@ -195,8 +195,10 @@ The pipeline fills them this way:
 
 ## Record Filenames
 
-Every record's `id` is a stable UUID5; see
+Every record type has a UUID5 `id` built from its key fields; see
 [What each id is built from](schemas/docs/how_to_use_this_package.md#what-each-id-is-built-from).
+No two record files share an `id`: `scripts/check_duplicate_ids.py` checks
+this in CI and names every file that carries a repeated `id`.
 Each record type is stored in its own top-level folder, one record per file,
 split by state:
 

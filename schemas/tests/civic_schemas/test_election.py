@@ -22,6 +22,7 @@ from civic_schemas.election import (
     SelectionResult,
     VoteCount,
 )
+from civic_schemas.ids import generate_id
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 WA ="ocd-division/country:us/state:wa"
@@ -235,20 +236,22 @@ def test_contest_result_reports_counts_by_selection_and_type() -> None:
     assert ContestResult.model_validate(result.model_dump(mode="json")) == result
 
 
-def test_results_for_a_reporting_unit_are_one_record_per_report() -> None:
-    first = ContestResult(created_at=CREATED_AT, 
+def test_results_for_a_reporting_unit_are_one_record_updated_in_place() -> None:
+    first = ContestResult(created_at=CREATED_AT,
         contest_id=_contest().id,
         division_id=KING_COUNTY,
         status="unofficial-partial",
         reported_at="2025-11-04T22:00:00Z",
     )
-    later = ContestResult(created_at=CREATED_AT, 
+    later = ContestResult(created_at=CREATED_AT,
         contest_id=_contest().id,
         division_id=KING_COUNTY,
         status="certified",
         reported_at="2025-11-25T12:00:00Z",
     )
-    assert first.id != later.id
+    assert first.id == later.id == generate_id(
+        f"result:{_contest().id}/{generate_id(KING_COUNTY)}"
+    )
     assert first.id == ContestResult.model_validate(first.model_dump()).id
 
 

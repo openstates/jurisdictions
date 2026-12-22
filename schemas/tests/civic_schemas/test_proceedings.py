@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from pydantic import ValidationError
 
+from civic_schemas.ids import generate_id
 from civic_schemas.proceedings import (
     AttendanceMode,
     Count,
@@ -450,3 +451,142 @@ def test_motion_and_vote_event_can_link_through_an_event() -> None:
     motion = Motion(created_at=CREATED_AT, event_id=sitting.id)
     vote_event = VoteEvent(created_at=CREATED_AT, event_id=sitting.id)
     assert motion.event_id == vote_event.event_id == sitting.id
+
+
+SESSION = UUID("6f1c7e7e-0000-4000-8000-000000000010")
+SITTING = UUID("6f1c7e7e-0000-4000-8000-000000000011")
+MOTION = UUID("6f1c7e7e-0000-4000-8000-000000000012")
+VOTE_EVENT = UUID("6f1c7e7e-0000-4000-8000-000000000013")
+SPEAKER = UUID("6f1c7e7e-0000-4000-8000-000000000014")
+
+
+def test_a_motion_id_is_its_context_and_identifier() -> None:
+    motion = Motion(organization_id=COUNCIL, identifier="Motion 2025-12")
+    assert motion.id == generate_id(f"motion:{COUNCIL}/motion 2025-12")
+    assert motion.id == Motion(organization_id=COUNCIL, identifier=" motion  2025-12").id
+
+
+def test_a_motion_without_an_identifier_uses_its_date_and_text() -> None:
+    motion = Motion(organization_id=COUNCIL, date="2025-03-04", text="Adopt the budget")
+    assert motion.id == generate_id(
+        f"motion:{COUNCIL}/2025-03-04T00:00:00Z/adopt the budget"
+    )
+    assert motion.id != Motion(
+        organization_id=COUNCIL, date="2025-03-04", text="Amend the budget"
+    ).id
+
+
+def test_a_motion_takes_its_most_specific_context() -> None:
+    by_event = Motion(
+        event_id=SITTING,
+        legislative_session_id=SESSION,
+        organization_id=COUNCIL,
+        identifier="M-1",
+    )
+    by_session = Motion(
+        legislative_session_id=SESSION, organization_id=COUNCIL, identifier="M-1"
+    )
+    assert by_event.id == generate_id(f"motion:{SITTING}/m-1")
+    assert by_session.id == generate_id(f"motion:{SESSION}/m-1")
+
+
+def test_a_motion_without_an_identifier_or_date_gets_a_random_id() -> None:
+    first = Motion(organization_id=COUNCIL, text="Adopt the budget")
+    second = Motion(organization_id=COUNCIL, text="Adopt the budget")
+    assert isinstance(first.id, UUID)
+    assert first.id != second.id
+
+
+def test_a_given_motion_id_is_kept() -> None:
+    given = uuid4()
+    assert Motion(id=given, organization_id=COUNCIL, identifier="M-1").id == given
+
+
+def test_a_vote_event_id_is_its_context_and_identifier() -> None:
+    vote_event = VoteEvent(motion_id=MOTION, event_id=SITTING, identifier="Roll call 3")
+    assert vote_event.id == generate_id(f"vote_event:{MOTION}/roll call 3")
+    by_event = VoteEvent(event_id=SITTING, organization_id=COUNCIL, identifier="Roll call 3")
+    assert by_event.id == generate_id(f"vote_event:{SITTING}/roll call 3")
+
+
+def test_a_vote_event_without_an_identifier_uses_its_start_time_in_utc() -> None:
+    utc = VoteEvent(organization_id=COUNCIL, start_date="2025-03-04T22:00:00Z")
+    pacific = VoteEvent(organization_id=COUNCIL, start_date="2025-03-04T14:00:00-08:00")
+    assert utc.id == pacific.id == generate_id(f"vote_event:{COUNCIL}/2025-03-04T22:00:00Z")
+
+
+def test_a_vote_event_without_an_identifier_or_start_gets_a_random_id() -> None:
+    first = VoteEvent(organization_id=COUNCIL)
+    assert isinstance(first.id, UUID)
+    assert first.id != VoteEvent(organization_id=COUNCIL).id
+
+
+def test_a_given_vote_event_id_is_kept() -> None:
+    given = uuid4()
+    assert VoteEvent(id=given, organization_id=COUNCIL, identifier="V-1").id == given
+
+
+def test_a_vote_id_is_its_vote_event_and_voter() -> None:
+    vote = Vote(vote_event_id=VOTE_EVENT, voter_id=PERSON, option="yes")
+    assert vote.id == generate_id(f"vote:{VOTE_EVENT}/{PERSON}")
+
+
+def test_a_vote_by_an_unknown_voter_gets_a_random_id() -> None:
+    first = Vote(vote_event_id=VOTE_EVENT, option="yes")
+    assert isinstance(first.id, UUID)
+    assert first.id != Vote(vote_event_id=VOTE_EVENT, option="yes").id
+
+
+def test_a_transcript_turn_id_is_its_event_and_position() -> None:
+    speech = Speech(event_id=SITTING, position=3, creator_id=SPEAKER, text="I move.")
+    assert speech.id == generate_id(f"speech:{SITTING}/3")
+
+
+def test_a_standalone_speech_id_is_its_speaker_date_and_title() -> None:
+    speech = Speech(creator_id=SPEAKER, date="2025-10-01", title="Campaign Kickoff")
+    assert speech.id == generate_id(
+        f"speech:/{SPEAKER}/2025-10-01T00:00:00Z/campaign kickoff"
+    )
+    at_event = Speech(
+        event_id=SITTING, creator_id=SPEAKER, date="2025-10-01", title="Campaign Kickoff"
+    )
+    assert at_event.id == generate_id(
+        f"speech:{SITTING}/{SPEAKER}/2025-10-01T00:00:00Z/campaign kickoff"
+    )
+
+
+def test_a_speech_by_an_unknown_speaker_keys_on_the_attribution() -> None:
+    speech = Speech(attribution_text="Public Commenter", date="2025-10-01", title="Comment")
+    assert speech.id == Speech(
+        attribution_text=" public  commenter", date="2025-10-01", title="comment"
+    ).id
+    assert speech.id == generate_id(
+        "speech:/public commenter/2025-10-01T00:00:00Z/comment"
+    )
+
+
+def test_a_speech_needs_an_event_speaker_or_attribution() -> None:
+    with pytest.raises(ValidationError, match="event_id, creator_id, or attribution_text"):
+        Speech(date="2025-10-01", title="Remarks")
+
+
+def test_a_speech_needs_no_event() -> None:
+    speech = Speech(creator_id=SPEAKER, date="2025-10-01", title="Remarks")
+    assert speech.event_id is None
+
+
+def test_a_speech_without_a_position_date_or_title_gets_a_random_id() -> None:
+    first = Speech(event_id=SITTING, creator_id=SPEAKER, text="Remarks")
+    second = Speech(event_id=SITTING, creator_id=SPEAKER, text="Remarks")
+    assert isinstance(first.id, UUID)
+    assert first.id != second.id
+
+
+def test_a_speech_position_needs_its_event() -> None:
+    with pytest.raises(ValidationError, match="position needs an event_id"):
+        Speech(creator_id=SPEAKER, position=1)
+
+
+def test_a_given_speech_id_is_kept() -> None:
+    given = uuid4()
+    assert Speech(id=given, event_id=SITTING, position=1).id == given
