@@ -657,15 +657,16 @@ Requires maintainer approval per root `AGENTS.md`.
 UUID5 ids for every record type) are decided, and #231 (every county a
 Division intersects as `countyfp` identifiers), #232 (state-level `cdp:`
 OCD IDs for census-designated places), #234 (Division OCD IDs follow Open
-Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #238 (ordering from
-broadest to narrowest government), #240 (Open Civic Data `sameAs` and
+Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #240 (Open Civic Data `sameAs` and
 corrected Division IDs), #244 (capital, the seat of government, on
 Jurisdictions), #153 (Division time zone from the centroid),
 #210 (Jurisdiction `feature_flags` baseline), #215
 (Division population) and #266 (consolidated city-counties and
 independent cities resolve to the city's Jurisdiction) are done. Each changes the
 models, the Division identifiers or the populated fields, and so the
-golden files.
+golden files. #238 (ordering from broadest to narrowest government) is
+not in this gate: the order is computed on demand and written to no
+record, so it changes no golden file (decided 2026-12-21).
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
 DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
