@@ -23,7 +23,9 @@ from src.admin_levels import governing_level
 from src.models.division import (
     Boundary,
     Division,
+    DivisionMetadata,
     Geometry,
+    Population,
 )
 from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
@@ -37,6 +39,11 @@ from src.ocdid_validation import (
 )
 from src.organizations import resolve_organizations
 from src.resolve_government import CensusDivisionRecord
+from src.sources.census_2020_population import (
+    CENSUS_DAY,
+    POPULATION_FIELD,
+    DecennialPopulationTable,
+)
 from src.sources.census_tiger import series_asof
 from src.sources.division_relationships import DivisionRelationships
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
@@ -156,12 +163,55 @@ def _other_division_names(
     return names
 
 
+def _division_population(
+    division: CensusDivisionRecord,
+    government: GovernmentRecord | None,
+    decennial_population: DecennialPopulationTable | None,
+) -> tuple[Population, Source] | None:
+    """The Division's population and its citation, or None when no source has one.
+
+    A government-units record is authoritative for the area it governs: its
+    figure is used, and if it reports none the population stays empty. A
+    Census place with no government-units record falls back to the 2020
+    decennial count.
+    """
+    if government is not None:
+        if government.population is None:
+            return None
+        asof = (
+            str(government.population_year)
+            if government.population_year is not None
+            else None
+        )
+        return (
+            Population(value=government.population, asof=asof),
+            government.source,
+        )
+
+    if decennial_population is None or division.geography_type != "place":
+        return None
+    count = decennial_population.pop100(division.geoid)
+    if count is None:
+        return None
+    return (
+        Population(value=count, asof=CENSUS_DAY),
+        decennial_population.source,
+    )
+
+
 def build_division(
     *,
     division: CensusDivisionRecord,
     validation: OCDIDValidationResult,
+    government: GovernmentRecord | None = None,
+    decennial_population: DecennialPopulationTable | None = None,
 ) -> Division:
-    """Build a canonical Division from resolved geography and verified OCD identity."""
+    """Build a canonical Division from resolved geography and verified OCD identity.
+
+    ``government`` is the government-units record for the government that
+    governs this Division, if any; ``decennial_population`` is the 2020
+    census fallback for places without one.
+    """
     canonical_ocdid = _require_verified_ocdid(validation)
     parsed = OCDIdParsed.parse_ocdid(canonical_ocdid)
     identifiers = _division_identifiers(division)
@@ -199,6 +249,12 @@ def build_division(
         ]
         for source in validation.aliases_sources:
             sourcing.add("identifiers.ocd.alias", source)
+    metadata = None
+    population = _division_population(division, government, decennial_population)
+    if population is not None:
+        value, population_source = population
+        metadata = DivisionMetadata(population=value)
+        sourcing.add(POPULATION_FIELD, population_source)
 
     return Division(
         ocdid=canonical_ocdid,
@@ -211,6 +267,7 @@ def build_division(
         geometries=[geometry],
         sourcing=sourcing,
         identifiers=identifiers,
+        metadata=metadata,
         jurisdiction_id=None,
         accurate_asof=_source_observation_time(
             division.geometry_source,
@@ -467,7 +524,9 @@ def build_canonical_models(
         (record for record in records if record.geoid == validation.canonical_geoid),
         resolved_division,
     )
-    division = build_division(division=own_record, validation=validation)
+    division = build_division(
+        division=own_record, validation=validation, government=government
+    )
     jurisdiction = build_jurisdiction(
         government=government,
         division=division,
