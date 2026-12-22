@@ -173,11 +173,12 @@ proposals; raise a new issue if one needs to change.
   2026-12-14). A relationship between divisions or governments, such as
   the counties a place lies in, comes only from a government source that
   links the two by identifier. Geospatial overlap never establishes one: it
-  is a sanity check in tests, with a minimum-overlap threshold so slivers
-  from boundary misalignment fail the check instead of passing as a
-  relationship. Example: TIGER puts about 11,200 m² of Austin (0.001% of
-  its area) in Bastrop County; Austin is not in Bastrop County, and the
-  golden Austin record lists Hays, Travis and Williamson only.
+  is a sanity check in tests. A link the source lists is kept however small
+  the shared area (revised 2026-12-21, reversing the 2026-12-14 sliver
+  ruling): the Census place-by-county file lists Austin in Bastrop County
+  for about 11,200 m² (0.001% of its area), so Austin records Bastrop,
+  Hays, Travis and Williamson. Application developers decide how to treat
+  small parts; the pipeline applies no minimum share.
 
 ### Model shape
 

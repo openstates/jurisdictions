@@ -75,7 +75,12 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     geographic relationship file (LEA to county); county subdivisions from
     their own TIGER/Line record. A county is listed only when a government
     source links it to the division by identifier; a boundary overlap alone
-    never adds one. `county_names` are the TIGER/Line county names,
+    never adds one. Every county the source lists is recorded, however small
+    the division's part in it: the place-by-county file lists Austin in
+    Bastrop County for about 0.001% of the city's area, so Austin records
+    Bastrop, Hays, Travis and Williamson. No minimum share is applied;
+    consumers that want only a place's main counties filter by area.
+    `county_names` are the TIGER/Line county names,
     such as "Travis" rather than "Travis County". A county records its own
     `countyfp` and no `county_names`.
   - State legislative districts (`sldust`, `sldlst`) include every district

@@ -336,13 +336,7 @@ def _golden_county_identifiers(geoid: str) -> tuple[list[str], list[str]]:
 @pytest.mark.integration
 @pytest.mark.parametrize("census_id, geoid", [
     ("161205", "0670364"),
-    pytest.param("176394", "4805000", marks=pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "The Census place-by-county file lists Bastrop County for a "
-            "sliver of Austin; Austin is not in Bastrop County."
-        ),
-    )),
+    ("176394", "4805000"),
     ("184255", "5363000"),
     ("176868", "5370000"),
 ])
