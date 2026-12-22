@@ -245,7 +245,12 @@ def organization_sort_key(organization: Organization, jurisdiction: Jurisdiction
             f"{organization.name!r} is not an organization of "
             f"{jurisdiction.ocdid or jurisdiction.id}"
         )
-    return jurisdiction_sort_key(jurisdiction) + (
+    return jurisdiction_sort_key(jurisdiction) + _organization_rank(organization)
+
+
+def _organization_rank(organization: Organization) -> tuple:
+    """An Organization's place within its government."""
+    return (
         _rank(organization.classification, ORGANIZATION_ORDER),
         natural_key(organization.name),
         str(organization.id),
@@ -282,12 +287,32 @@ def post_sort_key(post: Post, jurisdiction: Jurisdiction) -> tuple:
             f"post {post.label!r} is not held by any organization of "
             f"{jurisdiction.ocdid or jurisdiction.id}"
         )
-    return organization_sort_key(organization, jurisdiction) + (
+    return organization_sort_key(organization, jurisdiction) + _post_rank(post)
+
+
+def _post_rank(post: Post) -> tuple:
+    """A Post's place within its Organization."""
+    return (
         _rank(civic_role(post.role), CIVIC_ROLES),
         _seat_rank(post),
         natural_key(post.label),
         str(post.id),
     )
+
+
+def in_display_order[O: Organization](organizations: Iterable[O]) -> list[O]:
+    """Copies of ``organizations``, and of each one's posts, in display order.
+
+    This is the order a Jurisdiction's ``organizations`` and each
+    Organization's ``posts`` are written in. The Organizations passed in are
+    not changed.
+    """
+    return [
+        organization.model_copy(
+            update={"posts": sorted(organization.posts, key=_post_rank)}
+        )
+        for organization in sorted(organizations, key=_organization_rank)
+    ]
 
 
 def post_sort_keys(jurisdictions: Iterable[Jurisdiction]) -> dict[UUID, tuple]:

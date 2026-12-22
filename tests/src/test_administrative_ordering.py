@@ -15,6 +15,7 @@ from src.administrative_ordering import (
     CIVIC_ROLES,
     civic_role,
     division_sort_key,
+    in_display_order,
     jurisdiction_sort_key,
     organization_sort_key,
     person_sort_key,
@@ -561,3 +562,69 @@ def test_post_sort_keys_index_every_post_by_id():
     assert isinstance(next(iter(keys)), UUID)
     assert keys[mayor.id] == post_sort_key(mayor, SEATTLE)
     assert len(keys) == sum(len(o.posts) for o in SEATTLE.organizations)
+
+
+# --- Stored order: a Jurisdiction's organizations and their posts ---
+
+
+def _unordered_city_bodies() -> list[Organization]:
+    return [
+        Organization(name="Finance Committee", classification="committee"),
+        Organization(
+            name="Seattle City Council",
+            classification="legislature",
+            posts=[
+                Post(label="District 10", role="Councilmember", classification="district"),
+                Post(label="Council President", role="Councilmember", classification="at_large"),
+                Post(label="District 2", role="Councilmember", classification="district"),
+            ],
+        ),
+        Organization(name="Progressive Caucus", classification="caucus"),
+        Organization(
+            name="Office of the Mayor",
+            classification="executive",
+            posts=[
+                Post(label="Deputy Mayor", role="Deputy Mayor"),
+                Post(label="Mayor", role="Mayor"),
+            ],
+        ),
+    ]
+
+
+def test_organizations_and_their_posts_are_put_in_display_order():
+    ordered = in_display_order(_unordered_city_bodies())
+
+    assert [o.name for o in ordered] == [
+        "Office of the Mayor",
+        "Seattle City Council",
+        "Finance Committee",
+        "Progressive Caucus",
+    ]
+    assert [p.label for p in ordered[0].posts] == ["Mayor", "Deputy Mayor"]
+    assert [p.label for p in ordered[1].posts] == ["Council President", "District 2", "District 10"]
+
+
+def test_putting_organizations_in_display_order_leaves_the_given_ones_unchanged():
+    bodies = _unordered_city_bodies()
+
+    in_display_order(bodies)
+
+    assert bodies[0].name == "Finance Committee"
+    assert bodies[1].posts[0].label == "District 10"
+
+
+def test_a_jurisdiction_keeps_the_display_order_it_is_given():
+    city = _jurisdiction(
+        "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+        "Seattle City Government",
+        ["locality"],
+        in_display_order(_unordered_city_bodies()),
+    )
+
+    organization_keys = [organization_sort_key(o, city) for o in city.organizations]
+    post_keys = [
+        [post_sort_key(p, city) for p in o.posts] for o in city.organizations
+    ]
+
+    assert organization_keys == sorted(organization_keys)
+    assert all(keys == sorted(keys) for keys in post_keys)

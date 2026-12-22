@@ -195,8 +195,9 @@ The pipeline fills them this way:
 
 `src/administrative_ordering.py` gives sort keys that list records the way
 representatives are usually shown: federal, state, regional, county, city.
-The order is computed on demand and never written to the records. See
-[Display Order](docs/display_order.md) for the rules.
+A Jurisdiction file lists its `organizations`, and each Organization's
+`posts`, in this order. See [Display Order](docs/display_order.md) for the
+rules.
 
 ---
 

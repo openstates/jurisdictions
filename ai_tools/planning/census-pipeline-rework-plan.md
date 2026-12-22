@@ -665,8 +665,9 @@ Jurisdictions), #153 (Division time zone from the centroid),
 independent cities resolve to the city's Jurisdiction) are done. Each changes the
 models, the Division identifiers or the populated fields, and so the
 golden files. #238 (ordering from broadest to narrowest government) is
-not in this gate: the order is computed on demand and written to no
-record, so it changes no golden file (decided 2026-12-21).
+done: a Jurisdiction's organizations and their posts are written in
+display order (2026-12-22). `resolve_organizations` returns none yet, so
+no golden file changes until a charter source is connected.
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
 DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
