@@ -250,8 +250,11 @@ def build_jurisdiction(
 
     A city that also governs ``governed_counties`` lists ``administrativeArea2``
     after its own level, cited to the counties' TIGER records as well as the
-    government listing. A municipal government whose Division is a county
-    lists ``administrativeArea2``, then ``locality``.
+    government listing. A municipal government always lists ``locality``,
+    after the level of its own Division when that is higher: a city held on
+    its county lists ``administrativeArea2``, then ``locality``, and the
+    District of Columbia lists ``administrativeArea1``,
+    ``administrativeArea2``, then ``locality``.
 
     ``prior`` is the record already on disk for the same OCD ID, if any; its
     ``feature_flags`` carry forward so a regeneration never drops a flag, its
@@ -287,7 +290,6 @@ def build_jurisdiction(
             sourcing.add("administrative_levels", county.geometry_source)
     if (
         government.government_type is GovernmentType.MUNICIPAL
-        and levels[0] is AdministrativeLevel.ADMINISTRATIVE_AREA_2
         and AdministrativeLevel.LOCALITY not in levels
     ):
         levels.append(AdministrativeLevel.LOCALITY)

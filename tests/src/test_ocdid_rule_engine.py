@@ -456,6 +456,53 @@ def test_a_louisiana_county_government_takes_a_parish_id():
     assert candidate.exception.category is ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE
 
 
+@pytest.mark.parametrize(
+    ("geoid", "name", "namelsad", "lsad", "expected"),
+    [
+        (
+            "02090", "Fairbanks North Star", "Fairbanks North Star Borough", "04",
+            "ocd-division/country:us/state:ak/borough:fairbanks_north_star",
+        ),
+        (
+            "02110", "Juneau", "Juneau City and Borough", "03",
+            "ocd-division/country:us/state:ak/borough:juneau",
+        ),
+        (
+            "02020", "Anchorage", "Anchorage Municipality", "12",
+            "ocd-division/country:us/state:ak/borough:anchorage",
+        ),
+        (
+            "02050", "Bethel", "Bethel Census Area", "05",
+            "ocd-division/country:us/state:ak/census_area:bethel",
+        ),
+    ],
+)
+def test_an_alaska_county_equivalent_takes_its_borough_or_census_area_id(
+    geoid, name, namelsad, lsad, expected
+):
+    candidate = generate_candidate(
+        _government(
+            census_government_id="102345",
+            name=namelsad.upper(),
+            normalized_name=namelsad.lower(),
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            state="AK",
+            state_fips="02",
+            county_fips=geoid[2:],
+            place_fips=None,
+            county_name=name.upper(),
+        ),
+        _county_division(geoid, name, namelsad, "H1").model_copy(update={"lsad": lsad}),
+    )
+
+    assert candidate.value == expected
+    assert candidate.rule == "county.default"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "alaska.county_equivalent_segment"
+    assert candidate.exception.category is ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE
+
+
 def test_a_louisiana_consolidated_government_held_on_its_parish_takes_the_parish_id():
     candidate = generate_candidate(_terrebonne_government(), _terrebonne_parish())
 

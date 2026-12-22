@@ -1285,6 +1285,50 @@ def test_a_city_held_on_its_county_lists_the_county_level_then_locality() -> Non
     assert models.counties == []
 
 
+DC = "ocd-division/country:us/district:dc"
+
+
+def _dc_models() -> CanonicalModels:
+    county = _governed_county("11", "001", "District of Columbia", DC)
+    county = county.model_copy(
+        update={
+            "division": county.division.model_copy(
+                update={"namelsad": "District of Columbia", "lsad": "00", "funcstat": "F"}
+            ),
+            "validation": _verified_as(DC, "District of Columbia", "county.dc"),
+        }
+    )
+    return build_canonical_models(
+        government=_government(
+            census_government_id="124214",
+            name="CITY OF WASHINGTON DC",
+            normalized_name="city of washington dc",
+            state="DC",
+            state_fips="11",
+            county_fips="001",
+            place_fips="50000",
+            county_name="WASHINGTON DC",
+            website="http://www.dc.gov",
+        ),
+        resolved_division=county.division,
+        validation=_verified_as(DC, "District of Columbia", "municipality.dc"),
+        governed_counties=[county],
+    )
+
+
+def test_dc_lists_its_district_level_then_the_county_level_then_locality() -> None:
+    models = _dc_models()
+
+    assert models.jurisdiction.ocdid == "ocd-jurisdiction/country:us/district:dc/government"
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_1,
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+        AdministrativeLevel.LOCALITY,
+    ]
+    assert models.division.ocdid == DC
+    assert models.counties == []
+
+
 def test_an_ordinary_county_government_lists_only_the_county_level() -> None:
     models = build_canonical_models(
         government=_government(

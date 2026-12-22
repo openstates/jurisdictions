@@ -23,6 +23,7 @@ government source that does.
 | Listed consolidation | Duval County and Jacksonville; Marion County and Indianapolis | `config/consolidated_governments.yaml` | `src/sources/consolidated_governments.py` |
 | Listed division relationship | Philadelphia city `equals` Philadelphia County; New York City's five counties lie `within` the city | `config/division_relationships.yaml` | `src/sources/division_relationships.py` |
 | Louisiana parish | `state:la/parish:terrebonne` | Government state `LA` | `_county_segment` in `src/ocdid_rule_engine.py` |
+| Alaska borough or census area | `state:ak/borough:juneau`, `state:ak/census_area:bethel` | Government state `AK` and the county's TIGER LSAD code | `_county_segment` in `src/ocdid_rule_engine.py` |
 | District of Columbia | Washington, DC | Government state `DC` | `_dc_candidate` in `src/ocdid_rule_engine.py` |
 | Quarantined government | — | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
 
@@ -87,6 +88,16 @@ Louisiana county, and a school district or town filed under one, takes a
 Terrebonne is held on Houma, a nonfunctioning place, so it resolves to the
 parish it governs and takes `state:la/parish:terrebonne`.
 
+## Alaska boroughs and census areas
+
+Open Civic Data names an Alaska county equivalent by its kind, which its
+TIGER LSAD code records: a borough (`04`), city and borough (`03`) or
+municipality (`12`) is `borough:<name>`, and a census area (`05`) is
+`census_area:<name>`. An Alaska county takes that segment instead of
+`county:`. A school district or town filed under an Alaska county equivalent
+still takes `county:`, because the government listing names its county
+without an LSAD code.
+
 ## The District of Columbia
 
 Open Civic Data names the District of Columbia `district:dc`, with
@@ -94,7 +105,8 @@ Open Civic Data names the District of Columbia `district:dc`, with
 state equivalent (11) and county equivalent (11001, class `H6`) cover the same
 area, and its Census place, Washington city, is nonfunctioning. The city's
 government resolves to the county equivalent. Any government in DC held on its
-state or county equivalent takes the id `district:dc`.
+state or county equivalent takes the id `district:dc`. The city's Jurisdiction
+lists `administrativeArea1`, `administrativeArea2`, then `locality`.
 
 ## Quarantined governments
 

@@ -121,7 +121,10 @@ package's own:
   `county:davidson/government`, listing `administrativeArea2`, then
   `locality`. Open Civic Data advises the county ID for these governments,
   and `config/ocd_aliases.yaml` records the city's ID as an alias:
-  `county:davidson` lists `place:nashville`.
+  `county:davidson` lists `place:nashville`. The City of Washington DC is
+  held on the District of Columbia's county equivalent: it is
+  `district:dc/government`, listing `administrativeArea1`,
+  `administrativeArea2`, then `locality`, with alias `state:dc`.
 - **A consolidated government can be held on its consolidated city.** A
   Census consolidated city (TIGER `CONCITY`) is the incorporated place whose
   government is consolidated with its county's. When

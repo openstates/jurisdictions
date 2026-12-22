@@ -163,9 +163,33 @@ class _CountySegment(BaseModel):
     exception: OCDIDException | None = None
 
 
-def _county_segment(government: GovernmentRecord, county: str) -> _CountySegment:
+# Census LSAD codes of Alaska's county equivalents, and the segment type Open
+# Civic Data names each with: a borough (04), city and borough (03) or
+# municipality (12) is ``borough:<name>``, a census area (05) ``census_area:<name>``.
+_ALASKA_SEGMENT_TYPES = {
+    "03": "borough",
+    "04": "borough",
+    "12": "borough",
+    "05": "census_area",
+}
+
+
+def _county_segment(
+    government: GovernmentRecord, county: str, lsad: str | None = None
+) -> _CountySegment:
+    state = government.state.strip().upper()
+    if state == "AK" and lsad in _ALASKA_SEGMENT_TYPES:
+        segment_type = _ALASKA_SEGMENT_TYPES[lsad]
+        return _CountySegment(
+            segment=f"{segment_type}:{county}",
+            transformations=(f"county_segment.to_{segment_type}",),
+            exception=OCDIDException(
+                name="alaska.county_equivalent_segment",
+                category=ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE,
+            ),
+        )
     # Open Civic Data names every Louisiana county equivalent ``parish:<name>``.
-    if government.state.strip().upper() == "LA":
+    if state == "LA":
         return _CountySegment(
             segment=f"parish:{county}",
             transformations=("county_segment.to_parish",),
@@ -188,7 +212,7 @@ def _county_candidate(
     if not county:
         raise ValueError("resolved county name is required for OCDID generation")
 
-    segment = _county_segment(government, county)
+    segment = _county_segment(government, county, division.lsad)
     hierarchy = (
         "country:us",
         _state_segment(government),
