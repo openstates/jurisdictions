@@ -88,6 +88,9 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN_ROOT = REPO_ROOT / "tests" / "sample_output"
 FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"
 ROSTER_CSV = FIXTURES_ROOT / "ocd_master" / "country-us.csv"
+# The roster with the District of Columbia, whose government the canonical
+# path builds but the per-roster pipeline does not run.
+CANONICAL_ROSTER_CSV = FIXTURES_ROOT / "ocd_master" / "country-us-canonical.csv"
 VALIDATION_CSVS = (
     FIXTURES_ROOT / "sources" / "civicdata_divisions.csv",
     FIXTURES_ROOT / "sources" / "civicdata_states.csv",
@@ -431,9 +434,9 @@ def load_golden_tiger_records() -> tuple[list[TigerRecord], dict[str, Source]]:
 
 
 def load_golden_canonical_index() -> OCDMasterIndex:
-    """The OCD roster fixture, with the configured local aliases."""
+    """The canonical OCD roster fixture, with the configured local aliases."""
     return OCDMasterIndex.from_snapshots(
-        load_snapshot(ROSTER_CSV), aliases=load_ocd_aliases().aliases
+        load_snapshot(CANONICAL_ROSTER_CSV), aliases=load_ocd_aliases().aliases
     )
 
 

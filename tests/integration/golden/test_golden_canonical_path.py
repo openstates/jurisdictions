@@ -10,9 +10,8 @@ from tests.integration.golden.harness import (
     render_canonical_golden_fixtures,
 )
 
-VERIFIED_CENSUS_IDS = {"161205", "176868"}  # Sausalito, Tacoma
-# Washington, DC takes district:dc, which the golden roster does not list.
-QUARANTINED_CENSUS_IDS = {"124214", "176394", "184255"}  # DC, Austin, Seattle
+VERIFIED_CENSUS_IDS = {"124214", "161205", "176868"}  # DC, Sausalito, Tacoma
+QUARANTINED_CENSUS_IDS = {"176394", "184255"}  # Austin, Seattle
 UNRESOLVED_CENSUS_IDS: set[str] = set()
 
 
@@ -29,7 +28,7 @@ def test_complete_canonical_path_renders_deterministically(tmp_path) -> None:
 
     assert set(first_models) == VERIFIED_CENSUS_IDS
     assert set(second_models) == VERIFIED_CENSUS_IDS
-    assert len(first_written) == len(second_written) == 4
+    assert len(first_written) == len(second_written) == 6
 
     assert compare_trees(
         first_root,

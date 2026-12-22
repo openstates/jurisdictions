@@ -364,6 +364,11 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
     assert results["161205"].status.value == "VERIFIED"
     assert results["176868"].status.value == "VERIFIED"
 
+    dc = results["124214"]
+    assert dc.status.value == "VERIFIED"
+    assert dc.canonical_ocdid == "ocd-division/country:us/district:dc"
+    assert dc.aliases == ("ocd-division/country:us/state:dc",)
+
     assert results["176394"].status.value == "QUARANTINED"
     assert results["184255"].status.value == "QUARANTINED"
 
@@ -375,12 +380,7 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
         for record in quarantines
     }
 
-    assert set(by_census_id) == {"124214", "176394", "184255"}
-
-    dc = by_census_id["124214"]
-    assert dc.candidate.value == "ocd-division/country:us/district:dc"
-    assert dc.reason == "not_in_canonical_corpus"
-    assert dc.review.canonical_ocdid is None
+    assert set(by_census_id) == {"176394", "184255"}
 
     austin = by_census_id["176394"]
     assert austin.candidate.value == (
