@@ -972,6 +972,108 @@ def test_an_independent_city_writes_one_division_on_its_canonical_place() -> Non
     ]
 
 
+DENVER = "ocd-division/country:us/state:co/place:denver"
+DENVER_COUNTY = "ocd-division/country:us/state:co/county:denver"
+
+
+def _denver_models() -> CanonicalModels:
+    canonical = _canonical(
+        DENVER_COUNTY, "Denver County", "municipality.default", "08031", (DENVER,)
+    )
+    county = _governed_county("08", "031", "Denver", DENVER_COUNTY)
+    return build_canonical_models(
+        government=_government(
+            census_government_id="117346",
+            name="CITY AND COUNTY OF DENVER",
+            normalized_name="city and county of denver",
+            political_code="CITY AND COUNTY",
+            state_fips="08",
+            state="CO",
+            county_fips="031",
+            place_fips="20000",
+            county_name="DENVER",
+            website="https://www.denvergov.org/",
+        ),
+        resolved_division=_division(
+            geoid="0820000",
+            geoidfq="1600000US0820000",
+            name="Denver",
+            namelsad="Denver city",
+            state_fips="08",
+            place_fips="20000",
+        ),
+        validation=canonical,
+        governed_counties=[county.model_copy(update={"validation": canonical})],
+    )
+
+
+def test_a_consolidated_city_and_county_writes_one_division_on_its_canonical_county() -> None:
+    models = _denver_models()
+
+    assert models.division.ocdid == DENVER_COUNTY
+    assert models.division.identifiers.get("geoid", "census").value == "08031"
+    assert models.division.identifiers.get("classfp", "census").value == "H6"
+    assert [
+        identifier.value for identifier in models.division.identifiers.get_all("alias", "ocd")
+    ] == [DENVER]
+    assert models.counties == []
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:co/county:denver/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2,
+        AdministrativeLevel.LOCALITY,
+    ]
+    assert models.division.jurisdiction_id == models.jurisdiction.ocdid
+    assert validate_canonical_models(models) == models
+
+
+KING_COUNTY = "ocd-division/country:us/state:wa/county:king"
+
+
+def test_an_ordinary_county_government_writes_its_own_county_division() -> None:
+    models = build_canonical_models(
+        government=_government(
+            census_government_id="183002",
+            name="KING COUNTY",
+            normalized_name="king county",
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            state_fips="53",
+            state="WA",
+            county_fips="033",
+            place_fips=None,
+            county_name="KING",
+            website="https://kingcounty.gov/",
+        ),
+        resolved_division=_division(
+            layer="county",
+            geography_type="county",
+            geoid="53033",
+            geoidfq="0500000US53033",
+            name="King",
+            namelsad="King County",
+            state_fips="53",
+            place_fips=None,
+            lsad="06",
+            classfp="H1",
+            mtfcc="G4020",
+        ),
+        validation=_verified_as(KING_COUNTY, "King County", "county.default"),
+    )
+
+    assert models.division.ocdid == KING_COUNTY
+    assert models.division.identifiers.get("classfp", "census").value == "H1"
+    assert models.jurisdiction.ocdid == (
+        "ocd-jurisdiction/country:us/state:wa/county:king/government"
+    )
+    assert models.jurisdiction.administrative_levels == [
+        AdministrativeLevel.ADMINISTRATIVE_AREA_2
+    ]
+    assert models.division.relationships == []
+    assert models.counties == []
+
+
 INDIANAPOLIS = "ocd-division/country:us/state:in/place:indianapolis"
 MARION = "ocd-division/country:us/state:in/county:marion"
 
