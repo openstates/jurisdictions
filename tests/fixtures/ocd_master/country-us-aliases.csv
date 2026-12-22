@@ -1,6 +1,8 @@
 id,name,sameAs,sameAsNote,validThrough,census_geoid,census_geoid_12,census_geoid_14,openstates_district,placeholder_id,sch_dist_stateid,state_id,validFrom
 ocd-division/country:us/state:ca/county:san_francisco,San Francisco County,,,,place-06075,,,,,,,
 ocd-division/country:us/state:ca/place:san_francisco,San Francisco city,ocd-division/country:us/state:ca/county:san_francisco,City-county of San Francisco CA -- coterminous and colosidated gov,,place-0667000,,,,,,,
+ocd-division/country:us/district:dc,District of Columbia,,,,,,,dc-upper-delegate-district-at-large,,,,
+ocd-division/country:us/state:dc,District of Columbia,ocd-division/country:us/district:dc,DC is a district not a state,,,,,,,,,
 ocd-division/country:us/state:hi/county:honolulu,Honolulu County,,,,place-15003,,,,,,,
 ocd-division/country:us/state:hi/place:honolulu,Honolulu County,ocd-division/country:us/state:hi/county:honolulu,Honolulu HI city-county -- census does not recognize city,,,,,,,,,
 ocd-division/country:us/state:in/county:marion,Marion County,,,,place-18097,,,,,,,

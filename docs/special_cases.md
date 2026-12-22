@@ -22,7 +22,8 @@ government source that does.
 | Consolidated city balance | Nashville-Davidson metropolitan government (balance) | TIGER place class `C8` | `CONSOLIDATED_CITY_BALANCE_CLASS_CODE` in `src/sources/census_tiger.py` |
 | Listed consolidation | Duval County and Jacksonville; Marion County and Indianapolis | `config/consolidated_governments.yaml` | `src/sources/consolidated_governments.py` |
 | Listed division relationship | Philadelphia city `equals` Philadelphia County; New York City's five counties lie `within` the city | `config/division_relationships.yaml` | `src/sources/division_relationships.py` |
-| Quarantined government | Washington, DC | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
+| District of Columbia | Washington, DC | Government state `DC` | `_dc_candidate` in `src/ocdid_rule_engine.py` |
+| Quarantined government | — | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
 
 ## OCD ID aliases
 
@@ -77,10 +78,16 @@ states: two coextensive divisions are related by `equals`, and a county wholly
 inside a city lies `within` it. See
 [Division relationships no Census file states](init_research_pipeline.md#division-relationships-no-census-file-states).
 
+## The District of Columbia
+
+Open Civic Data names the District of Columbia `district:dc`, with
+`state:dc` as its alias, and lists no county or place id for it. Its Census
+state equivalent (11) and county equivalent (11001, class `H6`) cover the same
+area, and its Census place, Washington city, is nonfunctioning. The city's
+government resolves to the county equivalent. Any government in DC held on its
+state or county equivalent takes the id `district:dc`.
+
 ## Quarantined governments
 
 A government whose generated OCD ID is not in the roster is quarantined for
-review rather than written. Washington, DC resolves to its county equivalent
-(GEOID 11001, class `H6`), whose generated id
-`county:district_of_columbia` is not in the roster; its roster id is
-`district:dc`.
+review rather than written.

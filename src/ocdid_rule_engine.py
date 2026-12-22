@@ -108,31 +108,39 @@ def _jurisdiction_candidate(
     )
 
 
+def _is_dc(government: GovernmentRecord) -> bool:
+    return government.state.strip().upper() == "DC"
+
+
+def _dc_candidate(rule: str, transformation: str) -> OCDIDCandidate:
+    # Washington, DC is represented canonically with a district segment.
+    # Its Census state equivalent and county equivalent cover the same area,
+    # and Open Civic Data lists no state, county or place id for either.
+    return _division_candidate(
+        hierarchy=(
+            "country:us",
+            "district:dc",
+        ),
+        rule=rule,
+        transformations=(
+            "state_code.lower",
+            transformation,
+        ),
+        exception=OCDIDException(
+            name="dc.district_segment",
+            category=ExceptionCategory.HIERARCHY_OVERRIDE,
+        ),
+    )
+
+
 def _state_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
     del division
 
-    # Washington, DC is represented canonically with a district segment,
-    # not the general state segment that its Census state-equivalent record
-    # would otherwise produce.
-    if government.state.strip().upper() == "DC":
-        return _division_candidate(
-            hierarchy=(
-                "country:us",
-                "district:dc",
-            ),
-            rule="state.dc",
-            transformations=(
-                "state_code.lower",
-                "state_segment.to_district",
-            ),
-            exception=OCDIDException(
-                name="dc.district_segment",
-                category=ExceptionCategory.HIERARCHY_OVERRIDE,
-            ),
-        )
+    if _is_dc(government):
+        return _dc_candidate("state.dc", "state_segment.to_district")
 
     hierarchy = (
         "country:us",
@@ -149,6 +157,9 @@ def _county_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
+    if _is_dc(government):
+        return _dc_candidate("county.dc", "county_segment.to_district")
+
     county = slug_segment(division.name)
     if not county:
         raise ValueError("resolved county name is required for OCDID generation")
@@ -218,6 +229,8 @@ def _consolidated_county_candidate(
     # A consolidated government with no Census place of its own is held on
     # the county it governs, as Open Civic Data advises for Nashville,
     # Louisville, Athens, Augusta and Butte.
+    if _is_dc(government):
+        return _dc_candidate("municipality.dc", "county_segment.to_district")
     county = _county_candidate(government, division)
     return county.model_copy(update={"rule": "municipality.consolidated_county"})
 

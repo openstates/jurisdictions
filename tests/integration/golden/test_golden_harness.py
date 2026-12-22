@@ -378,9 +378,7 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
     assert set(by_census_id) == {"124214", "176394", "184255"}
 
     dc = by_census_id["124214"]
-    assert dc.candidate.value == (
-        "ocd-division/country:us/state:dc/county:district_of_columbia"
-    )
+    assert dc.candidate.value == "ocd-division/country:us/district:dc"
     assert dc.reason == "not_in_canonical_corpus"
     assert dc.review.canonical_ocdid is None
 

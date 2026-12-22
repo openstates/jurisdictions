@@ -197,6 +197,20 @@ def test_a_canonical_id_carries_its_aliases(alias_index):
     assert [source.source_name for source in result.aliases_sources] == ["Open Civic Data"]
 
 
+def test_the_dc_district_id_is_verified_with_its_state_alias(alias_index):
+    district = "ocd-division/country:us/district:dc"
+
+    result = validate_candidate(
+        _candidate(district, ("country:us", "district:dc")), alias_index
+    )
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.canonical_ocdid == district
+    assert result.canonical_name == "District of Columbia"
+    assert result.canonical_geoid is None
+    assert result.aliases == ("ocd-division/country:us/state:dc",)
+
+
 def test_a_canonical_id_carries_its_local_aliases():
     alias = OCDAlias.model_validate(
         {

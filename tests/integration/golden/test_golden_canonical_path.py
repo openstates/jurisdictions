@@ -11,8 +11,7 @@ from tests.integration.golden.harness import (
 )
 
 VERIFIED_CENSUS_IDS = {"161205", "176868"}  # Sausalito, Tacoma
-# Washington, DC resolves to its county equivalent, whose generated
-# county OCD ID is not canonical; its OCD ID is district:dc.
+# Washington, DC takes district:dc, which the golden roster does not list.
 QUARANTINED_CENSUS_IDS = {"124214", "176394", "184255"}  # DC, Austin, Seattle
 UNRESOLVED_CENSUS_IDS: set[str] = set()
 

@@ -553,6 +553,48 @@ def test_dc_state_exception_beats_general_state_rule():
     assert candidate.exception.category is ExceptionCategory.HIERARCHY_OVERRIDE
 
 
+def _washington_dc() -> GovernmentRecord:
+    return _government(
+        census_government_id="124214",
+        name="CITY OF WASHINGTON DC",
+        normalized_name="city of washington dc",
+        state="DC",
+        state_fips="11",
+        county_fips="001",
+        place_fips="50000",
+        county_name="WASHINGTON DC",
+    )
+
+
+def _dc_county() -> CensusDivisionRecord:
+    return _county_division(
+        "11001", "District of Columbia", "District of Columbia", "H6"
+    )
+
+
+def test_dc_government_held_on_its_county_equivalent_takes_the_district_id():
+    candidate = generate_candidate(_washington_dc(), _dc_county())
+
+    assert candidate.value == "ocd-division/country:us/district:dc"
+    assert candidate.rule == "municipality.dc"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "dc.district_segment"
+    assert candidate.exception.category is ExceptionCategory.HIERARCHY_OVERRIDE
+
+
+def test_dc_county_equivalent_a_city_governs_takes_the_district_id():
+    candidate = generate_governed_county_candidate(
+        _washington_dc(),
+        _dc_county(),
+        state_counties=[_county_record("11001", "District of Columbia", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/district:dc"
+    assert candidate.rule == "county.dc"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "dc.district_segment"
+
+
 def test_normal_state_does_not_receive_dc_exception():
     candidate = generate_candidate(
         _government(
