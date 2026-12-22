@@ -195,33 +195,8 @@ The pipeline fills them this way:
 
 `src/administrative_ordering.py` gives sort keys that list records the way
 representatives are usually shown: federal, state, regional, county, city.
-The order is computed on demand from the records and never written to them.
-
-- **Jurisdiction:** by the first of its `administrative_levels`, the level
-  its OCD ID names, so San Francisco (`locality`, `administrativeArea2`)
-  sorts with the cities. Within a level a general government comes first,
-  then a school system, transit authority, special-purpose district,
-  advisory board, and boundary authority. A school district filed under its
-  county therefore sorts right after the county.
-- **Division:** at its governing Jurisdiction's level; without one, at the
-  level of the unit that governs its OCD ID, so a council district sorts
-  with its city and `sldu:43` with its state. Within a level a parent sorts
-  before its child, then by name with numbers in natural order (`2` before
-  `10`).
-- **Organization:** by its Jurisdiction, then by kind: the government as a
-  whole, executive, legislature, upper chamber, lower chamber, judiciary,
-  legislative body, department, agency, authority, board, commission,
-  advisory board, committee, then any other kind.
-- **Post:** by its Organization, then by the Google Civic Information API
-  role its `role` title maps to (`Mayor` and `Governor` are
-  `headOfGovernment`, `Lieutenant Governor` is `deputyHeadOfGovernment`;
-  unlisted titles are `otherRole`), then seats for the whole jurisdiction
-  before district seats, then by label. The government's level decides
-  where a seat sorts, not the district it is elected from.
-- **Person:** by the highest-ranked Post they hold on a given date, then by
-  `sort_name` (else `name`). People holding no Post sort last.
-
-Display groups such as "Federal" and "State" are not part of the order.
+The order is computed on demand and never written to the records. See
+[Display Order](docs/display_order.md) for the rules.
 
 ---
 
