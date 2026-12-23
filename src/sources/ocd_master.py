@@ -17,6 +17,11 @@ for the same division, as ``place:san_francisco`` names
 Local alias entries (``src/sources/ocd_aliases.py``) mark further aliases
 the same way.
 
+A ``sameAs`` between a state House district and a state Senate district, as
+``state:az/sldl:1`` names ``state:az/sldu:1``, is not an alias: the two are
+districts of different chambers with the same boundaries, and each is its
+own division. They are coterminous (``OCDMasterIndex.coterminous_of``).
+
 Upstream's ``corrections/country-us.csv`` maps ids that were never valid,
 such as ``place:st._helens``, to the id they should have been. A correction
 lets a lookup by the invalid id find the roster entry; the invalid id is not
@@ -275,6 +280,20 @@ def parse_local_csv(
     return rows, errors
 
 
+def _chamber(parsed: OCDIdParsed) -> str | None:
+    """``sldl`` for a state House district, ``sldu`` for a Senate district."""
+    segments = parsed.model_extra or {}
+    for chamber in ("sldl", "sldu"):
+        if segments.get(chamber) is not None:
+            return chamber
+    return None
+
+
+def _chamber_pair(first: OCDIdParsed, second: OCDIdParsed) -> bool:
+    """Whether one id is a state House district and the other a Senate district."""
+    return {_chamber(first), _chamber(second)} == {"sldl", "sldu"}
+
+
 def parse_corrections_csv(
     text: str, file: str = CORRECTIONS_FILENAME
 ) -> tuple[list[OCDCorrection], list[OCDRowError]]:
@@ -394,6 +413,14 @@ class OCDMasterIndex:
                 )
                 continue
             self._local_aliases[alias.alias] = alias
+        self._coterminous: dict[str, list[str]] = {}
+        for entry in self._entries.values():
+            other = self._upstream_same_as(entry.ocdid)
+            if other is not None and self._is_chamber_pair(entry.ocdid):
+                self._coterminous.setdefault(entry.ocdid, []).append(other)
+                self._coterminous.setdefault(other, []).append(entry.ocdid)
+        for districts in self._coterminous.values():
+            districts.sort()
         self._aliases: dict[str, list[str]] = {}
         for entry in self._entries.values():
             canonical = self.same_as(entry.ocdid)
@@ -488,16 +515,34 @@ class OCDMasterIndex:
             return None
         return (entry.attributes.get(SAME_AS) or "").strip() or None
 
+    def _is_chamber_pair(self, ocdid: str) -> bool:
+        """Whether ``ocdid``'s ``sameAs`` pairs a House and a Senate district."""
+        entry = self._entries.get(ocdid)
+        other = self._upstream_same_as(ocdid)
+        if entry is None or other is None:
+            return False
+        try:
+            other_parsed = OCDIdParsed.parse_ocdid(other)
+        except OCDIdParsingError:
+            return False
+        return _chamber_pair(entry.parsed, other_parsed)
+
     def same_as(self, ocdid: str) -> str | None:
         """The canonical id an alias names; None for any other id.
 
-        An alias is marked by its ``sameAs``, or by a local alias entry.
+        An alias is marked by its ``sameAs``, or by a local alias entry. A
+        ``sameAs`` that pairs a House and a Senate district marks coterminous
+        districts, not an alias.
         """
         upstream = self._upstream_same_as(ocdid)
         if upstream is not None:
-            return upstream
+            return None if self._is_chamber_pair(ocdid) else upstream
         local = self._local_aliases.get(ocdid)
         return local.canonical if local is not None else None
+
+    def coterminous_of(self, ocdid: str) -> list[str]:
+        """The districts of the other chamber with the same boundaries, sorted."""
+        return list(self._coterminous.get(ocdid, []))
 
     def corrected(self, ocdid: str) -> str | None:
         """The roster id an invalid id was corrected to; None for any other id."""

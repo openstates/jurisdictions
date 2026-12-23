@@ -38,7 +38,9 @@ class OCDIDValidationResult(BaseModel):
     (its ``census_geoid`` without the type prefix), when it gives one.
     ``aliases`` are the ids recorded as aliases of ``canonical_ocdid`` (see
     ``OCDMasterIndex.aliases_of``), and ``aliases_sources`` are the sources
-    that link them.
+    that link them. ``coterminous`` are the districts of the other legislative
+    chamber with the same boundaries (see ``OCDMasterIndex.coterminous_of``),
+    and ``coterminous_sources`` cite the roster that links them.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -52,6 +54,8 @@ class OCDIDValidationResult(BaseModel):
     review_suggestions: tuple[OCDIDReviewSuggestion, ...] = ()
     aliases: tuple[str, ...] = ()
     aliases_sources: tuple[Source, ...] = ()
+    coterminous: tuple[str, ...] = ()
+    coterminous_sources: tuple[Source, ...] = ()
 
 
 class OCDIDReviewStatus(str, Enum):
@@ -106,7 +110,9 @@ def validate_candidate(
 
     A candidate that is an alias verifies as the canonical id it names. A
     candidate that Open Civic Data lists as a corrected id verifies as the id
-    it was corrected to.
+    it was corrected to. A House or Senate district that shares its boundaries with the other
+    chamber's district verifies as itself and carries that district as
+    ``coterminous``.
     """
     corrected = index.corrected(candidate.value)
     entry = index.get(corrected or candidate.value)
@@ -133,6 +139,7 @@ def validate_candidate(
                 reason="alias_of_unknown_id",
             )
 
+    coterminous = index.coterminous_of(entry.ocdid)
     return OCDIDValidationResult(
         status=OCDIDValidationStatus.VERIFIED,
         candidate=candidate,
@@ -141,6 +148,8 @@ def validate_candidate(
         canonical_geoid=entry.attributes.get(CENSUS_GEOID, "").partition("-")[2] or None,
         aliases=tuple(index.aliases_of(entry.ocdid)),
         aliases_sources=tuple(index.alias_sources(entry.ocdid)),
+        coterminous=tuple(coterminous),
+        coterminous_sources=(index.source(),) if coterminous else (),
     )
 
 

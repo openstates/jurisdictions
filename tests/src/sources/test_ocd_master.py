@@ -288,6 +288,36 @@ class TestLocalAliases:
         assert "ocd alias skipped" in caplog.text
 
 
+AZ_HOUSE_1 = "ocd-division/country:us/state:az/sldl:1"
+AZ_SENATE_1 = "ocd-division/country:us/state:az/sldu:1"
+
+
+@pytest.fixture
+def arizona_index() -> OCDMasterIndex:
+    entries, _ = parse_master_csv(
+        "id,name,sameAs,sameAsNote\n"
+        f"{AZ_HOUSE_1},Arizona State House district 1,{AZ_SENATE_1},"
+        "Same as Arizona State Senate District\n"
+        f"{AZ_SENATE_1},Arizona State Senate district 1,,\n"
+    )
+    return OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
+
+
+class TestCoterminousDistricts:
+    def test_a_house_district_is_not_an_alias_of_its_senate_district(self, arizona_index):
+        assert arizona_index.same_as(AZ_HOUSE_1) is None
+        assert arizona_index.aliases_of(AZ_SENATE_1) == []
+        assert arizona_index.alias_sources(AZ_SENATE_1) == []
+
+    def test_house_and_senate_districts_are_coterminous_both_ways(self, arizona_index):
+        assert arizona_index.coterminous_of(AZ_HOUSE_1) == [AZ_SENATE_1]
+        assert arizona_index.coterminous_of(AZ_SENATE_1) == [AZ_HOUSE_1]
+
+    def test_an_alias_is_not_coterminous(self, alias_index):
+        assert alias_index.coterminous_of(SF_COUNTY) == []
+        assert alias_index.coterminous_of(SF_PLACE) == []
+
+
 ST_HELENS = "ocd-division/country:us/state:or/place:st_helens"
 ST_HELENS_MISSPELLED = "ocd-division/country:us/state:or/place:st._helens"
 

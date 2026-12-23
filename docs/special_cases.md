@@ -14,6 +14,7 @@ government source that does.
 | Case | Example | Recognized by | Rule or list |
 |---|---|---|---|
 | OCD ID alias | `place:nashville` is an alias of `county:davidson` | `sameAs` in the Open Civic Data roster, and `config/ocd_aliases.yaml` | `src/sources/ocd_master.py`, `src/sources/ocd_aliases.py` |
+| Coterminous legislative districts | `state:az/sldl:1` and `state:az/sldu:1` have the same boundaries | `sameAs` between an `sldl` and an `sldu` id in the Open Civic Data roster | `src/sources/ocd_master.py` |
 | Corrected OCD ID | `place:st._helens` validates as `place:st_helens` | `corrections/country-us.csv` in Open Civic Data | `src/sources/ocd_master.py` |
 | Roster addition | Census-designated places upstream lacks, as `state:<st>/cdp:<name>` | `config/ocd_master_overrides.yaml` | `src/sources/ocd_master_overrides.py` |
 | Census-designated place | Unincorporated communities the Census delineates | TIGER place class `U1`/`U2`, or LSAD `57` | `place_layer_key` in `src/sources/census_tiger.py` |
@@ -34,6 +35,9 @@ Some roster ids name the same division as another id. A generated id that is
 an alias validates as its canonical id, and the Division lists its aliases as
 `ocd` / `alias` identifiers. See
 [Open Civic Data aliases](init_research_pipeline.md#open-civic-data-aliases).
+A `sameAs` between a state House district and a state Senate district marks
+two districts with the same boundaries, not an alias; each validates as
+itself.
 
 An id Open Civic Data lists as corrected, such as `place:st._helens`,
 validates as the id it was corrected to and is not recorded on the Division.

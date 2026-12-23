@@ -670,7 +670,11 @@ display order (2026-12-22). `resolve_organizations` returns none yet, so
 no golden file changes until a charter source is connected. #240 is done
 (2026-12-22): aliases are `ocd` / `alias` identifiers on the canonical
 Division, and corrected ids validate as their correct id without being
-stored. The golden harness does not load the corrections file, so no
+stored. A `sameAs` between a House (`sldl`) and Senate (`sldu`) district
+marks coterminous districts: each validates as itself and the result lists
+the other as `coterminous`. Writing those as `equals` relationships waits
+for the rework pipeline to generate state legislative districts (no rework
+issue yet; #249 and #250 are legacy bugs). The golden harness does not load the corrections file, so no
 golden file changes.
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,

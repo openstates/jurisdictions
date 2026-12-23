@@ -323,6 +323,51 @@ def test_a_corrected_id_verifies_as_its_correct_id(upstream_index):
     assert result.aliases == ()
 
 
+AZ_HOUSE_1 = "ocd-division/country:us/state:az/sldl:1"
+AZ_SENATE_1 = "ocd-division/country:us/state:az/sldu:1"
+ARIZONA_ROWS = (
+    f"{AZ_HOUSE_1},Arizona State House district 1,{AZ_SENATE_1},"
+    "Same as Arizona State Senate District,,,sldl-04001,sldl-04001,az-lower-1,,,,\n"
+    f"{AZ_SENATE_1},Arizona State Senate district 1,,,,,sldu-04001,sldu-04001,az-upper-1,,,,\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("district", "level", "name", "other"),
+    [
+        (AZ_HOUSE_1, "sldl:1", "Arizona State House district 1", AZ_SENATE_1),
+        (AZ_SENATE_1, "sldu:1", "Arizona State Senate district 1", AZ_HOUSE_1),
+    ],
+)
+def test_house_and_senate_districts_verify_as_themselves_and_share_boundaries(
+    district, level, name, other
+):
+    entries, _ = parse_master_csv(MASTER_HEADER + ARIZONA_ROWS)
+    index = OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
+
+    result = validate_candidate(
+        _candidate(district, ("country:us", "state:az", level)), index
+    )
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.canonical_ocdid == district
+    assert result.canonical_name == name
+    assert result.aliases == ()
+    assert result.coterminous == (other,)
+    assert result.coterminous_sources == (index.source(),)
+
+
+def test_an_id_with_no_coterminous_district_cites_no_coterminous_source(
+    upstream_index,
+):
+    result = validate_candidate(
+        _candidate(BOAZ, ("country:us", "state:al", "place:boaz")), upstream_index
+    )
+
+    assert result.coterminous == ()
+    assert result.coterminous_sources == ()
+
+
 def test_an_alias_of_an_unknown_id_is_quarantined():
     text = (
         "id,name,sameAs\n"

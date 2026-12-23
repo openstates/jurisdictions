@@ -41,6 +41,14 @@ whose ids are not both in the roster, or whose alias upstream already marks,
 is skipped and logged as `ocd alias skipped`. The model and loader are in
 `src/sources/ocd_aliases.py`.
 
+A `sameAs` between a state House district and a state Senate district is not
+an alias. In Arizona, Idaho, Maryland, Nebraska, New Jersey, North Dakota,
+South Dakota and Washington, the roster marks House districts with the Senate
+district of the same number, as `state:az/sldl:1` names `state:az/sldu:1`:
+the two chambers' districts have the same boundaries. Each validates as
+itself, and the validation result lists the other chamber's district as
+`coterminous`, cited to the roster (`OCDMasterIndex.coterminous_of`).
+
 ## Corrected Open Civic Data ids
 
 Upstream's `corrections/country-us.csv` maps ids that were never valid to the

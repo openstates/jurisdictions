@@ -74,7 +74,7 @@ ocd-division/country:us/state:mn/place:st_anthony_~hennepin~ramsey_counties~
 
 | | |
 |---|---|
-| Same idea | `id` = `ocdid`; `country`; `display_name`; `geometries` (`start` / `end` = `valid_from` / `valid_to`; `boundary.centroid`, `boundary.extent`); master-list `validFrom` / `validThrough` = `valid_from` / `valid_to`; master-list `census_geoid` → `identifiers`; a master-list row whose `sameAs` names a Division's ID → an `identifiers` entry on that Division (authority `ocd`, ID type `alias`) |
+| Same idea | `id` = `ocdid`; `country`; `display_name`; `geometries` (`start` / `end` = `valid_from` / `valid_to`; `boundary.centroid`, `boundary.extent`); master-list `validFrom` / `validThrough` = `valid_from` / `valid_to`; master-list `census_geoid` → `identifiers`; a master-list row whose `sameAs` names a Division's ID → an `identifiers` entry on that Division (authority `ocd`, ID type `alias`), except a `sameAs` between a state House (`sldl`) and Senate (`sldu`) district, which marks two Divisions with the same boundaries |
 | Direction | An OCD Division lists its `children`. Here the containing Division is derived from the OCD ID (`parent_ocdid`), and children are found by prefix. |
 | Only in OCD | Master-list `sameAsNote`, and the `corrections` files (IDs that were never valid) |
 | Only here | `classification`, `other_names`, `identifiers` beyond the Census GEOID (FIPS codes, every county a Division intersects), `metadata.population`, `jurisdiction_id`, `sourcing` |
