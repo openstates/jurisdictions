@@ -16,6 +16,11 @@ for the same division, as ``place:san_francisco`` names
 ``identifiers/country-us/aliases.csv`` and compiles them into the master.
 Local alias entries (``src/sources/ocd_aliases.py``) mark further aliases
 the same way.
+
+Upstream's ``corrections/country-us.csv`` maps ids that were never valid,
+such as ``place:st._helens``, to the id they should have been. A correction
+lets a lookup by the invalid id find the roster entry; the invalid id is not
+an alias and is never written to a Division.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from logging import getLogger
 
+from pydantic import BaseModel, ConfigDict
 from rapidfuzz import fuzz
 
 from civic_schemas.shared.ocdid import OCDIdParsed
@@ -65,6 +71,12 @@ LOCAL_COLUMNS = ("id", "name")
 # The canonical id an alias names. Upstream compiles it into the master from
 # identifiers/country-us/aliases.csv.
 SAME_AS = "sameAs"
+DATASET_CORRECTIONS = "ocd-division-ids/corrections/country-us.csv"
+CORRECTIONS_FILENAME = "corrections-country-us.csv"
+CORRECTIONS_URL = (
+    "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids"
+    "/master/corrections/country-us.csv"
+)
 
 
 def master_url() -> str:
@@ -97,6 +109,31 @@ def local_spec(state: str, release: str = DEFAULT_RELEASE) -> SnapshotSpec:
         release=release,
         filename=LOCAL_FILENAME.format(state=state),
         url=local_url(state),
+    )
+
+
+def corrections_spec(release: str = DEFAULT_RELEASE) -> SnapshotSpec:
+    """Snapshot spec for the national corrections CSV."""
+    return SnapshotSpec(
+        source=SOURCE,
+        source_name=SOURCE_NAME,
+        dataset=DATASET_CORRECTIONS,
+        release=release,
+        filename=CORRECTIONS_FILENAME,
+        url=CORRECTIONS_URL,
+    )
+
+
+async def fetch_corrections(
+    store: SnapshotStore,
+    downloader: AsyncDownloader,
+    *,
+    retrieved_at: datetime,
+    release: str = DEFAULT_RELEASE,
+    refresh: bool = False,
+) -> Snapshot:
+    return await store.fetch(
+        corrections_spec(release), downloader, retrieved_at=retrieved_at, refresh=refresh
     )
 
 
@@ -157,6 +194,16 @@ class Suggestion:
     ocdid: str
     name: str
     score: float
+
+
+class OCDCorrection(BaseModel):
+    """An id that was never valid, the id it should have been, and why."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incorrect: str
+    correct: str
+    note: str = ""
 
 
 def _parse(
@@ -228,6 +275,37 @@ def parse_local_csv(
     return rows, errors
 
 
+def parse_corrections_csv(
+    text: str, file: str = CORRECTIONS_FILENAME
+) -> tuple[list[OCDCorrection], list[OCDRowError]]:
+    """Parse the corrections CSV (``incorrectId,id,note``).
+
+    Only the correct id is parsed: the incorrect one was never a valid id.
+    """
+    corrections: list[OCDCorrection] = []
+    errors: list[OCDRowError] = []
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    for row in reader:
+        line = reader.line_num
+        incorrect = (row.get("incorrectId") or "").strip()
+        correct = (row.get("id") or "").strip()
+        if not incorrect:
+            errors.append(
+                OCDRowError(file=file, line=line, raw_id="", reason="empty incorrectId")
+            )
+            continue
+        if _parse(correct, file, line, errors) is None:
+            continue
+        corrections.append(
+            OCDCorrection(
+                incorrect=incorrect,
+                correct=correct,
+                note=(row.get("note") or "").strip(),
+            )
+        )
+    return corrections, errors
+
+
 def apply_overrides(
     entries: Iterable[OCDMasterEntry], overrides: Iterable[OCDMasterOverride]
 ) -> list[OCDMasterEntry]:
@@ -288,6 +366,7 @@ class OCDMasterIndex:
         errors: Iterable[OCDRowError] = (),
         local: Mapping[str, Iterable[str]] | None = None,
         aliases: Iterable[OCDAlias] = (),
+        corrections: Iterable[OCDCorrection] = (),
     ) -> None:
         self._entries: dict[str, OCDMasterEntry] = {}
         for entry in entries:
@@ -322,6 +401,19 @@ class OCDMasterIndex:
                 self._aliases.setdefault(canonical, []).append(entry.ocdid)
         for names in self._aliases.values():
             names.sort()
+        self._corrections: dict[str, str] = {}
+        for correction in corrections:
+            if correction.correct not in self._entries:
+                logger.warning(
+                    "ocd correction skipped",
+                    extra={
+                        "incorrect": correction.incorrect,
+                        "correct": correction.correct,
+                        "reason": "not_in_roster",
+                    },
+                )
+                continue
+            self._corrections[correction.incorrect] = correction.correct
 
     @classmethod
     def from_snapshots(
@@ -330,16 +422,25 @@ class OCDMasterIndex:
         local: Mapping[str, Snapshot] | None = None,
         overrides: Iterable[OCDMasterOverride] = (),
         aliases: Iterable[OCDAlias] = (),
+        corrections: Snapshot | None = None,
     ) -> OCDMasterIndex:
         """Build the index from a master snapshot and per-state local snapshots.
 
         ``overrides`` are applied to the master entries; see
         ``apply_overrides``. ``aliases`` are local alias entries; one whose
         ids are not both in the roster, or whose alias upstream already
-        marks, is skipped with a warning.
+        marks, is skipped with a warning. ``corrections`` is the corrections
+        snapshot; a correction to an id missing from the roster is skipped
+        with a warning.
         """
         entries, errors = parse_master_csv(master.read_text(), master.path.name)
         entries = apply_overrides(entries, overrides)
+        parsed_corrections: list[OCDCorrection] = []
+        if corrections is not None:
+            parsed_corrections, correction_errors = parse_corrections_csv(
+                corrections.read_text(), corrections.path.name
+            )
+            errors.extend(correction_errors)
         local_ids: dict[str, list[str]] = {}
         for state, snapshot in (local or {}).items():
             rows, local_errors = parse_local_csv(
@@ -362,6 +463,7 @@ class OCDMasterIndex:
             errors=errors,
             local=local_ids,
             aliases=aliases,
+            corrections=parsed_corrections,
         )
 
     def __len__(self) -> int:
@@ -396,6 +498,10 @@ class OCDMasterIndex:
             return upstream
         local = self._local_aliases.get(ocdid)
         return local.canonical if local is not None else None
+
+    def corrected(self, ocdid: str) -> str | None:
+        """The roster id an invalid id was corrected to; None for any other id."""
+        return self._corrections.get(ocdid)
 
     def aliases_of(self, ocdid: str) -> list[str]:
         """The aliases that name ``ocdid``, sorted."""

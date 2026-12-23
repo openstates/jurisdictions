@@ -104,9 +104,12 @@ def validate_candidate(
 ) -> OCDIDValidationResult:
     """Validate by exact membership; suggestions are review context only.
 
-    A candidate that is an alias verifies as the canonical id it names.
+    A candidate that is an alias verifies as the canonical id it names. A
+    candidate that Open Civic Data lists as a corrected id verifies as the id
+    it was corrected to.
     """
-    entry = index.get(candidate.value)
+    corrected = index.corrected(candidate.value)
+    entry = index.get(corrected or candidate.value)
 
     if entry is None:
         return OCDIDValidationResult(

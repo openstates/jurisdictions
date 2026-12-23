@@ -667,7 +667,11 @@ models, the Division identifiers or the populated fields, and so the
 golden files. #238 (ordering from broadest to narrowest government) is
 done: a Jurisdiction's organizations and their posts are written in
 display order (2026-12-22). `resolve_organizations` returns none yet, so
-no golden file changes until a charter source is connected.
+no golden file changes until a charter source is connected. #240 is done
+(2026-12-22): aliases are `ocd` / `alias` identifiers on the canonical
+Division, and corrected ids validate as their correct id without being
+stored. The golden harness does not load the corrections file, so no
+golden file changes.
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
 DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and

@@ -12,8 +12,6 @@ ROOT = Path(__file__).parent.parent.parent
 ocdid_master_mapper = {
     "id": "id",
     "name": "display_name",
-    "sameAs": "other_names",
-    "sameAsNote": "metadata.other_names_note",
     "validThrough": "valid_to",
     "openstates_district": "metadata.openstates_district",
     "placeholder_id": "metadata.placeholder_id",  # Only 5284 values

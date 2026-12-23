@@ -11,14 +11,17 @@ from src.init_migration.download_manager import DownloadManager
 from src.init_migration.downloader import AsyncDownloader
 from src.sources.ocd_aliases import OCDAlias
 from src.sources.ocd_master import (
+    OCDCorrection,
     OCDMasterIndex,
     OCDRowError,
+    corrections_spec,
     fetch_local,
     fetch_master,
     local_spec,
     local_url,
     master_spec,
     master_url,
+    parse_corrections_csv,
     parse_local_csv,
     parse_master_csv,
 )
@@ -283,6 +286,76 @@ class TestLocalAliases:
         assert index.aliases_of(SF_COUNTY) == [SF_PLACE]
         assert index.alias_sources(SF_COUNTY) == [index.source()]
         assert "ocd alias skipped" in caplog.text
+
+
+ST_HELENS = "ocd-division/country:us/state:or/place:st_helens"
+ST_HELENS_MISSPELLED = "ocd-division/country:us/state:or/place:st._helens"
+
+
+def _corrections_snapshot(tmp_path: Path, rows: str):
+    return SnapshotStore(tmp_path).put(
+        corrections_spec(),
+        f"incorrectId,id,note\n{rows}".encode(),
+        retrieved_at=RETRIEVED_AT,
+    )
+
+
+def _st_helens_master():
+    entries, _ = parse_master_csv(f"id,name\n{ST_HELENS},St. Helens city\n")
+    return entries
+
+
+class TestCorrections:
+    def test_corrections_spec_points_at_the_corrections_file(self):
+        spec = corrections_spec()
+        assert spec.source == "ocd_master"
+        assert spec.dataset == "ocd-division-ids/corrections/country-us.csv"
+        assert spec.url == (
+            "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids"
+            "/master/corrections/country-us.csv"
+        )
+
+    def test_parses_each_incorrect_id_with_its_correct_id(self):
+        text = (
+            "incorrectId,id,note\n"
+            f"{ST_HELENS_MISSPELLED},{ST_HELENS},st. -> st\n"
+            "ocd-division/country:us/state:or/place:x,not-an-id,bad\n"
+        )
+
+        corrections, errors = parse_corrections_csv(text, "country-us.csv")
+
+        assert corrections == [
+            OCDCorrection(incorrect=ST_HELENS_MISSPELLED, correct=ST_HELENS, note="st. -> st")
+        ]
+        assert [(error.line, error.raw_id) for error in errors] == [(3, "not-an-id")]
+
+    def test_an_incorrect_id_names_its_correct_id(self):
+        corrections, _ = parse_corrections_csv(
+            f"incorrectId,id,note\n{ST_HELENS_MISSPELLED},{ST_HELENS},st. -> st\n"
+        )
+        index = OCDMasterIndex(
+            _st_helens_master(),
+            metadata=load_snapshot(FIXTURE).metadata,
+            corrections=corrections,
+        )
+
+        assert index.corrected(ST_HELENS_MISSPELLED) == ST_HELENS
+        assert index.corrected(ST_HELENS) is None
+        assert ST_HELENS_MISSPELLED not in index
+
+    def test_a_correction_to_an_id_missing_from_the_roster_is_skipped(
+        self, tmp_path, caplog
+    ):
+        corrections = _corrections_snapshot(
+            tmp_path, f"{ST_HELENS_MISSPELLED},{ST_HELENS},st. -> st\n"
+        )
+        with caplog.at_level("WARNING"):
+            index = OCDMasterIndex.from_snapshots(
+                load_snapshot(FIXTURE), corrections=corrections
+            )
+
+        assert index.corrected(ST_HELENS_MISSPELLED) is None
+        assert "ocd correction skipped" in caplog.text
 
 
 class TestLocalFiles:

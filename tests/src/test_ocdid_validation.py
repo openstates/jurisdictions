@@ -14,7 +14,11 @@ from src.ocdid_validation import (
 )
 from src.resolve_government import CensusDivisionRecord
 from src.sources.ocd_aliases import OCDAlias
-from src.sources.ocd_master import OCDMasterIndex, parse_master_csv
+from src.sources.ocd_master import (
+    OCDMasterIndex,
+    parse_corrections_csv,
+    parse_master_csv,
+)
 from src.sources.snapshot import load_snapshot
 
 FIXTURE = Path("tests/fixtures/ocd_master/country-us.csv")
@@ -243,6 +247,80 @@ def test_an_id_without_aliases_cites_no_alias_source(canonical_index):
 
     assert result.aliases == ()
     assert result.aliases_sources == ()
+
+
+MASTER_HEADER = (
+    "id,name,sameAs,sameAsNote,validThrough,census_geoid,census_geoid_12,"
+    "census_geoid_14,openstates_district,placeholder_id,sch_dist_stateid,state_id,validFrom\n"
+)
+ANCHORAGE_BOROUGH = "ocd-division/country:us/state:ak/borough:anchorage"
+ANCHORAGE_PLACE = "ocd-division/country:us/state:ak/place:anchorage"
+BOAZ = "ocd-division/country:us/state:al/place:boaz"
+MOUNTAINBORO = "ocd-division/country:us/state:al/place:mountainboro"
+ST_HELENS = "ocd-division/country:us/state:or/place:st_helens"
+ST_HELENS_MISSPELLED = "ocd-division/country:us/state:or/place:st._helens"
+UPSTREAM_ROWS = (
+    f"{ANCHORAGE_BOROUGH},Anchorage Municipality,,,,place-02020,,,,,,,\n"
+    f"{ANCHORAGE_PLACE},Anchorage municipality,{ANCHORAGE_BOROUGH},"
+    "City-borough of Anchorage AK -- coterminous and colosidated gov,,place-0203000,,,,,,,\n"
+    f"{BOAZ},Boaz city,,,,place-0107912,,,,,,,\n"
+    f"{MOUNTAINBORO},Boaz city,{BOAZ},Mountainboro AL is a neighborhood only -- "
+    "used to be separate -- now consolidated with Boaz,,,,,,,,,\n"
+    f"{ST_HELENS},St. Helens city,,,,place-4164600,,,,,,,\n"
+)
+
+
+@pytest.fixture
+def upstream_index() -> OCDMasterIndex:
+    entries, _ = parse_master_csv(MASTER_HEADER + UPSTREAM_ROWS)
+    corrections, _ = parse_corrections_csv(
+        f"incorrectId,id,note\n{ST_HELENS_MISSPELLED},{ST_HELENS},st. -> st\n"
+    )
+    return OCDMasterIndex(
+        entries, metadata=load_snapshot(FIXTURE).metadata, corrections=corrections
+    )
+
+
+@pytest.mark.parametrize(
+    ("anchorage", "level"),
+    [(ANCHORAGE_PLACE, "place:anchorage"), (ANCHORAGE_BOROUGH, "borough:anchorage")],
+)
+def test_both_anchorage_ids_verify_as_the_borough(upstream_index, anchorage, level):
+    result = validate_candidate(
+        _candidate(anchorage, ("country:us", "state:ak", level)), upstream_index
+    )
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.canonical_ocdid == ANCHORAGE_BOROUGH
+    assert result.canonical_geoid == "02020"
+    assert result.aliases == (ANCHORAGE_PLACE,)
+
+
+def test_a_merged_place_verifies_as_the_place_it_merged_into(upstream_index):
+    result = validate_candidate(
+        _candidate(MOUNTAINBORO, ("country:us", "state:al", "place:mountainboro")),
+        upstream_index,
+    )
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.canonical_ocdid == BOAZ
+    assert result.canonical_name == "Boaz city"
+    assert result.aliases == (MOUNTAINBORO,)
+
+
+def test_a_corrected_id_verifies_as_its_correct_id(upstream_index):
+    candidate = _candidate(
+        ST_HELENS_MISSPELLED, ("country:us", "state:or", "place:st._helens")
+    )
+
+    result = validate_candidate(candidate, upstream_index)
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.candidate == candidate
+    assert result.canonical_ocdid == ST_HELENS
+    assert result.canonical_name == "St. Helens city"
+    assert result.canonical_geoid == "4164600"
+    assert result.aliases == ()
 
 
 def test_an_alias_of_an_unknown_id_is_quarantined():

@@ -41,6 +41,16 @@ whose ids are not both in the roster, or whose alias upstream already marks,
 is skipped and logged as `ocd alias skipped`. The model and loader are in
 `src/sources/ocd_aliases.py`.
 
+## Corrected Open Civic Data ids
+
+Upstream's `corrections/country-us.csv` maps ids that were never valid to the
+id they should have been, such as `place:st._helens` to `place:st_helens`.
+`OCDMasterIndex.from_snapshots` reads it when given the corrections snapshot
+(`corrections_spec` in `src/sources/ocd_master.py`). A generated id that is a
+corrected id validates as the id it was corrected to. The invalid id is not an
+alias: it is never written to a Division. A correction whose id is not in the
+roster is skipped and logged as `ocd correction skipped`.
+
 ## Consolidated governments Census codes do not identify
 
 When several municipal governments in the Government Units listing name a

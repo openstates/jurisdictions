@@ -100,7 +100,9 @@ package's own:
   `config/ocd_aliases.yaml` adds aliases upstream does not mark, each with
   its source. A generated ID that is an alias validates as its canonical ID,
   and a Division lists every alias of its ID as an `ocd` / `alias`
-  identifier, cited to the roster or the entry's source. When a city and the
+  identifier, cited to the roster or the entry's source. An ID the roster's
+  corrections file lists as never valid, such as `place:st._helens`,
+  validates as its corrected ID and is not listed. When a city and the
   county it governs have the same canonical ID, one Division is written for
   both, from the Census record whose GEOID the roster gives that ID, and its
   link to the city's Jurisdiction is cited to the county's TIGER record too.
