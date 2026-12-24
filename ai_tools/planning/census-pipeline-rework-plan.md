@@ -661,8 +661,10 @@ Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #240 (
 corrected Division IDs), #244 (capital, the seat of government, on
 Jurisdictions), #153 (Division time zone from the centroid),
 #210 (Jurisdiction `feature_flags` baseline), #215
-(Division population) and #266 (consolidated city-counties and
-independent cities resolve to the city's Jurisdiction) are done. Each changes the
+(Division population), #266 (consolidated city-counties and
+independent cities resolve to the city's Jurisdiction) and #273 (each
+state's Jurisdiction, legislature, and House and Senate district
+Divisions) are done. Each changes the
 models, the Division identifiers or the populated fields, and so the
 golden files. #238 (ordering from broadest to narrowest government) is
 done: a Jurisdiction's organizations and their posts are written in
@@ -672,10 +674,11 @@ no golden file changes until a charter source is connected. #240 is done
 Division, and corrected ids validate as their correct id without being
 stored. A `sameAs` between a House (`sldl`) and Senate (`sldu`) district
 marks coterminous districts: each validates as itself and the result lists
-the other as `coterminous`. Writing those as `equals` relationships waits
-for the rework pipeline to generate state legislative districts (no rework
-issue yet; #249 and #250 are legacy bugs). The golden harness does not load the corrections file, so no
-golden file changes.
+the other as `coterminous`. Writing those as `equals` relationships is
+part of #273 (added to this gate 2026-12-24), which generates state
+legislative districts in the rework pipeline; #249 and #250 are the legacy
+bugs it replaces. The golden harness does not load the corrections file,
+so no golden file changes.
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
 DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
