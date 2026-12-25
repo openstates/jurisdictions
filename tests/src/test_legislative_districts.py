@@ -1,12 +1,8 @@
 """Tests for pairing Open States legislative districts with Census districts."""
 
-from datetime import UTC, datetime
-from pathlib import Path
-
 import pytest
 
 from civic_schemas.shared.relationship import RelationshipType, TargetModel
-from civic_schemas.shared.source import SourceType
 from src.legislative_districts import (
     MatchMethod,
     UnmatchedReason,
@@ -14,67 +10,18 @@ from src.legislative_districts import (
     district_name_key,
     match_legislative_districts,
 )
-from src.models.shared.source import Source
 from src.ocdid_validation import OCDIDValidationStatus
-from src.sources.census_tiger import TigerRecord, load_tiger_config
-from src.sources.legislative_seats import LegislativeSeats
-from src.sources.ocd_master import OCDMasterIndex, parse_master_csv
-from src.sources.openstates_metadata import (
-    OpenStatesChamber,
-    OpenStatesDistrict,
-    OpenStatesLegislature,
-)
-from src.sources.snapshot import load_snapshot
+from src.sources.census_tiger import load_tiger_config
+from tests.fixtures.legislatures import LOWER, UPPER
+from tests.fixtures.legislatures import census as _census
+from tests.fixtures.legislatures import chamber as _chamber
+from tests.fixtures.legislatures import district as _district
+from tests.fixtures.legislatures import idaho_house_seats as _idaho_house_seats
+from tests.fixtures.legislatures import legislature as _legislature
+from tests.fixtures.legislatures import roster as _index
+from tests.fixtures.legislatures import source as _source
 
-FIXTURE = Path("tests/fixtures/ocd_master/country-us.csv")
-UPPER = "state_legislative_district_upper"
-LOWER = "state_legislative_district_lower"
 AZ = "ocd-division/country:us/state:az"
-
-
-def _index(*ids_and_same_as: tuple[str, str]) -> OCDMasterIndex:
-    rows = "".join(f"{ocdid},name,{same_as}\n" for ocdid, same_as in ids_and_same_as)
-    entries, _ = parse_master_csv("id,name,sameAs\n" + rows)
-    return OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
-
-
-def _district(name: str, division_id: str | None, seats: int = 1) -> OpenStatesDistrict:
-    return OpenStatesDistrict(
-        name=name, division_id=division_id, seats=seats, title="Member", voting=True
-    )
-
-
-def _chamber(chamber_type: str, *districts: OpenStatesDistrict) -> OpenStatesChamber:
-    return OpenStatesChamber(
-        chamber_type=chamber_type,
-        name=chamber_type.title(),
-        title="Member",
-        seats=sum(d.seats for d in districts),
-        organization_id="ocd-organization/00000000-0000-0000-0000-000000000000",
-        districts=districts,
-    )
-
-
-def _legislature(state: str, *chambers: OpenStatesChamber) -> OpenStatesLegislature:
-    return OpenStatesLegislature(
-        state=state,
-        name="Legislature",
-        organization_id="ocd-organization/00000000-0000-0000-0000-000000000001",
-        division_id=f"ocd-division/country:us/state:{state}",
-        jurisdiction_id=f"ocd-jurisdiction/country:us/state:{state}/government",
-        unicameral=len(chambers) == 1,
-        chambers=chambers,
-    )
-
-
-def _census(layer: str, statefp: str, code: str, name: str) -> TigerRecord:
-    return TigerRecord(
-        layer=layer,
-        geography="state_legislative_district",
-        geoid=statefp + code,
-        name=name,
-        statefp=statefp,
-    )
 
 
 def test_districts_with_the_same_name_are_paired_and_their_ocd_ids_verified():
@@ -199,27 +146,6 @@ def test_a_unicameral_legislature_is_paired_with_senate_districts():
 ID = "ocd-division/country:us/state:id"
 
 
-def _idaho_house_seats() -> LegislativeSeats:
-    return LegislativeSeats.model_validate(
-        {
-            "seated_districts": [
-                {
-                    "state": "id",
-                    "chamber": "lower",
-                    "seats": ["A", "B"],
-                    "reason": "Each district's seats are Position A and Position B.",
-                    "source": {
-                        "source_name": "Idaho Legislature",
-                        "source_type": "human_researched",
-                        "source_url": "https://legislature.idaho.gov/",
-                        "retrieval_date": "2026-12-25",
-                    },
-                }
-            ]
-        }
-    )
-
-
 def test_a_seated_districts_seats_are_paired_as_one_district():
     legislature = _legislature(
         "id",
@@ -286,17 +212,6 @@ def test_two_census_districts_with_the_same_name_key_are_an_error():
 
     with pytest.raises(ValueError, match="same name key"):
         match_legislative_districts(legislature, census, _index())
-
-
-def _source(name: str, dataset: str) -> Source:
-    return Source(
-        source_name=name,
-        source_type=SourceType.SCRAPED,
-        source_url="https://example.org/",
-        dataset=dataset,
-        release="2025",
-        retrieval_date=datetime(2026, 12, 1, tzinfo=UTC),
-    )
 
 
 TIGER_SOURCES = {

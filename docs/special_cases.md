@@ -82,6 +82,18 @@ Nebraska's legislature has one chamber, so the `sldl` id the roster lists as
 coterminous with a Nebraska district is an `ocd` / `alias` identifier of that
 district.
 
+The legislature is an Organization of the state government Jurisdiction,
+with its Senate (`upper`) and House (`lower`) as Organizations under it;
+Nebraska's is one Organization that holds its seats itself. Each paired
+district is a `district` Post of its chamber, naming the district's Division,
+with the member's title as its `role` and the district's seat count as its
+`maximum_memberships` (two for each Washington House district). Each of
+Idaho's designated seats is its own Post, so House district `1` has Posts
+`1A` and `1B`. A district that was not paired, such as a New Hampshire
+floterial district or a Maine tribal seat, has no Post; its seats still count
+in its chamber's `total_seats`. Every Organization and Post is cited to Open
+States (see `src/legislature_organizations.py`).
+
 ## Roster additions and Census-designated places
 
 A Census-designated place is an unincorporated community the Census
