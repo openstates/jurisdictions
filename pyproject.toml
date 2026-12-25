@@ -22,6 +22,7 @@ dependencies = [
     "ddgs>=9.14.4",
     "openpyxl>=3.1.5",
     "civic-schemas",
+    "openstates-metadata==2026.12.22",
 ]
 
 [tool.uv.workspace]

@@ -52,7 +52,7 @@ class TestConfig:
     def test_default_config_path_is_the_repo_file(self):
         assert DEFAULT_CONFIG_PATH == Path("config/tiger_layers.yaml").resolve()
 
-    def test_six_geographies(self, config):
+    def test_seven_geographies(self, config):
         assert config.geographies() == [
             "consolidated_city",
             "county",
@@ -60,6 +60,7 @@ class TestConfig:
             "place",
             "school_district",
             "state",
+            "state_legislative_district",
         ]
 
     @pytest.mark.parametrize(
@@ -86,6 +87,20 @@ class TestConfig:
             ("school_district_unified", "school_district", "School", 0, 7),
             ("school_district_secondary", "school_district", "School", 1, 7),
             ("school_district_elementary", "school_district", "School", 2, 7),
+            (
+                "state_legislative_district_upper",
+                "state_legislative_district",
+                "Legislative",
+                1,
+                5,
+            ),
+            (
+                "state_legislative_district_lower",
+                "state_legislative_district",
+                "Legislative",
+                2,
+                5,
+            ),
         ],
     )
     def test_layer_resolution(self, config, key, geography, service, layer, length):
@@ -132,6 +147,8 @@ class TestTigerLineNaming:
             ("school_district_unified", "UNSD/tl_2025_06_unsd.zip"),
             ("school_district_secondary", "SCSD/tl_2025_06_scsd.zip"),
             ("school_district_elementary", "ELSD/tl_2025_06_elsd.zip"),
+            ("state_legislative_district_upper", "SLDU/tl_2025_06_sldu.zip"),
+            ("state_legislative_district_lower", "SLDL/tl_2025_06_sldl.zip"),
         ],
     )
     def test_state_layers(self, config, key, expected):
@@ -220,6 +237,31 @@ class TestTigerWebUrls:
     def test_wrong_length_or_non_digit_rejected(self, config, key, geoid):
         with pytest.raises(ValueError, match="digits"):
             tigerweb_query_url(config, key, geoid)
+
+    @pytest.mark.parametrize(
+        "key, geoid, fragment",
+        [
+            (
+                "state_legislative_district_lower",
+                "2434A",
+                "Legislative/MapServer/2/query?where=GEOID%3D'2434A'",
+            ),
+            (
+                "state_legislative_district_upper",
+                "04001",
+                "Legislative/MapServer/1/query?where=GEOID%3D'04001'",
+            ),
+        ],
+    )
+    def test_legislative_geoids_may_carry_capital_letters(
+        self, config, key, geoid, fragment
+    ):
+        assert fragment in tigerweb_query_url(config, key, geoid)
+
+    @pytest.mark.parametrize("geoid", ["2434a", "2434", "2434A1", "24-4A"])
+    def test_malformed_legislative_geoid_rejected(self, config, geoid):
+        with pytest.raises(ValueError, match="digits or capital letters"):
+            tigerweb_query_url(config, "state_legislative_district_lower", geoid)
 
     def test_service_url_matches_golden_source(self, config):
         assert (
@@ -419,6 +461,110 @@ class TestRowValidation:
             2,
         )
         assert place_layer_key(record) == "state"
+
+
+class TestLegislativeDistricts:
+    """TIGER/Line SLDL and SLDU tables carry NAMELSAD and LSAD but no NAME."""
+
+    MD_SUBDISTRICT: ClassVar[dict[str, str]] = {
+        "STATEFP": "24",
+        "SLDLST": "34A",
+        "GEOID": "2434A",
+        "GEOIDFQ": "620L900US2434A",
+        "NAMELSAD": "State Legislative Subdistrict 34A",
+        "LSAD": "L6",
+        "LSY": "2024",
+        "MTFCC": "G5220",
+        "FUNCSTAT": "N",
+    }
+
+    def test_a_district_takes_its_name_from_namelsad(self, config):
+        record = parse_row(
+            self.MD_SUBDISTRICT, config.layer("state_legislative_district_lower"), "f", 2
+        )
+
+        assert isinstance(record, TigerRecord)
+        assert record.geography == "state_legislative_district"
+        assert record.geoid == "2434A"
+        assert record.name == "34A"
+        assert record.namelsad == "State Legislative Subdistrict 34A"
+        assert record.lsad == "L6"
+        assert record.attributes["SLDLST"] == "34A"
+        assert record.attributes["LSY"] == "2024"
+
+    @pytest.mark.parametrize(
+        "key, statefp, code, namelsad, lsad, name",
+        [
+            ("state_legislative_district_lower", "48", "047", "State House District 47", "LL", "47"),
+            ("state_legislative_district_lower", "25", "141", "19th Suffolk District", "07", "19th Suffolk"),
+            ("state_legislative_district_lower", "33", "510", "State House District Hillsborough 10", "LL", "Hillsborough 10"),
+            ("state_legislative_district_lower", "50", "001", "Addison-1 State House District", "L9", "Addison-1"),
+            ("state_legislative_district_lower", "51", "001", "Delegate District 1", "11", "1"),
+            ("state_legislative_district_lower", "06", "001", "Assembly District 1", "L3", "1"),
+            ("state_legislative_district_lower", "53", "001", "Legislative (House) District 1", "LH", "1"),
+            ("state_legislative_district_lower", "24", "003", "State Legislative District 3", "L5", "3"),
+            ("state_legislative_district_lower", "09", "001", "State Representative District 1", "09", "1"),
+            ("state_legislative_district_upper", "48", "014", "State Senate District 14", "LU", "14"),
+            ("state_legislative_district_upper", "25", "001", "1st Middlesex District", "07", "1st Middlesex"),
+            ("state_legislative_district_upper", "54", "001", "1st Senatorial District", "L2", "1st"),
+            ("state_legislative_district_upper", "53", "001", "Legislative (Senate) District 1", "LS", "1"),
+            ("state_legislative_district_upper", "11", "001", "Ward 1", "L1", "1"),
+        ],
+    )
+    def test_each_lsad_form_yields_the_district_name(
+        self, config, key, statefp, code, namelsad, lsad, name
+    ):
+        row = {
+            "STATEFP": statefp,
+            "GEOID": statefp + code,
+            "NAMELSAD": namelsad,
+            "LSAD": lsad,
+        }
+
+        record = parse_row(row, config.layer(key), "f", 2)
+
+        assert isinstance(record, TigerRecord)
+        assert record.name == name
+        assert record.geoid == statefp + code
+
+    def test_an_undefined_district_area_is_not_a_district(self, config):
+        row = {
+            "STATEFP": "25",
+            "GEOID": "25ZZZ",
+            "NAMELSAD": "State House Districts not defined",
+            "LSAD": "00",
+        }
+
+        outcome = parse_row(row, config.layer("state_legislative_district_lower"), "f", 7)
+
+        assert isinstance(outcome, TigerRowError)
+        assert "not defined" in outcome.reason
+
+    @pytest.mark.parametrize(
+        "namelsad, lsad, fragment",
+        [
+            ("State House District 47", "QQ", "LSAD 'QQ' has no district name form"),
+            ("Assembly District 1", "LL", "does not fit LSAD 'LL'"),
+            ("State House District ", "LL", "does not fit LSAD 'LL'"),
+        ],
+    )
+    def test_a_name_that_does_not_fit_its_lsad_is_an_error(
+        self, config, namelsad, lsad, fragment
+    ):
+        row = {"STATEFP": "48", "GEOID": "48047", "NAMELSAD": namelsad, "LSAD": lsad}
+
+        outcome = parse_row(row, config.layer("state_legislative_district_lower"), "f", 3)
+
+        assert isinstance(outcome, TigerRowError)
+        assert fragment in outcome.reason
+
+    def test_other_layers_still_require_digit_geoids(self, config):
+        row = {"STATEFP": "06", "GEOID": "067036A", "NAME": "Sausalito"}
+
+        outcome = parse_row(row, config.layer("place"), "f", 2)
+
+        assert isinstance(outcome, TigerRowError)
+        assert "GEOID is not 7 digits" in outcome.reason
 
 
 class TestFetch:
