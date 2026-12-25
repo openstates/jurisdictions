@@ -658,9 +658,7 @@ UUID5 ids for every record type) are decided, and #231 (every county a
 Division intersects as `countyfp` identifiers), #232 (state-level `cdp:`
 OCD IDs for census-designated places), #234 (Division OCD IDs follow Open
 Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #240 (Open Civic Data `sameAs` and
-corrected Division IDs), #244 (capital, the seat of government, on
-Jurisdictions), #153 (Division time zone from the centroid),
-#210 (Jurisdiction `feature_flags` baseline), #215
+corrected Division IDs), #210 (Jurisdiction `feature_flags` baseline), #215
 (Division population), #266 (consolidated city-counties and
 independent cities resolve to the city's Jurisdiction) and #273 (each
 state's Jurisdiction, legislature, and House and Senate district
@@ -679,6 +677,11 @@ part of #273 (added to this gate 2026-12-24), which generates state
 legislative districts in the rework pipeline; #249 and #250 are the legacy
 bugs it replaces. The golden harness does not load the corrections file,
 so no golden file changes.
+
+#244 (capital on Jurisdictions) and #153 (Division time zone) are
+deferred and out of this gate (2026-12-25). If added, the capital is
+`capital_division_ids: list`, and the time zone is one `timezone` per
+Division from timezonefinder, falling back to the parent Division.
 
 #213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
 DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
