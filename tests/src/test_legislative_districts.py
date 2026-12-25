@@ -1,17 +1,23 @@
 """Tests for pairing Open States legislative districts with Census districts."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from civic_schemas.shared.relationship import RelationshipType, TargetModel
+from civic_schemas.shared.source import SourceType
 from src.legislative_districts import (
     MatchMethod,
     UnmatchedReason,
+    build_legislative_district_divisions,
     district_name_key,
     match_legislative_districts,
 )
+from src.models.shared.source import Source
 from src.ocdid_validation import OCDIDValidationStatus
-from src.sources.census_tiger import TigerRecord
+from src.sources.census_tiger import TigerRecord, load_tiger_config
+from src.sources.legislative_seats import LegislativeSeats
 from src.sources.ocd_master import OCDMasterIndex, parse_master_csv
 from src.sources.openstates_metadata import (
     OpenStatesChamber,
@@ -87,7 +93,7 @@ def test_districts_with_the_same_name_are_paired_and_their_ocd_ids_verified():
         ("lower", LOWER, MatchMethod.EXACT),
     ]
     house = result.matched[1]
-    assert house.district.seats == 2
+    assert [district.seats for district in house.districts] == [2]
     assert house.census.geoid == "04001"
     assert house.validation.status is OCDIDValidationStatus.VERIFIED
     assert house.validation.canonical_ocdid == f"{AZ}/sldl:1"
@@ -117,7 +123,7 @@ def test_names_written_differently_are_paired_and_keep_their_published_spelling(
 
     (match,) = result.matched
     assert match.method is MatchMethod.NORMALIZED
-    assert match.district.name == ours
+    assert [district.name for district in match.districts] == [ours]
     assert match.census.name == census_name
 
 
@@ -190,9 +196,200 @@ def test_a_unicameral_legislature_is_paired_with_senate_districts():
     assert unmatched.census.layer == LOWER
 
 
+ID = "ocd-division/country:us/state:id"
+
+
+def _idaho_house_seats() -> LegislativeSeats:
+    return LegislativeSeats.model_validate(
+        {
+            "seated_districts": [
+                {
+                    "state": "id",
+                    "chamber": "lower",
+                    "seats": ["A", "B"],
+                    "reason": "Each district's seats are Position A and Position B.",
+                    "source": {
+                        "source_name": "Idaho Legislature",
+                        "source_type": "human_researched",
+                        "source_url": "https://legislature.idaho.gov/",
+                        "retrieval_date": "2026-12-25",
+                    },
+                }
+            ]
+        }
+    )
+
+
+def test_a_seated_districts_seats_are_paired_as_one_district():
+    legislature = _legislature(
+        "id",
+        _chamber("upper", _district("1", f"{ID}/sldu:1")),
+        _chamber(
+            "lower",
+            _district("1B", f"{ID}/sldl:1b"),
+            _district("1A", f"{ID}/sldl:1a"),
+        ),
+    )
+    census = [_census(UPPER, "16", "001", "1"), _census(LOWER, "16", "001", "1")]
+    index = _index((f"{ID}/sldl:1", f"{ID}/sldu:1"), (f"{ID}/sldu:1", ""))
+
+    result = match_legislative_districts(
+        legislature, census, index, seated=_idaho_house_seats()
+    )
+
+    senate, house = result.matched
+    assert [d.name for d in senate.districts] == ["1"]
+    assert [d.name for d in house.districts] == ["1A", "1B"]
+    assert house.method is MatchMethod.EXACT
+    assert house.validation.canonical_ocdid == f"{ID}/sldl:1"
+    assert house.validation.candidate.rule == "legislative_seats.district"
+    assert house.validation.coterminous == (f"{ID}/sldu:1",)
+    assert result.unmatched_openstates == ()
+    assert result.unmatched_census == ()
+
+
+def test_each_seat_of_a_seated_district_not_in_the_roster_is_reported():
+    legislature = _legislature(
+        "id",
+        _chamber(
+            "lower",
+            _district("1A", f"{ID}/sldl:1a"),
+            _district("1B", f"{ID}/sldl:1b"),
+        ),
+    )
+    census = [_census(LOWER, "16", "001", "1")]
+
+    result = match_legislative_districts(
+        legislature, census, _index(), seated=_idaho_house_seats()
+    )
+
+    assert result.matched == ()
+    assert [(u.district.name, u.reason) for u in result.unmatched_openstates] == [
+        ("1A", UnmatchedReason.OCD_ID_NOT_VERIFIED),
+        ("1B", UnmatchedReason.OCD_ID_NOT_VERIFIED),
+    ]
+    assert all(u.census == census[0] for u in result.unmatched_openstates)
+
+
+def test_a_district_of_a_seated_chamber_that_names_no_seat_is_an_error():
+    legislature = _legislature("id", _chamber("lower", _district("1", f"{ID}/sldl:1")))
+
+    with pytest.raises(ValueError, match="ends in none of the seats"):
+        match_legislative_districts(
+            legislature, [], _index(), seated=_idaho_house_seats()
+        )
+
+
 def test_two_census_districts_with_the_same_name_key_are_an_error():
     legislature = _legislature("nj", _chamber("lower"))
     census = [_census(LOWER, "34", "001", "1"), _census(LOWER, "34", "901", "01")]
 
     with pytest.raises(ValueError, match="same name key"):
         match_legislative_districts(legislature, census, _index())
+
+
+def _source(name: str, dataset: str) -> Source:
+    return Source(
+        source_name=name,
+        source_type=SourceType.SCRAPED,
+        source_url="https://example.org/",
+        dataset=dataset,
+        release="2025",
+        retrieval_date=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+
+
+TIGER_SOURCES = {
+    UPPER: _source("U.S. Census Bureau", "SLDU"),
+    LOWER: _source("U.S. Census Bureau", "SLDL"),
+}
+OPEN_STATES = _source("Open States", "openstates-metadata")
+
+
+def _build(legislature, census, index):
+    matches = match_legislative_districts(legislature, census, index)
+    return matches, build_legislative_district_divisions(
+        legislature,
+        matches,
+        tiger_config=load_tiger_config(),
+        geometry_sources=TIGER_SOURCES,
+        openstates_source=OPEN_STATES,
+    )
+
+
+def test_each_paired_district_is_a_division_governed_by_the_state():
+    legislature = _legislature(
+        "az",
+        _chamber("upper", _district("1", f"{AZ}/sldu:1")),
+        _chamber("lower", _district("1", f"{AZ}/sldl:1", seats=2)),
+    )
+    census = [_census(UPPER, "04", "001", "1"), _census(LOWER, "04", "001", "1")]
+    index = _index((f"{AZ}/sldl:1", f"{AZ}/sldu:1"), (f"{AZ}/sldu:1", ""))
+
+    _, (senate, house) = _build(legislature, census, index)
+
+    assert (senate.ocdid, house.ocdid) == (f"{AZ}/sldu:1", f"{AZ}/sldl:1")
+    for division in (senate, house):
+        assert division.jurisdiction_id == "ocd-jurisdiction/country:us/state:az/government"
+        assert division.sourcing.sources_for("jurisdiction_id") == [OPEN_STATES]
+        assert division.sourcing.uncited_sources() == []
+    assert "/Legislative/MapServer/2/" in str(house.geometries[0].url)
+    assert "/Legislative/MapServer/1/" in str(senate.geometries[0].url)
+    assert house.sourcing.sources_for("geometries") == [TIGER_SOURCES[LOWER]]
+    geoids = [i.value for i in house.identifiers if i.id_type == "geoid"]
+    assert geoids == ["04001"]
+
+
+def test_coterminous_districts_equal_each_other():
+    legislature = _legislature(
+        "az",
+        _chamber("upper", _district("1", f"{AZ}/sldu:1")),
+        _chamber("lower", _district("1", f"{AZ}/sldl:1", seats=2)),
+    )
+    census = [_census(UPPER, "04", "001", "1"), _census(LOWER, "04", "001", "1")]
+    index = _index((f"{AZ}/sldl:1", f"{AZ}/sldu:1"), (f"{AZ}/sldu:1", ""))
+
+    matches, (senate, house) = _build(legislature, census, index)
+
+    for division, other in ((senate, house), (house, senate)):
+        (equals,) = division.relationships
+        assert equals.relationship_type is RelationshipType.EQUALS
+        assert equals.target_model is TargetModel.DIVISION
+        assert equals.target_id == other.id
+        assert division.sourcing.sources_for(f"relationships.{equals.id}") == list(
+            matches.matched[0].validation.coterminous_sources
+        )
+
+
+def test_a_coterminous_district_that_is_not_written_is_not_related():
+    legislature = _legislature(
+        "az",
+        _chamber("upper", _district("1", f"{AZ}/sldu:1")),
+        _chamber("lower", _district("1", None)),
+    )
+    census = [_census(UPPER, "04", "001", "1"), _census(LOWER, "04", "001", "1")]
+    index = _index((f"{AZ}/sldl:1", f"{AZ}/sldu:1"), (f"{AZ}/sldu:1", ""))
+
+    _, (senate,) = _build(legislature, census, index)
+
+    assert senate.relationships == []
+    assert [i for i in senate.identifiers if i.authority == "ocd"] == []
+
+
+def test_a_unicameral_districts_lower_chamber_id_is_an_alias():
+    ne = "ocd-division/country:us/state:ne"
+    legislature = _legislature("ne", _chamber("unicameral", _district("1", f"{ne}/sldu:1")))
+    census = [_census(UPPER, "31", "001", "1")]
+    index = _index((f"{ne}/sldl:1", f"{ne}/sldu:1"), (f"{ne}/sldu:1", ""))
+
+    matches, (division,) = _build(legislature, census, index)
+
+    assert division.relationships == []
+    aliases = [
+        i.value for i in division.identifiers if (i.authority, i.id_type) == ("ocd", "alias")
+    ]
+    assert aliases == [f"{ne}/sldl:1"]
+    assert division.sourcing.sources_for("identifiers.ocd.alias") == list(
+        matches.matched[0].validation.coterminous_sources
+    )
+    assert division.sourcing.uncited_sources() == []

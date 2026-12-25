@@ -377,27 +377,27 @@ def build_jurisdiction(
     return carry_timestamps(jurisdiction, prior)
 
 
-def _governed_by(
+def governed_by(
     division: Division,
-    jurisdiction: Jurisdiction,
+    jurisdiction_id: str,
     sources: list[Source],
 ) -> Division:
-    """``division`` pointing at ``jurisdiction``, the link cited to ``sources``."""
+    """``division`` pointing at the Jurisdiction ``jurisdiction_id``, cited to ``sources``."""
     sourcing = division.sourcing.model_copy(deep=True)
     for source in sources:
         sourcing.add("jurisdiction_id", source)
     return division.model_copy(
-        update={"jurisdiction_id": jurisdiction.ocdid, "sourcing": sourcing}
+        update={"jurisdiction_id": jurisdiction_id, "sourcing": sourcing}
     )
 
 
-def _related(
+def related(
     division: Division,
     relationship_type: RelationshipType,
     target: Division,
-    source: Source,
+    *sources: Source,
 ) -> Division:
-    """``division`` recording ``relationship_type`` toward ``target``, cited to ``source``."""
+    """``division`` recording ``relationship_type`` toward ``target``, cited to ``sources``."""
     relationship = Relationship(
         id=relationship_id(division.id, relationship_type, target.id),
         relationship_type=relationship_type,
@@ -405,7 +405,8 @@ def _related(
         target_id=target.id,
     )
     sourcing = division.sourcing.model_copy(deep=True)
-    sourcing.add(f"relationships.{relationship.id}", source)
+    for source in sources:
+        sourcing.add(f"relationships.{relationship.id}", source)
     return division.model_copy(
         update={
             "relationships": [*division.relationships, relationship],
@@ -438,7 +439,7 @@ def _relate_written_divisions(
         target = by_geoidfq.get(entry.target)
         if holder is None or target is None:
             continue
-        divisions[holder] = _related(
+        divisions[holder] = related(
             divisions[holder], entry.relationship_type, divisions[target], entry.source
         )
 
@@ -464,7 +465,7 @@ def _relate_written_divisions(
         and listed.between(own_record.geoidfq, county_geoidfq) is not None
     ):
         return divisions
-    divisions[0] = _related(
+    divisions[0] = related(
         divisions[0], RelationshipType.WITHIN, divisions[county], link.countyfp_source
     )
     return divisions
@@ -533,9 +534,9 @@ def build_canonical_models(
         governed_counties=[county.division for county in governed_counties],
         prior=prior_jurisdiction,
     )
-    division = _governed_by(
+    division = governed_by(
         division,
-        jurisdiction,
+        jurisdiction.ocdid,
         [
             government.source,
             *(
@@ -558,9 +559,9 @@ def build_canonical_models(
         if county_code != government.county_fips and place_link is not None:
             sources.append(place_link.countyfp_source)
         counties.append(
-            _governed_by(
+            governed_by(
                 build_division(division=governed.division, validation=governed.validation),
-                jurisdiction,
+                jurisdiction.ocdid,
                 sources,
             )
         )

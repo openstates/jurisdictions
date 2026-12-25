@@ -1,0 +1,32 @@
+# Chambers whose districts each elect members to designated seats.
+#
+# Open States lists each such seat as its own district (Idaho's "1A" and
+# "1B"), while Census and Open Civic Data publish one district ("1",
+# state:id/sldl:1). An entry here names the seats, so each district is
+# paired as one Division and each seat becomes its own Post. An Open States
+# district whose name is a district name followed by one of the seats is
+# that seat of that district.
+#
+# Fields:
+#   state    the state's postal abbreviation, lowercase
+#   chamber  upper, lower, or unicameral
+#   seats    the seat designations, in order
+#   reason   what the source says
+#   source   the source, as a Source: source_name, source_type, source_url,
+#            source_description, dataset, release, publication_date,
+#            retrieval_date
+
+seated_districts:
+  - state: id
+    chamber: lower
+    seats: [A, B]
+    reason: >-
+      Each legislative district elects two representatives. The secretary of
+      state designates each district's seats Position A and Position B, and
+      each position is placed separately on the ballot.
+    source:
+      source_name: Idaho Legislature
+      source_type: human_researched
+      source_url: https://legislature.idaho.gov/statutesrules/idstat/title34/t34ch6/sect34-614a/
+      source_description: Idaho Code § 34-614A, Candidates for state legislature.
+      retrieval_date: 2026-12-25
