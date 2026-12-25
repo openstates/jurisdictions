@@ -15,6 +15,8 @@ government source that does.
 |---|---|---|---|
 | OCD ID alias | `place:nashville` is an alias of `county:davidson` | `sameAs` in the Open Civic Data roster, and `config/ocd_aliases.yaml` | `src/sources/ocd_master.py`, `src/sources/ocd_aliases.py` |
 | Coterminous legislative districts | `state:az/sldl:1` and `state:az/sldu:1` have the same boundaries | `sameAs` between an `sldl` and an `sldu` id in the Open Civic Data roster | `src/sources/ocd_master.py` |
+| Legislative district name spelled differently | Open States `Barnstable, Dukes and Nantucket` is Census `Barnstable-Dukes-Nantucket`; `Belknap 1` is `Belknap 01` | No exact name match within the chamber | `district_name_key` in `src/legislative_districts.py` |
+| Legislative district Census does not publish | New Hampshire's floterial districts, Maine's tribal seats, Idaho's House seats A and B | An Open States district with no Census district | `match_legislative_districts` in `src/legislative_districts.py` |
 | Corrected OCD ID | `place:st._helens` validates as `place:st_helens` | `corrections/country-us.csv` in Open Civic Data | `src/sources/ocd_master.py` |
 | Roster addition | Census-designated places upstream lacks, as `state:<st>/cdp:<name>` | `config/ocd_master_overrides.yaml` | `src/sources/ocd_master_overrides.py` |
 | Census-designated place | Unincorporated communities the Census delineates | TIGER place class `U1`/`U2`, or LSAD `57` | `place_layer_key` in `src/sources/census_tiger.py` |
@@ -43,6 +45,23 @@ An id Open Civic Data lists as corrected, such as `place:st._helens`,
 validates as the id it was corrected to and is not recorded on the Division.
 See
 [Corrected Open Civic Data ids](init_research_pipeline.md#corrected-open-civic-data-ids).
+
+## State legislative districts
+
+Each district Open States lists (from the `openstates-metadata` package) is
+paired with the Census district of the same chamber, by name. A unicameral
+legislature's districts are Census's upper-chamber districts, as Nebraska's
+are. Names that match exactly are paired first; otherwise the two names are
+compared by a key that treats commas, `and` and hyphens between place names
+alike, ignores spacing and case, and ignores leading zeros in numbers. The
+key is only for comparing: both names are kept as published. Each paired
+district's OCD ID is validated against the roster.
+
+What cannot be paired is reported, not guessed: a district Census does not
+publish (New Hampshire's floterial districts, Maine's tribal seats, Idaho's
+House seats A and B, which Census publishes as one district), a Census
+district Open States does not list, and a paired district whose OCD ID the
+roster does not verify.
 
 ## Roster additions and Census-designated places
 
