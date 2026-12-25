@@ -247,20 +247,25 @@ class TestTigerWebUrls:
                 "Legislative/MapServer/2/query?where=GEOID%3D'2434A'",
             ),
             (
+                "state_legislative_district_lower",
+                "50O-3",
+                "Legislative/MapServer/2/query?where=GEOID%3D'50O-3'",
+            ),
+            (
                 "state_legislative_district_upper",
                 "04001",
                 "Legislative/MapServer/1/query?where=GEOID%3D'04001'",
             ),
         ],
     )
-    def test_legislative_geoids_may_carry_capital_letters(
+    def test_legislative_geoids_may_carry_capital_letters_and_hyphens(
         self, config, key, geoid, fragment
     ):
         assert fragment in tigerweb_query_url(config, key, geoid)
 
-    @pytest.mark.parametrize("geoid", ["2434a", "2434", "2434A1", "24-4A"])
+    @pytest.mark.parametrize("geoid", ["2434a", "2434", "2434A1", "A434A", "24 4A"])
     def test_malformed_legislative_geoid_rejected(self, config, geoid):
-        with pytest.raises(ValueError, match="digits or capital letters"):
+        with pytest.raises(ValueError, match="capital letters or hyphens"):
             tigerweb_query_url(config, "state_legislative_district_lower", geoid)
 
     def test_service_url_matches_golden_source(self, config):
@@ -498,7 +503,7 @@ class TestLegislativeDistricts:
             ("state_legislative_district_lower", "48", "047", "State House District 47", "LL", "47"),
             ("state_legislative_district_lower", "25", "141", "19th Suffolk District", "07", "19th Suffolk"),
             ("state_legislative_district_lower", "33", "510", "State House District Hillsborough 10", "LL", "Hillsborough 10"),
-            ("state_legislative_district_lower", "50", "001", "Addison-1 State House District", "L9", "Addison-1"),
+            ("state_legislative_district_lower", "50", "A-1", "Addison-1 State House District", "L9", "Addison-1"),
             ("state_legislative_district_lower", "51", "001", "Delegate District 1", "11", "1"),
             ("state_legislative_district_lower", "06", "001", "Assembly District 1", "L3", "1"),
             ("state_legislative_district_lower", "53", "001", "Legislative (House) District 1", "LH", "1"),

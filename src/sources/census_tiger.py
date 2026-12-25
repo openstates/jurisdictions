@@ -49,7 +49,11 @@ _FIVE_DIGITS = re.compile(r"^\d{5}$")
 _DIGITS = re.compile(r"^\d+$")
 _GEOID_CHARACTERS = {
     "digits": _DIGITS,
-    "alphanumeric": re.compile(r"^[0-9A-Z]+$"),
+    "district_code": re.compile(r"^\d{2}[0-9A-Z-]+$"),
+}
+_GEOID_CHARACTER_DESCRIPTIONS = {
+    "digits": "digits",
+    "district_code": "characters: a 2-digit state code, then digits, capital letters or hyphens",
 }
 LEGISLATIVE_DISTRICT = "state_legislative_district"
 # How NAMELSAD wraps a state legislative district's name, by LSAD code: the
@@ -116,7 +120,8 @@ class LayerConfig:
     def __post_init__(self) -> None:
         if self.geoid_characters not in _GEOID_CHARACTERS:
             raise ValueError(
-                f"geoid_characters must be digits or alphanumeric, got {self.geoid_characters!r}"
+                "geoid_characters must be digits or district_code, "
+                f"got {self.geoid_characters!r}"
             )
 
     def accepts_geoid(self, geoid: str) -> bool:
@@ -126,10 +131,7 @@ class LayerConfig:
 
     def geoid_description(self) -> str:
         """The layer's GEOID form, for error messages."""
-        characters = (
-            "digits" if self.geoid_characters == "digits" else "digits or capital letters"
-        )
-        return f"{self.geoid_length} {characters}"
+        return f"{self.geoid_length} {_GEOID_CHARACTER_DESCRIPTIONS[self.geoid_characters]}"
 
 
 @dataclass(frozen=True, slots=True)
