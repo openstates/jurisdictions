@@ -16,7 +16,7 @@ The models themselves are documented in the package:
 | A visual map of the models and the fields that link them | [How the models relate](schemas/docs/model_relationships.md) |
 | Shared fields (`identifiers`, `sourcing`, `reviews`, `metadata`), stable ids and what each is built from, timestamps, subclassing, mapping your own data, relationships | [How to use this package](schemas/docs/how_to_use_this_package.md) |
 | OCD ID formats, where they are published, parsing with `OCDIdParsed`, traversing the hierarchy | [Open Civic Data IDs](schemas/docs/ocd_ids.md) |
-| Field-by-field mappings to Open Civic Data, Popolo, NIST, Google Civic Information, Open States, CivicPatch, and schema.org | [schemas/docs/schema_alignment/](schemas/docs/schema_alignment/) |
+| Field-by-field mappings to Open Civic Data, Popolo, NIST, Google Civic Information, Open States, CivicPatch, schema.org, and Wikidata | [schemas/docs/schema_alignment/](schemas/docs/schema_alignment/) |
 | Every field, its type, and its description | The model's docstring and field descriptions in `schemas/src/civic_schemas/` |
 
 ---
