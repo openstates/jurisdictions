@@ -705,7 +705,12 @@ area on each Division's geometry, filled from TIGER) joins this gate; #277
 (Jurisdiction `image` for its seal) is optional and unfilled, so it is out
 of the gate. VIP's polling places, precincts, and election offices are
 #239, also out of the gate. New Hampshire's floterial districts are #275,
-outside the rework.
+outside the rework. From DCAT: #281 (`license`, `license_url`, and `credit`
+on every Source, `license` required in pipeline output, filled from a
+registry of the sources the pipeline reads) joins this gate. The golden
+sample output has no `license` on its sources, so the golden harness fails
+to load it until #142 regenerates it. #282 (review the repository's code,
+schema, and data licenses) is outside the gate.
 
 ## Phase 12 — CI
 

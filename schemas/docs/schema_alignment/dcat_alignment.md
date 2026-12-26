@@ -52,10 +52,10 @@ meaning, possibly under another name. **Only in DCAT** is what
 
 | | |
 |---|---|
-| Same idea | `dataset` ≈ `dct:title` of the Dataset; `source_name` ≈ `dct:publisher` (a name here; an agent in DCAT), or the catalog the dataset is listed in when the name is a portal (e.g. "City of Seattle Open Data Portal"); `release` = `dcat:version` (new in DCAT 3: "the version indicator (name or identifier) of a resource"); `publication_date` = `dct:issued` ("date of formal issuance"); `source_url` = the Distribution's `dcat:downloadURL` or `dcat:accessURL`, or the Dataset's `dcat:landingPage`; `source_description` ≈ DCAT-US `provenance` (a statement of how the data came about) |
+| Same idea | `dataset` ≈ `dct:title` of the Dataset; `source_name` ≈ `dct:publisher` (a name here; an agent in DCAT), or the catalog the dataset is listed in when the name is a portal (e.g. "City of Seattle Open Data Portal"); `release` = `dcat:version` (new in DCAT 3: "the version indicator (name or identifier) of a resource"); `publication_date` = `dct:issued` ("date of formal issuance"); `source_url` = the Distribution's `dcat:downloadURL` or `dcat:accessURL`, or the Dataset's `dcat:landingPage`; `source_description` ≈ DCAT-US `provenance` (a statement of how the data came about); `license` and `license_url` = `dct:license` (a `dct:LicenseDocument`: the license's IRI, from `license_url` or the SPDX license IRI for an SPDX `license`); `credit` ≈ `dct:rights` (a statement of the rights holder's terms) |
 | Releases | A dataset published repeatedly is a `dcat:DatasetSeries`; each release is a `dcat:Dataset` with `dcat:inSeries` and its `dcat:version`, ordered by `dcat:prev`. A Source names one release. |
 | Identity | A Source's `node_id` (from `source_name`, `dataset`, `release`, `source_url`) identifies one release of one dataset, as a versioned `dcat:Dataset` does. Exported as `urn:uuid:<node_id>`. |
-| Only in DCAT | `dct:description`, `dcat:keyword`, `dcat:theme`, `dct:license`, `dct:rights` and `dct:accessRights`, `dcat:contactPoint`, `dct:spatial` and `dct:temporal` coverage, `dct:accrualPeriodicity`, `dct:conformsTo`, `dct:modified`; on a Distribution, `dcat:mediaType`, `dct:format`, `dcat:byteSize`, `spdx:checksum` |
+| Only in DCAT | `dct:description`, `dcat:keyword`, `dcat:theme`, `dct:accessRights`, `dcat:contactPoint`, `dct:spatial` and `dct:temporal` coverage, `dct:accrualPeriodicity`, `dct:conformsTo`, `dct:modified`; on a Distribution, `dcat:mediaType`, `dct:format`, `dcat:byteSize`, `spdx:checksum` |
 | Only here | `retrieval_date` (when this copy was fetched; DCAT describes the dataset, not one retrieval of it), `source_type` (how the value was collected: AI, human research, or a program) |
 
 ### Sourcing ↔ none
@@ -126,7 +126,7 @@ Speech, Relationship, Review, Metadata.
 
 ## Not modeled here
 
-- License, rights, and access restrictions on a Source.
+- Access restrictions on a Source.
 - A Source's media type, format, size, and checksum.
 - Keywords, themes, and update frequency of a cited dataset.
 - Data services (APIs) as their own resources (`dcat:DataService`).

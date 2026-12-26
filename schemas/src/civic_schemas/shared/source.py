@@ -24,7 +24,7 @@ from pydantic import (
 from civic_schemas.shared.base import CivicEnum, CivicModel
 from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.metadata import Metadata
-from civic_schemas.shared.url import add_https
+from civic_schemas.shared.url import WebUrl, add_https
 
 
 class SourceType(CivicEnum):
@@ -47,7 +47,9 @@ class Source(CivicModel):
 
     ``node_id`` identifies the source globally, across records, from
     ``SOURCE_IDENTITY_FIELDS``. The observation dates, type, and description
-    describe one citation of it, not the source itself.
+    describe one citation of it, not the source itself. ``license``,
+    ``license_url``, and ``credit`` give the terms the data is offered under
+    (DCAT ``dct:license``) and are not part of its identity.
     """
 
     source_name: str = Field(
@@ -81,6 +83,18 @@ class Source(CivicModel):
     retrieval_date: CivicDateTime | None = Field(
         default=None,
         description="When the data was retrieved from the source.",
+    )
+    license: str | None = Field(
+        default=None,
+        description="License the source's data is offered under: an SPDX identifier where one exists ('CC0-1.0', 'MIT', 'CC-BY-4.0'), or 'public-domain', 'all-rights-reserved', or 'unknown'; None when not recorded. 'unknown' says the license was looked for and not found. Works of the U.S. federal government are 'public-domain' (17 U.S.C. § 105).",
+    )
+    license_url: WebUrl | None = Field(
+        default=None,
+        description="The license text, or the page where the source's terms are stated.",
+    )
+    credit: str | None = Field(
+        default=None,
+        description="Attribution the license asks for, e.g. 'Data: Example County GIS, CC BY 4.0'. None when the license asks for none.",
     )
 
     @model_validator(mode="after")

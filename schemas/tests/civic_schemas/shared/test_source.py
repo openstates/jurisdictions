@@ -29,6 +29,9 @@ def _full_source() -> Source:
         release="2024",
         publication_date=datetime(2024, 9, 15, tzinfo=UTC),
         retrieval_date=datetime(2026, 8, 1, 14, 30, 5, tzinfo=UTC),
+        license="public-domain",
+        license_url="https://www.copyright.gov/title17/92chap1.html#105",
+        credit="U.S. Census Bureau",
     )
 
 
@@ -81,7 +84,51 @@ def test_source_fully_populated_round_trips_losslessly() -> None:
         "release",
         "publication_date",
         "retrieval_date",
+        "license",
+        "license_url",
+        "credit",
     }
+
+
+def test_source_license_fields_are_optional() -> None:
+    source = Source(**_REQUIRED)
+
+    assert source.license is None
+    assert source.license_url is None
+    assert source.credit is None
+
+
+def test_source_license_fields_round_trip() -> None:
+    source = Source(
+        **_REQUIRED,
+        license="CC-BY-4.0",
+        license_url="https://creativecommons.org/licenses/by/4.0/",
+        credit="Data: Example County GIS, CC BY 4.0",
+    )
+
+    restored = Source.model_validate_json(source.model_dump_json())
+
+    assert restored == source
+    assert restored.license == "CC-BY-4.0"
+    assert str(restored.license_url) == "https://creativecommons.org/licenses/by/4.0/"
+    assert restored.credit == "Data: Example County GIS, CC BY 4.0"
+
+
+def test_source_license_url_must_be_a_web_url() -> None:
+    with pytest.raises(ValidationError, match="license_url"):
+        Source(**_REQUIRED, license_url="not a url")
+
+
+def test_source_license_does_not_change_node_id() -> None:
+    """A license recorded later leaves the source's identity, and so its keys, alone."""
+    licensed = _tiger().model_copy(
+        update={
+            "license": "public-domain",
+            "license_url": "https://www.copyright.gov/title17/92chap1.html#105",
+        }
+    )
+
+    assert licensed.node_id == _tiger().node_id
 
 
 @pytest.mark.parametrize(

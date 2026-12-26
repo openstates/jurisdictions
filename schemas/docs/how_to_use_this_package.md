@@ -283,6 +283,13 @@ record. It also lets you publish your own data as a source for others.
   `crowdsourced`, are accepted as given.
 - A source needs a `source_url`, or a `source_description` when it has no
   address, such as a phone call with a city clerk.
+- `license` names the terms the source's data is offered under: an SPDX
+  identifier such as `CC0-1.0` or `CC-BY-4.0`, or `public-domain`,
+  `all-rights-reserved`, or `unknown` (looked for and not found). Works of the
+  U.S. federal government are `public-domain`. `license_url` links the license
+  text or the source's terms page, and `credit` is the attribution the license
+  asks for. These fields are optional and do not change the source's
+  `node_id`.
 - The package does not require every field to be cited. Call
   `record.sourcing.check_paths(type(record))` to find citations of paths the
   record does not declare (any key under `metadata` is accepted), and

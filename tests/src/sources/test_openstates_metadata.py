@@ -96,3 +96,10 @@ def test_the_source_names_the_package_release():
     assert provenance.release == "2026.12.22"
     assert str(provenance.source_url) == "https://pypi.org/project/openstates-metadata/2026.12.22/"
     assert provenance.retrieval_date == RETRIEVED_AT
+
+
+def test_the_source_carries_the_package_license():
+    provenance = source(retrieved_at=RETRIEVED_AT)
+
+    assert provenance.license == "MIT"
+    assert str(provenance.license_url) == "https://opensource.org/license/mit"

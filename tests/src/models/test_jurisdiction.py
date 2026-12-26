@@ -24,6 +24,7 @@ def _cited(path: str) -> dict:
         Source(
             source_name="Government Units Survey",
             source_type=SourceType.SCRAPED,
+            license="public-domain",
             source_url="https://www.census.gov/",
         ),
     )

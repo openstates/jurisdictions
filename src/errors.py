@@ -97,3 +97,12 @@ class SnapshotMetadataError(SnapshotError):
     Raised when a snapshot's metadata sidecar is missing, unreadable, or
     does not describe the file it sits next to.
     """
+
+
+class SourceLicenseError(Error):
+    """Raised when a source the pipeline reads has no license recorded for it."""
+
+    def __init__(self, message, source: str):
+        super().__init__(message)
+        self.message = message
+        self.source = source

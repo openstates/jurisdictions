@@ -7,8 +7,9 @@ import httpx
 import pytest
 
 from civic_schemas.shared.source import SourceType
-from src.errors import SnapshotIntegrityError, SnapshotMetadataError
+from src.errors import SnapshotIntegrityError, SnapshotMetadataError, SourceLicenseError
 from src.init_migration.downloader import AsyncDownloader
+from src.sources.licenses import CC0, FEDERAL_WORK
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
@@ -174,8 +175,23 @@ class TestLoadAndVerify:
 
 
 class TestSource:
+    def test_the_source_carries_the_snapshot_sources_license(self):
+        source = source_from_snapshot(make_metadata(source="tiger"))
+
+        assert source.license == FEDERAL_WORK.license
+        assert source.license_url == FEDERAL_WORK.license_url
+
+    def test_a_given_license_is_used_instead(self):
+        source = source_from_snapshot(make_metadata(source="tiger"), license=CC0)
+
+        assert source.license == "CC0-1.0"
+
+    def test_a_snapshot_source_without_a_license_is_an_error(self):
+        with pytest.raises(SourceLicenseError, match="no license recorded"):
+            source_from_snapshot(make_metadata(source="unlisted_source"))
+
     def test_fields_map_onto_source(self):
-        source = source_from_snapshot(make_metadata())
+        source = source_from_snapshot(make_metadata(), license=CC0)
         assert source.source_name == "Example Provider"
         assert source.source_type == SourceType.SCRAPED
         assert str(source.source_url) == URL
@@ -190,6 +206,7 @@ class TestSource:
             make_metadata(publication_date=None),
             source_type=SourceType.HUMAN,
             source_description="curated",
+            license=CC0,
         )
         assert source.publication_date is None
         assert source.source_type == SourceType.HUMAN

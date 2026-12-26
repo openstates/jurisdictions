@@ -18,6 +18,7 @@ def _entry(**overrides) -> dict:
         "source": {
             "source_name": "U.S. Census Bureau",
             "source_type": "human_researched",
+            "license": "public-domain",
             "source_url": "https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf",
             "dataset": "Individual State Descriptions: 2022 Census of Governments",
             "release": "2022",

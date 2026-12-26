@@ -73,7 +73,7 @@ def census(layer: str, statefp: str, code: str, name: str) -> TigerRecord:
     )
 
 
-def source(name: str, dataset: str) -> Source:
+def source(name: str, dataset: str, license: str = "public-domain") -> Source:
     return Source(
         source_name=name,
         source_type=SourceType.SCRAPED,
@@ -81,6 +81,7 @@ def source(name: str, dataset: str) -> Source:
         dataset=dataset,
         release="2025",
         retrieval_date=datetime(2026, 12, 1, tzinfo=UTC),
+        license=license,
     )
 
 
@@ -99,6 +100,7 @@ def idaho_house_seats() -> LegislativeSeats:
                         "source_type": "human_researched",
                         "source_url": "https://legislature.idaho.gov/",
                         "retrieval_date": "2026-12-25",
+                        "license": "public-domain",
                     },
                 }
             ]

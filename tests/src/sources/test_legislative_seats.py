@@ -12,6 +12,7 @@ from src.sources.legislative_seats import (
 SOURCE = {
     "source_name": "Idaho Legislature",
     "source_type": "human_researched",
+    "license": "public-domain",
     "source_url": "https://legislature.idaho.gov/statutesrules/idstat/title34/t34ch6/sect34-614a/",
     "retrieval_date": "2026-12-25",
 }

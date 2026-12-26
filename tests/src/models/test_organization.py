@@ -16,6 +16,7 @@ DC_GOV = "ocd-jurisdiction/country:us/district:dc/government"
 CITY_SITE = {
     "source_name": "City of Sausalito",
     "source_type": "human_researched",
+    "license": "unknown",
     "source_url": "https://www.sausalito.gov/",
 }
 AT_LARGE = {"label": "At-Large", "classification": "at_large", "maximum_memberships": 5}

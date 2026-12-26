@@ -224,6 +224,7 @@ def test_a_canonical_id_carries_its_local_aliases():
             "source": {
                 "source_name": "Open Civic Data",
                 "source_type": "human_researched",
+                "license": "CC0-1.0",
                 "source_url": "https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv",
                 "retrieval_date": "2026-12-17",
             },
@@ -393,6 +394,7 @@ def _source(
     return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
+        license="public-domain",
         source_url="https://www.census.gov/",
         source_description="Controlled Phase 8 fixture",
         dataset=dataset,

@@ -34,6 +34,7 @@ def _source() -> Source:
     return Source(
         source_name="Census TIGER/Line",
         source_type=SourceType.SCRAPED,
+        license="public-domain",
         source_url="https://www2.census.gov/geo/tiger/TIGER2025/",
         source_description="TIGER/Line geography fixture",
         dataset="TIGER/Line Shapefiles",
@@ -1177,6 +1178,7 @@ def _jacksonville_consolidation(census_government_id: str = "101942") -> Consoli
                     "source": {
                         "source_name": "U.S. Census Bureau",
                         "source_type": "human_researched",
+                        "license": "public-domain",
                         "source_url": "https://www.census.gov/",
                         "retrieval_date": "2026-12-17",
                     },
@@ -1319,6 +1321,7 @@ def _indianapolis_consolidation(**overrides) -> Consolidations:
         "source": {
             "source_name": "U.S. Census Bureau",
             "source_type": "human_researched",
+            "license": "public-domain",
             "source_url": "https://www.census.gov/",
             "dataset": "Individual State Descriptions: 2022 Census of Governments",
             "retrieval_date": "2026-12-17",

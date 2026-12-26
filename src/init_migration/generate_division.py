@@ -26,6 +26,7 @@ from src.models.shared.source import (
     Source,
     Sourcing,
 )
+from src.sources.licenses import CC0, UNKNOWN
 from src.utils.ocdid import ocdid_parser
 from src.utils.place_name import coerce_lsad_code, namelsad_to_display_name
 from src.utils.record_timestamps import carry_timestamps
@@ -237,6 +238,7 @@ class DivGenerator:
                 dataset="civicdata.tech validation spreadsheet",
                 source_type=SourceType.HUMAN,
                 source_description="Human-researched validation data from civicdata.tech",
+                **UNKNOWN.source_fields(),
             )
             identifiers = _build_census_identifiers(
                 namelsad=namelsad,
@@ -333,6 +335,7 @@ class DivGenerator:
                 dataset="ocd-division-ids/identifiers/country-us.csv",
                 source_type=SourceType.HUMAN,
                 source_description="Open Civic Data Master repo",
+                **CC0.source_fields(),
             )
             stub_geoid = (
                 f"{state_fips}{place.zfill(5)}" if state_fips and place else ""

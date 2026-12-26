@@ -32,6 +32,7 @@ from civic_schemas.shared.source import SourceType
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
 from src.init_migration.downloader import AsyncDownloader
 from src.models.shared.source import Source
+from src.sources.licenses import SourceLicense, license_for
 
 logger = getLogger(__name__)
 
@@ -232,14 +233,18 @@ def source_from_snapshot(
     *,
     source_type: SourceType = SourceType.SCRAPED,
     source_description: str | None = None,
+    license: SourceLicense | None = None,
 ) -> Source:
     """Build the provenance record for data taken from a snapshot.
 
     ``release`` is the provider's release label, ``publication_date`` is
     when the provider published it, and ``retrieval_date`` is when this
     pipeline fetched it. None of these describes real-world validity. The
-    fields it supports are cited where the Source is added to a ``Sourcing``.
+    license is the snapshot source's (``license_for``) unless one is given.
+    The fields it supports are cited where the Source is added to a
+    ``Sourcing``.
     """
+    terms = license or license_for(metadata.source)
     return Source(
         source_name=metadata.source_name,
         source_type=source_type,
@@ -249,6 +254,7 @@ def source_from_snapshot(
         release=metadata.release,
         publication_date=metadata.publication_date,
         retrieval_date=metadata.retrieved_at,
+        **terms.source_fields(),
     )
 
 

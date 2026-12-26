@@ -45,6 +45,7 @@ def _source(*, dataset: str) -> Source:
     return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
+        license="public-domain",
         source_url="https://www.census.gov/",
         source_description="Controlled Phase 9 fixture",
         dataset=dataset,

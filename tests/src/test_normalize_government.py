@@ -28,6 +28,7 @@ def _source() -> Source:
     return Source(
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
+        license="public-domain",
         source_url="https://www.census.gov/programs-surveys/gus.html",
         source_description="Government Units listing",
         dataset="Government Units",

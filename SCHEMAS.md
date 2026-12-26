@@ -52,7 +52,8 @@ package's own:
 - **Fields the package leaves optional are required**: `created_at` on every
   record; `country` and `accurate_asof` on a Division; `classification` and
   `accurate_asof` on a Jurisdiction; `classification` on a Post; a
-  `source_url` and one of the package's `source_type` values on every Source;
+  `source_url`, one of the package's `source_type` values, and a `license`
+  on every Source (`unknown` when it was looked for and not found);
   `reviewer`, `reviewer_type`, and `created_at` on every Review; and a
   `license` on every Image.
 - **An Organization's `parent_id`** names another Organization of the same
@@ -458,6 +459,11 @@ be cited (see [Rules on pipeline output](#rules-on-pipeline-output)).
 `publication_date` and `retrieval_date` are when the source was published and
 when the pipeline fetched it. Real-world validity lives on the record
 (`Geometry.valid_from` / `valid_to`, `Division.valid_from` / `valid_to`).
+`license`, `license_url`, and `credit` give the terms the source's data is
+offered under. The pipeline fills them from a registry of the sources it
+reads (`src/sources/licenses.py`): works of the U.S. federal government are
+`public-domain`, Open Civic Data is `CC0-1.0`, and `openstates-metadata` is
+`MIT`.
 
 **A record's `sourcing` with a programmatic and a human-researched source:**
 ```yaml
@@ -466,6 +472,8 @@ sourcing:
     census_bureau_tiger_line_shapefiles_2024:
       source_name: "Census Bureau"
       source_type: "programmatically_generated"
+      license: "public-domain"
+      license_url: "https://www.copyright.gov/title17/92chap1.html#105"
       source_url: "ftp://ftp2.census.gov/geo/tiger/TIGER2024/PLACE/"
       source_description: "TIGER/Line place boundaries"
       dataset: "TIGER/Line Shapefiles"
@@ -475,6 +483,7 @@ sourcing:
     austin_code_of_ordinances:
       source_name: "Austin Code of Ordinances"
       source_type: "human_researched"
+      license: "unknown"
       source_url: "https://library.municode.com/tx/austin/codes/code_of_ordinances?nodeId=CH_ARTIITHCO_S5TELI"
   fields:
     geometries: ["census_bureau_tiger_line_shapefiles_2024"]

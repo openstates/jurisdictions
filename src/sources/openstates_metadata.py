@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict
 
 from civic_schemas.shared.source import SourceType
 from src.models.shared.source import Source
+from src.sources.licenses import MIT
 
 SOURCE_NAME = "Open States"
 PACKAGE = "openstates-metadata"
@@ -121,4 +122,5 @@ def source(*, retrieved_at: datetime) -> Source:
         dataset=PACKAGE,
         release=release,
         retrieval_date=retrieved_at,
+        **MIT.source_fields(),
     )

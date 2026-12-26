@@ -20,8 +20,9 @@
 #                            listing
 #   reason                   what the publication says
 #   source                   the publication, as a Source: source_name,
-#                            source_type, source_url, source_description,
-#                            dataset, release, publication_date, retrieval_date
+#                            source_type, license, license_url, credit,
+#                            source_url, source_description, dataset,
+#                            release, publication_date, retrieval_date
 
 consolidations:
   - county_geoid: "18097"
@@ -37,6 +38,7 @@ consolidations:
     source:
       source_name: U.S. Census Bureau
       source_type: human_researched
+      license: public-domain
       source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
       source_description: >-
         Indiana, County Governments (page 97), and Appendix A, County-Type
@@ -58,6 +60,7 @@ consolidations:
     source:
       source_name: U.S. Census Bureau
       source_type: human_researched
+      license: public-domain
       source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
       source_description: >-
         Florida, County Governments (page 65), and Appendix A, County-Type

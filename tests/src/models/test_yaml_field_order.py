@@ -34,6 +34,7 @@ def _sourcing(path: str) -> Sourcing:
         Source(
             source_name="census",
             source_type=SourceType.HUMAN,
+            license="public-domain",
             source_url="https://www.census.gov/",
             source_description="Census TIGER/Line.",
         ),

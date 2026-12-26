@@ -14,7 +14,8 @@
 #   target             the Census GEOIDFQ of the other division
 #   reason             what the source says
 #   source             the source, as a Source: source_name, source_type,
-#                      source_url, source_description, dataset, release,
+#                      license, license_url, credit, source_url,
+#                      source_description, dataset, release,
 #                      publication_date, retrieval_date
 
 relationships:
@@ -27,6 +28,7 @@ relationships:
     source:
       source_name: Pennsylvania Historical and Museum Commission
       source_type: human_researched
+      license: unknown
       source_url: https://www.phmc.state.pa.us/bah/dam/rg/di/IncorporationDatesForMunicipalities/pdfs/philadelphia.pdf
       source_description: >-
         Philadelphia County: "On February 2, 1854, all municipalities within
@@ -44,6 +46,7 @@ relationships:
     source: &new_york_counties
       source_name: U.S. Census Bureau
       source_type: human_researched
+      license: public-domain
       source_url: https://www.census.gov/content/dam/Census/library/publications/2024/econ/2022ISD.pdf
       source_description: >-
         New York, County Governments (page 215): "The five county areas

@@ -10,9 +10,9 @@
 #   alias      the Open Civic Data division id recorded as an alias
 #   canonical  the Open Civic Data division id the pipeline writes
 #   reason     what the source says
-#   source     the source, as a Source: source_name, source_type, source_url,
-#              source_description, dataset, release, publication_date,
-#              retrieval_date
+#   source     the source, as a Source: source_name, source_type, license,
+#              license_url, credit, source_url, source_description, dataset,
+#              release, publication_date, retrieval_date
 #
 # Each place below is a consolidated government's city that Open Civic Data
 # keeps as its own id while advising the county id for the government. The
@@ -28,6 +28,8 @@ aliases:
     source: &census_whitelist
       source_name: Open Civic Data
       source_type: human_researched
+      license: CC0-1.0
+      license_url: https://creativecommons.org/publicdomain/zero/1.0/
       source_url: https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv
       source_description: >-
         The note on each place's id: "Users are advised that the county:<name>

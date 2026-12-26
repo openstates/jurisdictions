@@ -324,6 +324,7 @@ def test_promoted_ingest_stub_preserves_existing_uuid(tmp_path, monkeypatch):
             "ocdid_ingest": {
                 "source_name": "ocdid_ingest",
                 "source_type": "human_researched",
+                "license": "CC0-1.0",
                 "source_url": (
                     "https://raw.githubusercontent.com/opencivicdata/"
                     "ocd-division-ids/master/identifiers/country-us.csv"
@@ -410,6 +411,7 @@ def test_promoted_ingest_stub_keeps_its_created_at(tmp_path, monkeypatch):
                 "ocdid_ingest": {
                     "source_name": "ocdid_ingest",
                     "source_type": "human_researched",
+                    "license": "CC0-1.0",
                     "source_url": (
                         "https://raw.githubusercontent.com/opencivicdata/"
                         "ocd-division-ids/master/identifiers/country-us.csv"

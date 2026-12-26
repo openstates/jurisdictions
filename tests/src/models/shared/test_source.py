@@ -8,6 +8,7 @@ CENSUS = {
     "source_name": "census",
     "source_type": "human_researched",
     "source_url": "https://www.census.gov/",
+    "license": "public-domain",
 }
 
 
@@ -47,6 +48,22 @@ def test_pipeline_source_requires_a_url_and_type(field) -> None:
     del values[field]
     with pytest.raises(ValidationError, match=field):
         Source.model_validate(values)
+
+
+def test_pipeline_source_requires_a_license() -> None:
+    values = {key: value for key, value in CENSUS.items() if key != "license"}
+    with pytest.raises(ValidationError, match="license"):
+        Source.model_validate(values)
+
+
+def test_pipeline_source_rejects_an_empty_license() -> None:
+    with pytest.raises(ValidationError, match="license"):
+        Source.model_validate({**CENSUS, "license": ""})
+
+
+def test_pipeline_source_accepts_an_unknown_license() -> None:
+    """'unknown' records that the license was looked for and not found."""
+    assert Source.model_validate({**CENSUS, "license": "unknown"}).license == "unknown"
 
 
 def test_pipeline_source_type_is_one_of_the_package_types() -> None:

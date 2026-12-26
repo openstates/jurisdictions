@@ -28,6 +28,7 @@ def _entry(**overrides) -> dict:
         "source": {
             "source_name": "Pennsylvania Historical and Museum Commission",
             "source_type": "human_researched",
+            "license": "unknown",
             "source_url": "https://www.phmc.state.pa.us/bah/dam/rg/di/IncorporationDatesForMunicipalities/pdfs/philadelphia.pdf",
             "retrieval_date": "2026-12-17",
         },

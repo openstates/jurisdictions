@@ -30,6 +30,7 @@ from src.models.shared.source import (
     Sourcing,
 )
 from src.organizations import resolve_organizations
+from src.sources.licenses import THIS_REPOSITORY
 from src.utils.yaml_manager import find_ocdid_paths
 
 logging.basicConfig()
@@ -166,6 +167,7 @@ class JurGenerator:
                 source_url=f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}",
                 source_type=SourceType.HUMAN,
                 source_description="Jurisdiction derived from Division object",
+                **THIS_REPOSITORY.source_fields(),
             )
             sourcing = Sourcing()
             for path in ("ocdid", "administrative_levels", "name", "classification"):

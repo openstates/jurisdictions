@@ -40,6 +40,7 @@ from src.models.shared.source import (
     Sourcing,
 )
 from src.organizations import resolve_organizations
+from src.sources.licenses import CC0
 from src.utils.state_lookup import load_state_code_lookup
 from src.utils.yaml_manager import find_ocdid_paths
 
@@ -126,6 +127,7 @@ def _write_stub_division(
         source_url=_OCD_REPO_URL,
         source_type=SourceType.SCRAPED,
         source_description="Placeholder stub — created by recursive ancestor traversal",
+        **CC0.source_fields(),
     )
     identifiers: list[Identifier] = []
     if display_name:
@@ -210,6 +212,7 @@ def _write_stub_jurisdiction(
         source_url=_OCD_REPO_URL,
         source_type=SourceType.HUMAN,
         source_description="Placeholder stub — created by recursive ancestor traversal",
+        **CC0.source_fields(),
     )
     sourcing = Sourcing()
     for path in ("ocdid", "administrative_levels", "name", "classification"):

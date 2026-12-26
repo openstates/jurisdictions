@@ -12,9 +12,9 @@
 #   chamber  upper, lower, or unicameral
 #   seats    the seat designations, in order
 #   reason   what the source says
-#   source   the source, as a Source: source_name, source_type, source_url,
-#            source_description, dataset, release, publication_date,
-#            retrieval_date
+#   source   the source, as a Source: source_name, source_type, license,
+#            license_url, credit, source_url, source_description, dataset,
+#            release, publication_date, retrieval_date
 
 seated_districts:
   - state: id
@@ -27,6 +27,7 @@ seated_districts:
     source:
       source_name: Idaho Legislature
       source_type: human_researched
+      license: public-domain
       source_url: https://legislature.idaho.gov/statutesrules/idstat/title34/t34ch6/sect34-614a/
       source_description: Idaho Code § 34-614A, Candidates for state legislature.
       retrieval_date: 2026-12-25

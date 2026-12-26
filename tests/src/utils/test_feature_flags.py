@@ -37,6 +37,7 @@ def _sourcing() -> Sourcing:
         Source(
             source_name="U.S. Census Bureau",
             source_type=SourceType.SCRAPED,
+            license="public-domain",
             source_url="https://www.census.gov/",
             source_description="Controlled fixture",
             retrieval_date=datetime(2026, 9, 23, tzinfo=UTC),

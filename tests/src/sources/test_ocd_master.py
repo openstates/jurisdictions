@@ -248,6 +248,7 @@ def _local_alias(alias: str = NASHVILLE, canonical: str = DAVIDSON) -> OCDAlias:
             "source": {
                 "source_name": "Open Civic Data",
                 "source_type": "human_researched",
+                "license": "CC0-1.0",
                 "source_url": "https://github.com/opencivicdata/ocd-division-ids/blob/master/identifiers/country-us/census_whitelist.csv",
                 "retrieval_date": "2026-12-17",
             },
