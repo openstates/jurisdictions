@@ -678,6 +678,18 @@ legislative districts in the rework pipeline; #249 and #250 are the legacy
 bugs it replaces. The golden harness does not load the corrections file,
 so no golden file changes.
 
+#273 is implemented on the branch (2026-12-25), not yet pushed:
+`build_state_models` builds the state Jurisdiction holding its legislature
+(chambers under it, a Post per seat) and a Division per paired district
+(`equals` between coterminous districts; Nebraska's `sldl` ids as aliases;
+Idaho's designated seats from `config/legislative_seats.yaml`). Nationwide,
+6,823 districts pair and build. Not written: New Hampshire's 39 floterial
+districts (no source lists their base districts), Maine's 4 tribal seats
+(wait on #274, a Division for every Census tribal area), and the
+territories and DC wards. The golden harness builds municipal governments
+only, so no golden file changes until the Texas state-level samples (model
+rework sequence step 3).
+
 #244 (capital on Jurisdictions) and #153 (Division time zone) are
 deferred and out of this gate (2026-12-25). If added, the capital is
 `capital_division_ids: list`, and the time zone is one `timezone` per

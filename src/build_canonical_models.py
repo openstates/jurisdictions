@@ -20,6 +20,7 @@ from civic_schemas.shared.relationship import (
     relationship_id,
 )
 from src.admin_levels import governing_level
+from src.administrative_ordering import in_display_order
 from src.models.division import (
     Boundary,
     Division,
@@ -28,6 +29,7 @@ from src.models.division import (
     Population,
 )
 from src.models.jurisdiction import Jurisdiction
+from src.models.organization import Organization
 from src.models.shared.identifiers import Identifier
 from src.models.shared.relationship import Relationship
 from src.models.shared.source import Source, Sourcing
@@ -302,8 +304,13 @@ def build_jurisdiction(
     division: Division,
     governed_counties: Sequence[CensusDivisionRecord] = (),
     prior: Jurisdiction | None = None,
+    organizations: Sequence[Organization] | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
+
+    ``organizations`` are the government's bodies, such as a state's
+    legislature, written in display order; when omitted they come from
+    ``resolve_organizations``.
 
     A city that also governs ``governed_counties`` lists ``administrativeArea2``
     after its own level, cited to the counties' TIGER records as well as the
@@ -354,7 +361,11 @@ def build_jurisdiction(
     jurisdiction = Jurisdiction(
         ocdid=jurisdiction_ocdid,
         administrative_levels=levels,
-        organizations=resolve_organizations(jurisdiction_ocdid),
+        organizations=(
+            resolve_organizations(jurisdiction_ocdid)
+            if organizations is None
+            else in_display_order(organizations)
+        ),
         name=government.name,
         url=government.website,
         classification=classification,
@@ -481,8 +492,11 @@ def build_canonical_models(
     prior_jurisdiction: Jurisdiction | None = None,
     prior_counties: Sequence[Division] = (),
     division_relationships: DivisionRelationships | None = None,
+    organizations: Sequence[Organization] | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
+
+    ``organizations`` are the government's bodies; see ``build_jurisdiction``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -533,6 +547,7 @@ def build_canonical_models(
         division=division,
         governed_counties=[county.division for county in governed_counties],
         prior=prior_jurisdiction,
+        organizations=organizations,
     )
     division = governed_by(
         division,

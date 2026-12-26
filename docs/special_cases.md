@@ -92,7 +92,10 @@ Idaho's designated seats is its own Post, so House district `1` has Posts
 `1A` and `1B`. A district that was not paired, such as a New Hampshire
 floterial district or a Maine tribal seat, has no Post; its seats still count
 in its chamber's `total_seats`. Every Organization and Post is cited to Open
-States (see `src/legislature_organizations.py`).
+States (see `src/legislature_organizations.py`). `src/build_state_models.py`
+builds a state government's Jurisdiction with its legislature, and the
+state's district Divisions; it stops when the Jurisdiction Open States names
+for the legislature is not the one generated for the state.
 
 ## Roster additions and Census-designated places
 

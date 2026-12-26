@@ -1,0 +1,109 @@
+"""Build a state's government, its legislature, and its legislative districts.
+
+A state government's Jurisdiction is built like any other government's (see
+``build_canonical_models``), and holds the state legislature's Organizations
+and Posts (``src.legislature_organizations``). Each House and Senate district
+Open States lists and Census publishes is paired (``src.legislative_districts``)
+and written as a Division the state government governs.
+
+Open States names the Jurisdiction its legislature belongs to; the build
+stops when that is not the Jurisdiction the pipeline generates for the state.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Mapping, Sequence
+
+from pydantic import BaseModel, ConfigDict
+
+from src.build_canonical_models import CanonicalModels, build_canonical_models
+from src.legislative_districts import (
+    LegislativeDistrictMatches,
+    build_legislative_district_divisions,
+    match_legislative_districts,
+)
+from src.legislature_organizations import build_legislature_organizations
+from src.models.division import Division
+from src.models.jurisdiction import Jurisdiction
+from src.models.shared.source import Source
+from src.normalize_government import GovernmentRecord, GovernmentType
+from src.ocdid_validation import OCDIDValidationResult
+from src.resolve_government import CensusDivisionRecord
+from src.sources.census_tiger import TigerConfig, TigerRecord
+from src.sources.legislative_seats import LegislativeSeats
+from src.sources.ocd_master import OCDMasterIndex
+from src.sources.openstates_metadata import OpenStatesLegislature
+
+
+class StateModels(BaseModel):
+    """A state's canonical records: its own Division and Jurisdiction, and its districts.
+
+    ``matches`` reports which Open States and Census districts were paired
+    and which were not.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    canonical: CanonicalModels
+    districts: list[Division]
+    matches: LegislativeDistrictMatches
+
+
+def build_state_models(
+    *,
+    government: GovernmentRecord,
+    resolved_division: CensusDivisionRecord,
+    validation: OCDIDValidationResult,
+    legislature: OpenStatesLegislature,
+    legislative_districts: Iterable[TigerRecord],
+    index: OCDMasterIndex,
+    tiger_config: TigerConfig,
+    geometry_sources: Mapping[str, Source],
+    openstates_source: Source,
+    seated: LegislativeSeats | None = None,
+    prior_division: Division | None = None,
+    prior_jurisdiction: Jurisdiction | None = None,
+    prior_districts: Sequence[Division] = (),
+) -> StateModels:
+    """Build the canonical records for one state government and its legislature.
+
+    ``legislative_districts`` are the state's Census upper and lower
+    legislative district records, and ``geometry_sources`` their TIGER
+    sources by layer. ``seated`` lists the chambers whose districts elect
+    designated seats. The ``prior_*`` records are those already on disk.
+    """
+    if government.government_type is not GovernmentType.STATE:
+        raise ValueError(
+            "only a state government has a state legislature, got "
+            f"{government.government_type.value!r}"
+        )
+    matches = match_legislative_districts(
+        legislature, legislative_districts, index, seated=seated
+    )
+    canonical = build_canonical_models(
+        government=government,
+        resolved_division=resolved_division,
+        validation=validation,
+        prior_division=prior_division,
+        prior_jurisdiction=prior_jurisdiction,
+        organizations=build_legislature_organizations(
+            legislature, matches, openstates_source=openstates_source, seated=seated
+        ),
+    )
+    if canonical.jurisdiction.ocdid != legislature.jurisdiction_id:
+        raise ValueError(
+            f"Open States places the legislature in {legislature.jurisdiction_id}, "
+            f"not the state government Jurisdiction {canonical.jurisdiction.ocdid}"
+        )
+    return StateModels(
+        canonical=canonical,
+        districts=build_legislative_district_divisions(
+            legislature,
+            matches,
+            tiger_config=tiger_config,
+            geometry_sources=geometry_sources,
+            openstates_source=openstates_source,
+            prior_divisions=prior_districts,
+        ),
+        matches=matches,
+    )
