@@ -1,0 +1,24 @@
+# The open-weight model the repository's automation runs on CPU through
+# Ollama, on a laptop or a GitHub Actions runner. scripts/local_llm.py reads
+# this file to install the model and to benchmark it against
+# config/local_llm_benchmark.yaml. Every download is pinned by sha256.
+
+runtime:
+  # Ollama build the Actions runner installs (ollama-linux-amd64.tar.zst
+  # from https://github.com/ollama/ollama/releases). Laptops use any recent
+  # Ollama install.
+  ollama_version: v0.40.26
+  linux_amd64_sha256: af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d
+
+model:
+  # Name the model is registered under in Ollama.
+  name: qwen3-4b-q4km
+  source: https://huggingface.co/Qwen/Qwen3-4B-GGUF
+  url: https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+  sha256: 7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5
+  size_bytes: 2497280256
+  license: apache-2.0
+  # Qwen3 reasons in a <think> block unless told not to; on a CPU that
+  # costs more tokens than the short tasks here are worth.
+  think: false
+  num_ctx: 8192
