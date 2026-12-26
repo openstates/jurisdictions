@@ -39,6 +39,10 @@ EventItem, Vote, RollCall, and Matter resources, served at
   `updated_at` here, and a `…Guid` and `…RowVersion`, which have no
   equivalent.
 
+[Councilmatic](https://www.councilmatic.org/) sites read Legistar through
+Open Civic Data scrapers and serve the result as Open Civic Data records;
+for those, see [ocd_alignment.md](ocd_alignment.md).
+
 Legend for the tables below. **Same idea** lists fields that match in
 meaning, possibly under another name. **Only in Legistar** is what
 `civic_schemas` does not model. **Only here** is what Legistar does not
