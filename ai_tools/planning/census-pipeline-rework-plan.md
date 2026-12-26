@@ -700,6 +700,12 @@ DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
 must also be done first: it settles the models against those standards,
 and any model change it finds is filed and added to this gate. The
 mappers that follow those documents (#248) are not part of the rework.
+Wikidata and VIP are written (2026-12-26). From them: #276 (land and water
+area on each Division's geometry, filled from TIGER) joins this gate; #277
+(Jurisdiction `image` for its seal) is optional and unfilled, so it is out
+of the gate. VIP's polling places, precincts, and election offices are
+#239, also out of the gate. New Hampshire's floterial districts are #275,
+outside the rework.
 
 ## Phase 12 — CI
 
