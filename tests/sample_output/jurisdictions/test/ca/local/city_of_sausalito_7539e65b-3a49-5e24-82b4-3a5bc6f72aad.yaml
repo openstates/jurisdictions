@@ -88,28 +88,39 @@ sourcing:
     sausalito_city_council:
       source_name: Sausalito City Council
       source_type: human_researched
-      source_url: https://www.sausalito.gov/city-government/city-council
+      source_url: https://www.sausalito.gov/government/city_council/index.php
       source_description: null
       dataset: null
       release: null
       publication_date: null
-      retrieval_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    sausalito_city_council_meetings_and_agendas:
+      source_name: Sausalito City Council Meetings and Agendas
+      source_type: human_researched
+      source_url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
       license: unknown
       license_url: null
       credit: null
   fields:
     url:
     - sausalito_official_site
-    metadata:
-    - sausalito_city_council
     metadata.urls:
     - sausalito_city_council
+    - sausalito_city_council_meetings_and_agendas
 reviews: []
 metadata:
   urls:
   - url_type: people
     description: null
-    url: https://www.sausalito.gov/city-government/city-council/board-details-and-member-roster
+    url: https://www.sausalito.gov/government/city_council/index.php
   - url_type: meetings
     description: null
-    url: https://www.sausalito.gov/city-government/city-council/meetings-and-agendas
+    url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php

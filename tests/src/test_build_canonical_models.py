@@ -34,6 +34,7 @@ from src.sources.census_2020_population import DecennialPopulationTable
 from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind
 from src.sources.government_units_merge import merge
+from src.sources.jurisdiction_urls import JurisdictionUrls
 from src.sources.snapshot import load_snapshot, source_from_snapshot
 from src.sources.website_checks import WebsiteCheck, WebsiteChecks, website_source
 from src.utils.deterministic_id import generate_id
@@ -406,6 +407,75 @@ def test_a_listed_website_without_a_check_that_loads_leaves_url_empty_and_uncite
     assert "url" not in jurisdiction.sourcing.fields
 
 
+SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
+
+
+def _page_source(name: str, url: str) -> dict:
+    return {
+        "source_name": name,
+        "source_type": "human_researched",
+        "license": "unknown",
+        "source_url": url,
+        "retrieval_date": "2026-12-27",
+    }
+
+
+def test_listed_people_and_meetings_pages_are_written_to_metadata_and_cited() -> None:
+    people = "https://www.sausalito.gov/government/city_council/index.php"
+    meetings = "https://www.sausalito.gov/government/city_council/meetings_and_agendas.php"
+    listing = JurisdictionUrls.model_validate(
+        {
+            "jurisdiction_urls": [
+                {
+                    "jurisdiction": SAUSALITO_GOV,
+                    "urls": [
+                        {
+                            "url_type": "people",
+                            "url": people,
+                            "source": _page_source("Sausalito City Council", people),
+                        },
+                        {
+                            "url_type": "meetings",
+                            "url": meetings,
+                            "source": _page_source("Sausalito Meetings", meetings),
+                        },
+                    ],
+                }
+            ]
+        }
+    )
+
+    jurisdiction = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        jurisdiction_urls=listing,
+    ).jurisdiction
+
+    assert jurisdiction.metadata is not None
+    assert [(u.url_type, str(u.url), u.description) for u in jurisdiction.metadata.urls] == [
+        ("people", people, None),
+        ("meetings", meetings, None),
+    ]
+    assert [s.source_name for s in jurisdiction.sourcing.sources_for("metadata.urls")] == [
+        "Sausalito City Council",
+        "Sausalito Meetings",
+    ]
+    assert "metadata" not in jurisdiction.sourcing.fields
+
+
+def test_an_unlisted_jurisdiction_has_no_metadata() -> None:
+    jurisdiction = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        jurisdiction_urls=JurisdictionUrls(),
+    ).jurisdiction
+
+    assert jurisdiction.metadata is None
+    assert "metadata.urls" not in jurisdiction.sourcing.fields
+
+
 def test_school_government_uses_school_system_jurisdiction_classification() -> None:
     division_ocdid = (
         "ocd-division/country:us/state:tx/county:travis/"
@@ -659,6 +729,7 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
 
     assert models.jurisdiction.feature_flags == [
         "identifiers",
+        "metadata",
         "organizations",
         "sourcing",
         "url",

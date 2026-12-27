@@ -127,6 +127,11 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   that listed the address and to the address it loaded at, with the check
   time. An address that was not checked or did not load is not written, and
   `url` stays empty and uncited.
+- **`metadata.urls`**: the government's member roster (`people`) and meeting
+  agendas or calendar (`meetings`) pages, from
+  `config/jurisdiction_urls.yaml`, in the order listed there. Each page is
+  cited under `metadata.urls` to its source, with the date it was read. A
+  Jurisdiction that file does not list has no `metadata`.
 - **`valid_from`**: the date the government was established: incorporation,
   formation, or charter ratification. For a charter city, use the date
   voters ratified the current charter.

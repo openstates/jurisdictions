@@ -248,3 +248,29 @@ Not yet listed: Austin City Council, ANC 1A, the Marin City CSD Board of
 Directors, the Travis County Commissioners Court and the Austin ISD Board of
 Trustees. Each needs a researched entry; the Travis County and Austin ISD
 golden files would change with theirs.
+
+### People and meetings pages (2026-12-27, #296)
+
+No published list ties a government's roster or meeting calendar to an
+identifier the pipeline holds (Legistar and Civic Band list clients by name).
+The maintainer approved a curated source, `config/jurisdiction_urls.yaml`
+(`src/sources/jurisdiction_urls.py`): each page cited to its own source with
+a retrieval date, written to `metadata.urls` in file order and cited under
+`metadata.urls` only. Entries: Sausalito and Tacoma.
+`tests/integration/golden/test_golden_jurisdiction_urls.py` compares
+`metadata` and the sources cited for `metadata.urls`; both pass.
+
+Checked 2026-12-27: Tacoma's golden pages are live (the council page lists the
+Mayor and Council Members; the Legistar calendar lists council meetings).
+Sausalito's golden pages (`/city-government/city-council/…`) return 200 but
+serve an empty placeholder ("No pagebuilder data."); the current pages are
+`/government/city_council/index.php` and `…/meetings_and_agendas.php`.
+
+Golden changes (approved; `metadata` and its citations only): Sausalito's two
+URLs move to the current pages, cited to two dated page sources, and the
+`metadata` citation is dropped; Tacoma's URLs are unchanged and are now cited
+to the council page and the Legistar calendar.
+
+Not yet listed: Austin, Seattle, ANC 1A, Marin City. A page that turns into a
+placeholder still returns 200, so re-checking listed pages needs a content
+check, not only a website check.

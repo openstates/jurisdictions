@@ -30,7 +30,7 @@ from src.models.division import (
     Geometry,
     Population,
 )
-from src.models.jurisdiction import Jurisdiction
+from src.models.jurisdiction import Jurisdiction, JurisdictionMetadata, URLObject
 from src.models.organization import Organization
 from src.models.shared.identifiers import Identifier
 from src.models.shared.relationship import Relationship
@@ -50,6 +50,7 @@ from src.sources.census_2020_population import (
 )
 from src.sources.census_tiger import series_asof
 from src.sources.division_relationships import DivisionRelationships
+from src.sources.jurisdiction_urls import JurisdictionUrls, load_jurisdiction_urls
 from src.sources.nces_lea_directory import LeaDirectory
 from src.sources.website_checks import WebsiteChecks
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
@@ -323,6 +324,7 @@ def build_jurisdiction(
     state_names: StateGovernmentNames | None = None,
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
+    jurisdiction_urls: JurisdictionUrls | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
 
@@ -335,6 +337,11 @@ def build_jurisdiction(
     a listed website whose check in ``website_checks`` loads, the NCES
     ``lea_directory`` listing a school district's. Without one, ``url`` is
     empty and uncited.
+
+    The pages listed for it in ``jurisdiction_urls``, defaulting to
+    ``config/jurisdiction_urls.yaml``, are its ``metadata.urls`` in the
+    listed order, each cited to its source under ``metadata.urls``. A
+    Jurisdiction not listed there has no ``metadata``.
 
     ``organizations`` are the government's bodies, such as a state's
     legislature, written in display order; when omitted they come from
@@ -384,6 +391,17 @@ def build_jurisdiction(
         sourcing.add("other_names", government.source)
     for source in website.sources:
         sourcing.add("url", source)
+    listing = (
+        jurisdiction_urls if jurisdiction_urls is not None else load_jurisdiction_urls()
+    )
+    listed = listing.for_jurisdiction(jurisdiction_ocdid)
+    metadata = None
+    if listed is not None:
+        metadata = JurisdictionMetadata(
+            urls=[URLObject(url_type=page.url_type, url=page.url) for page in listed.urls]
+        )
+        for page in listed.urls:
+            sourcing.add("metadata.urls", page.source)
     if governed_counties:
         if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in levels:
             levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
@@ -406,6 +424,7 @@ def build_jurisdiction(
         name=named.name,
         other_names=named.other_names,
         url=website.url,
+        metadata=metadata,
         classification=classification,
         identifiers=[
             Identifier(
@@ -534,13 +553,15 @@ def build_canonical_models(
     state_names: StateGovernmentNames | None = None,
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
+    jurisdiction_urls: JurisdictionUrls | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
     ``organizations`` are the government's bodies; ``state_names`` the state
     government names, defaulting to the repository's file; and
     ``website_checks`` and ``lea_directory`` the inputs to the Jurisdiction's
-    ``url``. See ``build_jurisdiction``.
+    ``url``; and ``jurisdiction_urls`` its ``metadata.urls``. See
+    ``build_jurisdiction``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -596,6 +617,7 @@ def build_canonical_models(
         state_names=state_names,
         website_checks=website_checks,
         lea_directory=lea_directory,
+        jurisdiction_urls=jurisdiction_urls,
     )
     division = governed_by(
         division,

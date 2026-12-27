@@ -103,9 +103,36 @@ sourcing:
       license: unknown
       license_url: null
       credit: null
+    tacoma_council:
+      source_name: Tacoma Council
+      source_type: human_researched
+      source_url: https://tacoma.gov/government/departments/city-council/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    city_of_tacoma_legistar:
+      source_name: City of Tacoma Legistar
+      source_type: human_researched
+      source_url: https://cityoftacoma.legistar.com/Calendar.aspx
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     url:
     - tacoma_official_site
+    metadata.urls:
+    - tacoma_council
+    - city_of_tacoma_legistar
 reviews: []
 metadata:
   urls:

@@ -1,0 +1,56 @@
+# People and meetings pages of local governments.
+#
+# No published list ties a government's member roster or meeting calendar to
+# an identifier the pipeline holds. Each entry lists a Jurisdiction's pages;
+# the pipeline writes them, in this order, to the Jurisdiction's
+# metadata.urls, each cited to its source.
+#
+# Fields:
+#   jurisdiction  the Jurisdiction's OCD ID
+#   urls          the pages, each with:
+#     url_type    people (member roster), meetings (agendas or calendar), or
+#                 another kind
+#     url         the page's address
+#     source      the source that shows what the page is, as a Source:
+#                 source_name, source_type, license, license_url, credit,
+#                 source_url, source_description, dataset, release,
+#                 publication_date, retrieval_date (required)
+
+jurisdiction_urls:
+  - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
+    urls:
+      - url_type: people
+        url: https://www.sausalito.gov/government/city_council/index.php
+        source:
+          source_name: Sausalito City Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.sausalito.gov/government/city_council/index.php
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
+        source:
+          source_name: Sausalito City Council Meetings and Agendas
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
+    urls:
+      - url_type: people
+        url: https://tacoma.gov/government/departments/city-council/
+        source:
+          source_name: Tacoma Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://tacoma.gov/government/departments/city-council/
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://cityoftacoma.legistar.com/Calendar.aspx
+        source:
+          source_name: City of Tacoma Legistar
+          source_type: human_researched
+          license: unknown
+          source_url: https://cityoftacoma.legistar.com/Calendar.aspx
+          retrieval_date: 2026-12-27
