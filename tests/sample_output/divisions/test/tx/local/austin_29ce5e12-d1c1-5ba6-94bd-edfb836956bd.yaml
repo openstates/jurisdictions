@@ -28,6 +28,9 @@ identifiers:
 - authority: census
   id_type: statefp
   value: '48'
+- authority: usgs
+  id_type: gnis
+  value: '02409761'
 - authority: census
   id_type: lsad
   value: '25'
