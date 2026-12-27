@@ -1,0 +1,53 @@
+# Official websites of governments, researched and reviewed by a person.
+#
+# A listed address can be out of date in a way a website check cannot see:
+# an old domain that still answers, or a page the check cannot read. Each
+# entry names a Jurisdiction's official website. The pipeline writes it as
+# the Jurisdiction's url ahead of every other source, cited only to the
+# entry's source. Add an entry only after loading the page and confirming it
+# shows the government's own site, not a server default or placeholder page.
+#
+# Fields:
+#   jurisdiction  the Jurisdiction's OCD ID
+#   url           the official website's address
+#   source        the page itself, as a Source: source_name, source_type
+#                 (human_researched), license, license_url, credit,
+#                 source_url, source_description, dataset, release,
+#                 publication_date, retrieval_date (required)
+
+jurisdiction_websites:
+  - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
+    url: https://www.sausalito.gov/
+    source:
+      source_name: City of Sausalito
+      source_type: human_researched
+      license: unknown
+      source_url: https://www.sausalito.gov/
+      source_description: >-
+        The City of Sausalito's official website; it loaded with the title
+        "Sausalito, CA".
+      retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government
+    url: https://www.austintexas.gov/
+    source:
+      source_name: City of Austin
+      source_type: human_researched
+      license: unknown
+      source_url: https://www.austintexas.gov/
+      source_description: >-
+        The City of Austin's official website; it loaded with the title "City
+        of Austin | AustinTexas.gov".
+      retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+    url: https://www.seattle.gov/
+    source:
+      source_name: City of Seattle
+      source_type: human_researched
+      license: unknown
+      source_url: https://www.seattle.gov/
+      source_description: >-
+        The City of Seattle's official website; it loaded with the title
+        "Seattle.gov Home".
+      retrieval_date: 2026-12-27

@@ -13,6 +13,7 @@ from src.sources import (
     nces_lea_directory,
     ocd_master,
     place_legislative_districts,
+    usagov_state_governments,
 )
 from src.sources.licenses import (
     CC0,
@@ -32,6 +33,7 @@ FEDERAL_SOURCES = [
     government_units_merge.SOURCE,
     nces_lea_directory.LEA_DIRECTORY_SOURCE,
     place_legislative_districts.SOURCE,
+    usagov_state_governments.SOURCE,
     "census_2020",
     "census_school_finance",
 ]

@@ -10,6 +10,7 @@ from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import OCDIDValidationResult, OCDIDValidationStatus
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import load_tiger_config
+from src.sources.usagov_state_governments import StateWebsite, StateWebsites
 from tests.fixtures.legislatures import (
     LOWER,
     UPPER,
@@ -105,8 +106,23 @@ STATE_NAMES = StateGovernmentNames(
 )
 
 
-def _build(government=None, az=None):
+USAGOV = source("USA.gov", "State government websites")
+STATE_WEBSITES = StateWebsites(
+    entries={
+        "AZ": StateWebsite(
+            usps="AZ",
+            name="Arizona",
+            page_url="https://www.usa.gov/states/arizona",
+            website="https://az.gov/",
+        )
+    },
+    source=USAGOV,
+)
+
+
+def _build(government=None, az=None, **overrides):
     return build_state_models(
+        **overrides,
         state_names=STATE_NAMES,
         government=government or _government(),
         resolved_division=_state_division(),
@@ -149,6 +165,20 @@ def test_each_paired_district_is_a_division_of_the_state_jurisdiction():
     house = models.canonical.jurisdiction.organizations[2]
     assert [p.division_id for p in house.posts] == [models.districts[1].ocdid]
     assert len(models.matches.matched) == 2
+
+
+def test_the_state_jurisdiction_takes_its_url_from_the_usagov_directory():
+    models = _build(state_websites=STATE_WEBSITES)
+
+    jurisdiction = models.canonical.jurisdiction
+    assert str(jurisdiction.url) == "https://az.gov/"
+    [cited] = jurisdiction.sourcing.sources_for("url")
+    assert str(cited.source_url) == "https://www.usa.gov/states/arizona"
+    assert cited.source_name == "USA.gov"
+
+
+def test_without_the_usagov_directory_a_state_jurisdiction_has_no_url():
+    assert _build().canonical.jurisdiction.url is None
 
 
 def test_only_a_state_government_has_a_legislature():

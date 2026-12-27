@@ -31,9 +31,11 @@ from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_validation import OCDIDValidationResult
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import TigerConfig, TigerRecord
+from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.sources.legislative_seats import LegislativeSeats
 from src.sources.ocd_master import OCDMasterIndex
 from src.sources.openstates_metadata import OpenStatesLegislature
+from src.sources.usagov_state_governments import StateWebsites
 from src.sources.website_checks import WebsiteChecks
 
 
@@ -68,6 +70,8 @@ def build_state_models(
     prior_districts: Sequence[Division] = (),
     state_names: StateGovernmentNames | None = None,
     website_checks: WebsiteChecks | None = None,
+    state_websites: StateWebsites | None = None,
+    jurisdiction_websites: JurisdictionWebsites | None = None,
 ) -> StateModels:
     """Build the canonical records for one state government and its legislature.
 
@@ -76,8 +80,11 @@ def build_state_models(
     sources by layer. ``seated`` lists the chambers whose districts elect
     designated seats. The ``prior_*`` records are those already on disk.
     ``state_names`` gives the state government's name, defaulting to
-    ``config/state_government_names.yaml``, and ``website_checks`` the
-    checks its ``url`` is written from.
+    ``config/state_government_names.yaml``. Its ``url`` is the website
+    listed in ``jurisdiction_websites`` (defaulting to
+    ``config/jurisdiction_websites.yaml``), else the one the USA.gov
+    directory in ``state_websites`` lists, with its check in
+    ``website_checks`` when one was run.
     """
     if government.government_type is not GovernmentType.STATE:
         raise ValueError(
@@ -98,6 +105,8 @@ def build_state_models(
         ),
         state_names=state_names,
         website_checks=website_checks,
+        state_websites=state_websites,
+        jurisdiction_websites=jurisdiction_websites,
     )
     if canonical.jurisdiction.ocdid != legislature.jurisdiction_id:
         raise ValueError(

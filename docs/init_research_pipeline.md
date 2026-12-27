@@ -115,14 +115,26 @@ under `--snapshot-root` (default `data/raw`):
 | NCES LEA-to-county | `nces_edge/<tiger year>/GRF<yy>.zip` | no |
 | Census state legislative district to place relationship files | `census_rel2020/2024/tab20_sld{u,l}202420_place20_st<fips>.txt` | no |
 | NCES LEA directory | `nces_ccd/2024-2025/ccd_lea_029_2425_w_1a_073025.zip` | no |
+| USA.gov state government directory | `usagov/current/state_government_websites.csv` | no |
+| CISA `.gov` registry | `cisa_dotgov/main/current-full.csv` | no |
 | Census school finance crosswalk (`PID6`, `NCESID`) | `--school-crosswalk` | no |
 | Recorded website check run | `--website-checks` | no |
 
 The roster gets `config/ocd_master_overrides.yaml` and `config/ocd_aliases.yaml`.
-Without the crosswalk, school districts do not resolve; without a website
-check run, no Jurisdiction `url` is written; without a state's relationship
-files, its places list no state legislative districts. A missing required
-file stops the run with status 2 and lists every missing path.
+Without the crosswalk, school districts do not resolve. A Jurisdiction's
+`url` comes from `config/jurisdiction_websites.yaml`, the USA.gov directory
+(state and District of Columbia governments), or a listed address whose
+recorded website check loads; without a check run, no listed address is
+written. Without a state's relationship files, its places list no state
+legislative districts. A missing required file stops the run with status 2
+and lists every missing path.
+
+The USA.gov snapshot is taken with
+`uv run python -m src.sources.usagov_state_governments --snapshot-root data/raw`,
+which reads the directory's index and each state's page. A website check run
+is recorded with
+`uv run python -m src.sources.website_checks --out website_checks.csv URL ...`
+(`--recheck <csv>` checks every address of a recorded run again).
 
 Each survey record ends in exactly one terminal state:
 
@@ -189,6 +201,17 @@ government type and in total, and `survey_run_outcomes.csv`, one row per
 survey record with its terminal state, reason and the files written for it.
 The summary's `balanced` is true when each type's terminal states add up to
 its input; the command exits with status 1 when they do not.
+
+`missing_urls.csv` lists every written Jurisdiction without a `url`: its
+state, classification, name, OCD ID, Census government id, the survey's
+website for it and why that was not written (`no website listed`, `not
+checked`, or the check's failure, such as `ConnectError`, `HTTP 403` or `IIS
+default page`). When the `.gov` registry snapshot is on disk,
+`dotgov_name_candidates` lists the domains registered in the same state whose
+organization name, normalized, matches the Jurisdiction's name. They are
+name-based candidates for a person to review and are never written to a
+record. The summary's `missing_url_counts` counts the rows by state and
+classification.
 
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)

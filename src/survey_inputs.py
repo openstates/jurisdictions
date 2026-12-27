@@ -24,7 +24,13 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, InstanceOf
 
 from src.models.shared.source import Source
-from src.sources import census_gus, census_tiger, nces_lea_directory
+from src.sources import (
+    census_gus,
+    census_tiger,
+    dotgov_registry,
+    nces_lea_directory,
+    usagov_state_governments,
+)
 from src.sources.census_tiger import TigerConfig, TigerRecord, load_tiger_config
 from src.sources.consolidated_governments import (
     CONSOLIDATIONS_PATH,
@@ -44,10 +50,16 @@ from src.sources.division_relationships import (
     DivisionRelationships,
     load_division_relationships,
 )
+from src.sources.dotgov_registry import DotgovRegistry, dotgov_spec
 from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
     GovernmentKind,
+)
+from src.sources.jurisdiction_websites import (
+    JURISDICTION_WEBSITES_PATH,
+    JurisdictionWebsites,
+    load_jurisdiction_websites,
 )
 from src.sources.nces_lea_directory import LeaDirectory, lea_directory_spec
 from src.sources.ocd_aliases import OCD_ALIASES_PATH, load_ocd_aliases
@@ -66,6 +78,7 @@ from src.sources.snapshot import (
     load_snapshot,
     source_from_snapshot,
 )
+from src.sources.usagov_state_governments import StateWebsites, state_websites_spec
 from src.sources.website_checks import WebsiteChecks, load_website_checks
 from src.utils.state_lookup import load_state_code_lookup
 
@@ -145,7 +158,11 @@ class SurveySnapshotPaths(BaseModel):
     ``ocd_overrides`` and ``ocd_aliases`` are the repository's configuration
     files applied to the Open Civic Data roster; ``None`` applies none.
     ``website_checks`` is a recorded website check run (``WebsiteChecks.to_csv``);
-    without it no Jurisdiction ``url`` is written. Without
+    without it no listed address is written as a Jurisdiction ``url``.
+    ``jurisdiction_websites`` is the repository's researched websites file.
+    ``state_websites`` is the USA.gov state government directory snapshot,
+    and ``dotgov`` the CISA ``.gov`` registry snapshot whose name-based
+    candidates the missing-urls report lists. Without
     ``place_legislative_districts`` no place lists its state legislative
     districts.
     """
@@ -163,6 +180,9 @@ class SurveySnapshotPaths(BaseModel):
     school_crosswalk: Path | None = None
     lea_directory: Path | None = None
     website_checks: Path | None = None
+    state_websites: Path | None = None
+    dotgov: Path | None = None
+    jurisdiction_websites: Path = JURISDICTION_WEBSITES_PATH
     consolidations: Path = CONSOLIDATIONS_PATH
     division_relationships: Path = DIVISION_RELATIONSHIPS_PATH
     place_legislative_districts: list[PlaceDistrictsSnapshot] = []
@@ -182,6 +202,9 @@ class SurveySnapshotPaths(BaseModel):
             self.school_crosswalk,
             self.lea_directory,
             self.website_checks,
+            self.state_websites,
+            self.dotgov,
+            self.jurisdiction_websites,
             self.consolidations,
             self.division_relationships,
         ]
@@ -224,7 +247,10 @@ class SurveyInputs(BaseModel):
     government's districts are built from. ``layer_sources`` cite each TIGER
     layer. ``school_nces_ids`` maps a school district's Census government id
     to its NCES id. ``openstates_retrieved_at`` is when the installed Open
-    States metadata release was read. ``place_legislative_districts`` are
+    States metadata release was read. ``jurisdiction_websites`` are the
+    researched websites (``None`` reads the repository file when a
+    Jurisdiction is built), ``state_websites`` the USA.gov directory, and
+    ``dotgov`` the ``.gov`` registry. ``place_legislative_districts`` are
     the state legislative districts each Census place lies in.
     """
 
@@ -244,6 +270,9 @@ class SurveyInputs(BaseModel):
     website_checks: WebsiteChecks | None = None
     lea_directory: LeaDirectory | None = None
     place_legislative_districts: PlaceLegislativeDistricts = PlaceLegislativeDistricts()
+    jurisdiction_websites: JurisdictionWebsites | None = None
+    state_websites: StateWebsites | None = None
+    dotgov: DotgovRegistry | None = None
 
 
 def load_survey_sheet(snapshot: SurveySnapshot) -> SurveySheet:
@@ -411,6 +440,17 @@ def load_survey_inputs(
         place_legislative_districts=load_place_legislative_districts(
             paths.place_legislative_districts
         ),
+        jurisdiction_websites=load_jurisdiction_websites(paths.jurisdiction_websites),
+        state_websites=(
+            usagov_state_governments.parse_snapshot(load_snapshot(paths.state_websites))
+            if paths.state_websites is not None
+            else None
+        ),
+        dotgov=(
+            dotgov_registry.parse_snapshot(load_snapshot(paths.dotgov))
+            if paths.dotgov is not None
+            else None
+        ),
     )
 
 
@@ -455,9 +495,10 @@ def snapshot_paths(
     Survey workbook, the national and per-state TIGER layers, and the Open
     Civic Data roster are always named; ``missing`` reports those not on
     disk. A TIGER layer the Census Bureau publishes only for some states,
-    the optional place-by-county, LEA-to-county, LEA directory and roster
-    corrections snapshots, and each state's state legislative district to
-    place relationship files, are named only when on disk.
+    the optional place-by-county, LEA-to-county, LEA directory, roster
+    corrections, USA.gov directory and ``.gov`` registry snapshots, and each
+    state's state legislative district to place relationship files, are named
+    only when on disk.
     ``school_crosswalk`` and ``website_checks`` are given by path.
     """
     config = load_tiger_config()
@@ -507,6 +548,10 @@ def snapshot_paths(
         lea_directory=_optional(
             _store_path(root, lea_directory_spec()), "lea_directory"
         ),
+        state_websites=_optional(
+            _store_path(root, state_websites_spec()), "state_websites"
+        ),
+        dotgov=_optional(_store_path(root, dotgov_spec()), "dotgov"),
         school_crosswalk=school_crosswalk,
         website_checks=website_checks,
         place_legislative_districts=place_districts,

@@ -1,0 +1,12 @@
+{
+  "dataset": "dotgov-data current-full.csv (excerpt; security contact column removed)",
+  "filename": "current-full.csv",
+  "publication_date": null,
+  "release": "main",
+  "retrieved_at": "2026-12-27T05:42:11+00:00",
+  "sha256": "aaa2081e3939d8ed455309c1a8dc822dc06cac54c92cbfd5fd24cdf0391058b1",
+  "size_bytes": 604,
+  "source": "cisa_dotgov",
+  "source_name": "CISA .gov registry",
+  "url": "https://raw.githubusercontent.com/cisagov/dotgov-data/main/current-full.csv"
+}

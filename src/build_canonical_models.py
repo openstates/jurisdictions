@@ -51,6 +51,10 @@ from src.sources.census_2020_population import (
 from src.sources.census_tiger import series_asof
 from src.sources.division_relationships import DivisionRelationships
 from src.sources.jurisdiction_urls import JurisdictionUrls, load_jurisdiction_urls
+from src.sources.jurisdiction_websites import (
+    JurisdictionWebsites,
+    load_jurisdiction_websites,
+)
 from src.sources.nces_lea_directory import LeaDirectory
 from src.sources.place_legislative_districts import (
     LEGISLATIVE_DISTRICT_ID_TYPES,
@@ -58,6 +62,7 @@ from src.sources.place_legislative_districts import (
     PlaceDistricts,
     PlaceLegislativeDistricts,
 )
+from src.sources.usagov_state_governments import StateWebsites
 from src.sources.website_checks import WebsiteChecks
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
@@ -399,16 +404,22 @@ def build_jurisdiction(
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
     jurisdiction_urls: JurisdictionUrls | None = None,
+    jurisdiction_websites: JurisdictionWebsites | None = None,
+    state_websites: StateWebsites | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
 
     ``record`` is the TIGER record ``division`` was built from. The
     Jurisdiction's ``name`` and ``other_names`` come from
     ``src.jurisdiction_names.jurisdiction_name``, with ``state_names`` for a
-    state government; ``name`` is cited to the sources it was taken from,
-    and the survey's name kept in ``other_names`` to the government listing.
+    state government and the District of Columbia government; ``name`` is
+    cited to the sources it was taken from, and the survey's name kept in
+    ``other_names`` to the government listing.
     Its ``url`` comes from ``src.jurisdiction_websites.jurisdiction_website``:
-    a listed website whose check in ``website_checks`` loads, the NCES
+    the website listed for it in ``jurisdiction_websites`` (defaulting to
+    ``config/jurisdiction_websites.yaml``); for a state or district
+    government, the USA.gov directory's in ``state_websites``; otherwise a
+    listed website whose check in ``website_checks`` loads, the NCES
     ``lea_directory`` listing a school district's. Without one, ``url`` is
     empty and uncited.
 
@@ -449,7 +460,17 @@ def build_jurisdiction(
     levels = [governing_level(jurisdiction_ocdid)]
     named = jurisdiction_name(government, record, state_names=state_names)
     website = jurisdiction_website(
-        government, record, website_checks=website_checks, lea_directory=lea_directory
+        government,
+        record,
+        jurisdiction_ocdid=jurisdiction_ocdid,
+        website_checks=website_checks,
+        lea_directory=lea_directory,
+        listed_websites=(
+            jurisdiction_websites
+            if jurisdiction_websites is not None
+            else load_jurisdiction_websites()
+        ),
+        state_websites=state_websites,
     )
     sourcing = _cite(
         government.source,
@@ -629,14 +650,16 @@ def build_canonical_models(
     lea_directory: LeaDirectory | None = None,
     jurisdiction_urls: JurisdictionUrls | None = None,
     place_legislative_districts: PlaceLegislativeDistricts | None = None,
+    jurisdiction_websites: JurisdictionWebsites | None = None,
+    state_websites: StateWebsites | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
     ``organizations`` are the government's bodies; ``state_names`` the state
-    government names, defaulting to the repository's file; and
-    ``website_checks`` and ``lea_directory`` the inputs to the Jurisdiction's
-    ``url``; and ``jurisdiction_urls`` its ``metadata.urls``. See
-    ``build_jurisdiction``.
+    government names, defaulting to the repository's file;
+    ``jurisdiction_websites``, ``state_websites``, ``website_checks`` and
+    ``lea_directory`` the inputs to the Jurisdiction's ``url``; and
+    ``jurisdiction_urls`` its ``metadata.urls``. See ``build_jurisdiction``.
 
     ``place_legislative_districts`` are the state legislative districts each
     Census place lies in; the government's Division lists its own when it is
@@ -700,6 +723,8 @@ def build_canonical_models(
         website_checks=website_checks,
         lea_directory=lea_directory,
         jurisdiction_urls=jurisdiction_urls,
+        jurisdiction_websites=jurisdiction_websites,
+        state_websites=state_websites,
     )
     division = governed_by(
         division,

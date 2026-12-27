@@ -210,6 +210,60 @@ def test_the_state_government_names_file_lists_texas_cited_to_texas_gov() -> Non
     assert all(entry.source.retrieval_date is not None for entry in names.states)
 
 
+def _district_government() -> GovernmentRecord:
+    return _government(
+        "CITY OF WASHINGTON DC",
+        GovernmentType.MUNICIPAL,
+        census_government_id="124214",
+        state_fips="11",
+        state="DC",
+    )
+
+
+def test_the_district_government_takes_its_listed_legal_name_and_keeps_the_survey_name() -> None:
+    named = jurisdiction_name(
+        _district_government(),
+        _division("Washington", "Washington city"),
+        state_names=_state_names(("11", "District of Columbia")),
+    )
+
+    assert named.name == "District of Columbia"
+    assert named.other_names == ["CITY OF WASHINGTON DC"]
+    assert named.sources == [TEXAS_GOV]
+
+
+def test_the_district_government_without_a_listed_name_is_refused() -> None:
+    with pytest.raises(ValueError, match="config/state_government_names.yaml"):
+        jurisdiction_name(
+            _district_government(),
+            _division("Washington", "Washington city"),
+            state_names=_state_names(("48", "State of Texas")),
+        )
+
+
+def test_a_city_in_a_state_is_not_named_from_the_state_government_names() -> None:
+    named = jurisdiction_name(
+        _government("CITY OF AUSTIN", GovernmentType.MUNICIPAL),
+        _division("Austin", "Austin city"),
+        state_names=_state_names(("48", "State of Texas")),
+    )
+
+    assert named.name == "City of Austin"
+
+
+def test_the_names_file_lists_the_district_cited_to_the_dc_code() -> None:
+    district = load_state_government_names().name_for("11")
+
+    assert district is not None
+    assert district.name == "District of Columbia"
+    assert str(district.source.source_url) == (
+        "https://code.dccouncil.gov/us/dc/council/code/sections/1-102"
+    )
+    assert district.source.source_type == SourceType.HUMAN
+    assert district.source.license == "public-domain"
+    assert '"District of Columbia,"' in district.source.source_description
+
+
 def test_a_state_listed_twice_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="more than once"):
         _state_names(("48", "State of Texas"), ("48", "Texas"))

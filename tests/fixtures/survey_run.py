@@ -1,9 +1,10 @@
 """Snapshot paths of the controlled Government Units Survey fixtures.
 
 The fixtures hold governments in Texas, California, Washington, Minnesota and
-the District of Columbia, with the Census, Open Civic Data, NCES and website
-check files the canonical path reads for them. The Census state legislative
-district to place relationship files cover California, Texas and Washington.
+the District of Columbia, with the Census, Open Civic Data, NCES, website
+check, USA.gov and .gov registry files the canonical path reads for them. The
+Census state legislative district to place relationship files cover
+California, Texas and Washington.
 """
 
 from datetime import UTC, datetime
@@ -71,6 +72,8 @@ CONTROLLED_SURVEY_PATHS = SurveySnapshotPaths(
         for chamber in Chamber
         for state_fips in ("06", "48", "53")
     ],
+    state_websites=FIXTURES_ROOT / "usagov" / "state_government_websites.csv",
+    dotgov=FIXTURES_ROOT / "cisa_dotgov" / "current-full.csv",
 )
 
 # The date the installed Open States metadata release was read for the Texas

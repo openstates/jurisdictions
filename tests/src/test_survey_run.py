@@ -11,14 +11,17 @@ from src.sources.government_units import (
     CensusRowError,
     GovernmentKind,
 )
+from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.survey_inputs import SurveySheet, load_survey_inputs
 from src.survey_run import (
+    MISSING_URLS_FILENAME,
     OUTCOMES_FILENAME,
     SUMMARY_FILENAME,
     SurveyRunSummary,
     TerminalState,
     main,
     run_survey,
+    write_run_report,
 )
 from tests.fixtures.survey_run import (
     CONTROLLED_SURVEY_PATHS,
@@ -395,6 +398,143 @@ def test_written_places_are_named_by_their_tiger_name(run) -> None:
     assert sausalito["display_name"] == "Sausalito"
     assert sausalito["other_names"] == ["Sausalito city"]
     assert _census(sausalito, "namelsad") == ["Sausalito city"]
+
+
+def _jurisdiction(root: Path, summary: SurveyRunSummary, census_id: str) -> dict:
+    [outcome] = [o for o in summary.outcomes if o.census_government_id == census_id]
+    [path] = [p for p in outcome.paths if p.startswith("jurisdictions/")]
+    return yaml.safe_load((root / path).read_text())
+
+
+def _url_sources(record: dict) -> list[dict]:
+    sourcing = record["sourcing"]
+    return [sourcing["sources"][key] for key in sourcing["fields"].get("url", [])]
+
+
+def test_a_researched_website_is_written_before_the_survey_address(run) -> None:
+    root, summary = run
+
+    sausalito = _jurisdiction(root, summary, "161205")
+    assert sausalito["url"] == "https://www.sausalito.gov/"
+    [source] = _url_sources(sausalito)
+    assert source["source_type"] == "human_researched"
+    assert source["source_url"] == "https://www.sausalito.gov/"
+
+
+def test_state_and_district_governments_take_the_usagov_website(run) -> None:
+    root, summary = run
+
+    texas = _jurisdiction(root, summary, "227541")
+    assert texas["url"] == "https://www.texas.gov/"
+    assert [s["source_url"] for s in _url_sources(texas)] == [
+        "https://www.usa.gov/states/texas"
+    ]
+    district = _jurisdiction(root, summary, "124214")
+    assert district["url"] == "https://dc.gov/"
+    assert [s["source_url"] for s in _url_sources(district)] == [
+        "https://www.usa.gov/states/district-of-columbia"
+    ]
+    assert district["name"] == "District of Columbia"
+    assert district["other_names"] == ["CITY OF WASHINGTON DC"]
+
+
+@pytest.fixture(scope="module")
+def unlisted_run(inputs, tmp_path_factory) -> tuple[Path, SurveyRunSummary]:
+    root = tmp_path_factory.mktemp("survey_run_unlisted")
+    unlisted = inputs.model_copy(
+        update={"jurisdiction_websites": JurisdictionWebsites(), "state_websites": None}
+    )
+    return root, run_survey(unlisted, root)
+
+
+def test_every_written_jurisdiction_without_a_url_is_reported(unlisted_run) -> None:
+    _, summary = unlisted_run
+
+    missing = {row.census_government_id: row for row in summary.missing_urls}
+    assert set(missing) == {
+        "161205",  # Sausalito
+        "176394",  # Austin TX
+        "227541",  # Texas
+        "184255",  # Seattle
+        "100630",  # Marin County
+        "115874",  # Sausalito Marin City school district
+        "193555",  # Austin MN
+        "168165",  # Austin township MN
+    }
+
+    sausalito = missing["161205"]
+    assert sausalito.state == "CA"
+    assert sausalito.classification == "government"
+    assert sausalito.name == "City of Sausalito"
+    assert sausalito.ocdid == "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
+    assert sausalito.survey_website == "http://www.ci.sausalito.ca.us"
+    assert "IIS" in sausalito.reason
+    assert sausalito.dotgov_name_candidates == ["sausalito.gov"]
+
+    austin = missing["176394"]
+    assert austin.survey_website == "http://www.w.austintexas.gov"
+    assert austin.reason == "ConnectError"
+    assert austin.dotgov_name_candidates == ["austin.gov", "austintexas.gov", "austintx.gov"]
+
+    texas = missing["227541"]
+    assert texas.survey_website is None
+    assert texas.reason == "no website listed"
+
+
+def test_the_summary_counts_missing_urls_by_state_and_classification(unlisted_run) -> None:
+    _, summary = unlisted_run
+
+    assert summary.missing_url_counts == {
+        "CA": {"government": 2, "school_system": 1},
+        "MN": {"government": 2},
+        "TX": {"government": 2},
+        "WA": {"government": 1},
+    }
+
+
+def test_researched_and_usagov_websites_fill_the_urls_checks_do_not(run) -> None:
+    _, summary = run
+
+    # Sausalito, Austin TX, Seattle, Texas and DC get their url from the
+    # researched file or USA.gov; these have neither and no address that loads.
+    assert {row.census_government_id for row in summary.missing_urls} == {
+        "100630",  # Marin County
+        "115874",  # Sausalito Marin City school district
+        "193555",  # Austin MN
+        "168165",  # Austin township MN
+    }
+
+
+def test_the_run_report_writes_the_missing_urls(unlisted_run, tmp_path) -> None:
+    _, summary = unlisted_run
+
+    written = write_run_report(summary, tmp_path)
+
+    assert tmp_path / MISSING_URLS_FILENAME in written
+    with (tmp_path / MISSING_URLS_FILENAME).open(newline="") as handle:
+        reader = csv.DictReader(handle)
+        rows = list(reader)
+    assert reader.fieldnames == [
+        "state",
+        "classification",
+        "name",
+        "ocdid",
+        "census_government_id",
+        "survey_website",
+        "reason",
+        "dotgov_name_candidates",
+    ]
+    by_id = {row["census_government_id"]: row for row in rows}
+    assert by_id["176394"]["dotgov_name_candidates"] == "austin.gov austintexas.gov austintx.gov"
+    assert by_id["227541"]["survey_website"] == ""
+    report = yaml.safe_load((tmp_path / SUMMARY_FILENAME).read_text())
+    assert report["missing_url_counts"] == {
+        "CA": {"government": 2, "school_system": 1},
+        "MN": {"government": 2},
+        "TX": {"government": 2},
+        "WA": {"government": 1},
+    }
+    assert "missing_urls" not in report
 
 
 def test_state_filter_runs_only_that_state(inputs, tmp_path) -> None:

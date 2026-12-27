@@ -8,6 +8,9 @@ TRAVIS``, ``AUSTIN IND SCH DIST 901``). A Jurisdiction is named:
   ``config/state_government_names.yaml``, cited to the state's own
   publication (the survey names a state government only by the state's
   name, so it cannot tell ``State of`` from ``Commonwealth of``);
+- the District of Columbia government, which the survey lists as the
+  municipal government ``CITY OF WASHINGTON DC``: by its legal name in the
+  same file, ``District of Columbia`` (D.C. Code § 1-102);
 - a county: by its TIGER legal name (``NAMELSAD``, ``Travis County``);
 - a school district: by its TIGER name (``Austin Independent School
   District``);
@@ -37,6 +40,10 @@ from src.resolve_government import CensusDivisionRecord
 STATE_GOVERNMENT_NAMES_PATH = (
     Path(__file__).resolve().parents[1] / "config" / "state_government_names.yaml"
 )
+# The District of Columbia's state FIPS code. The survey lists its government
+# as a municipal government, the only general-purpose government of the
+# District.
+DISTRICT_OF_COLUMBIA_FIPS = "11"
 
 _JOINING_WORDS = frozenset({"a", "an", "and", "at", "by", "for", "in", "of", "on", "the"})
 _FORM_OF_RE = re.compile(r"^(?P<form>.+?) OF (?P<rest>.+)$")
@@ -158,11 +165,16 @@ def jurisdiction_name(
     """The name of the Jurisdiction of ``government``, which governs ``division``.
 
     ``state_names`` defaults to ``config/state_government_names.yaml``. A
-    state government that file does not list, a county with no TIGER legal
-    name, and a government type with no naming rule raise ``ValueError``.
+    state government, or the District of Columbia government, that file does
+    not list, a county with no TIGER legal name, and a government type with
+    no naming rule raise ``ValueError``.
     """
     kind = government.government_type
-    if kind is GovernmentType.STATE:
+    district = (
+        kind is GovernmentType.MUNICIPAL
+        and government.state_fips == DISTRICT_OF_COLUMBIA_FIPS
+    )
+    if kind is GovernmentType.STATE or district:
         names = state_names if state_names is not None else load_state_government_names()
         entry = names.name_for(government.state_fips)
         if entry is None:
@@ -170,7 +182,7 @@ def jurisdiction_name(
                 f"no official name for the state government of {government.state} "
                 "in config/state_government_names.yaml"
             )
-        return _named(entry.name, government, [entry.source], keep_survey_name=False)
+        return _named(entry.name, government, [entry.source], keep_survey_name=district)
     if kind is GovernmentType.COUNTY:
         if not division.namelsad:
             raise ValueError(f"county {division.geoid} has no TIGER legal name (NAMELSAD)")

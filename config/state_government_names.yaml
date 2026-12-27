@@ -1,20 +1,38 @@
-# Official names of state governments.
+# Official names of state governments and of the District of Columbia
+# government.
 #
 # The Government Units Survey names a state government only by the state's
 # name (PARENT_UNIT_NAME "TEXAS"), so it cannot tell "State of" from
 # "Commonwealth of". A state government's Jurisdiction takes its name from
-# this file, cited to a publication of the state itself. The pipeline stops
-# when it builds a state government this file does not list.
+# this file, cited to a publication of the state itself. The survey lists the
+# District of Columbia government as the municipal government "CITY OF
+# WASHINGTON DC"; its Jurisdiction takes its legal name from this file and
+# keeps the survey's name in other_names. The pipeline stops when it builds
+# a state government, or the District government, this file does not list.
 #
 # Fields:
-#   state_fips  the state's FIPS code
-#   name        the state government's official name
+#   state_fips  the state's (or the District's) FIPS code
+#   name        the government's official name
 #   source      the state publication that gives the name, as a Source:
 #               source_name, source_type, license, license_url, credit,
 #               source_url, source_description, dataset, release,
 #               publication_date, retrieval_date
 
 states:
+  - state_fips: "11"
+    name: District of Columbia
+    source:
+      source_name: Council of the District of Columbia
+      source_type: human_researched
+      license: public-domain
+      source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-102
+      source_description: >-
+        D.C. Code § 1-102: "The District is created a government by the name
+        of the "District of Columbia," by which name it is constituted a body
+        corporate for municipal purposes". The code site states: "The codes
+        and laws on this website are in the public domain."
+      retrieval_date: 2026-12-27
+
   - state_fips: "21"
     name: Commonwealth of Kentucky
     source:

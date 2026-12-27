@@ -5,8 +5,8 @@ under. Snapshot sources look theirs up here by snapshot source key; a key
 with no entry is an error, so a new source cannot be cited without a
 license.
 
-- U.S. Census Bureau and NCES products are works of the federal government
-  and in the public domain (17 U.S.C. § 105).
+- U.S. Census Bureau and NCES products, and USA.gov pages, are works of the
+  federal government and in the public domain (17 U.S.C. § 105).
 - Open Civic Data's ``ocd-division-ids`` is dedicated to the public domain
   under CC0 1.0 (its ``LICENSE`` file).
 - The ``openstates-metadata`` package is MIT licensed (its package metadata).
@@ -64,6 +64,7 @@ SNAPSHOT_LICENSES: dict[str, SourceLicense] = {
     "nces_edge": FEDERAL_WORK,
     "ocd_master": CC0,
     "tiger": FEDERAL_WORK,
+    "usagov": FEDERAL_WORK,
 }
 
 

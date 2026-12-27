@@ -35,16 +35,20 @@ from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind
 from src.sources.government_units_merge import merge
 from src.sources.jurisdiction_urls import JurisdictionUrls
+from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.sources.place_legislative_districts import (
     PlaceDistricts,
     PlaceLegislativeDistricts,
 )
 from src.sources.snapshot import load_snapshot, source_from_snapshot
+from src.sources.usagov_state_governments import StateWebsite, StateWebsites
 from src.sources.website_checks import WebsiteCheck, WebsiteChecks, website_source
 from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import missing_flagged_fields
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
+# No researched websites, so a test sees only the listed and checked ones.
+NO_RESEARCHED_WEBSITES = JurisdictionWebsites()
 
 
 def _source(*, dataset: str) -> Source:
@@ -392,6 +396,7 @@ def test_a_listed_website_that_loads_is_the_jurisdiction_url() -> None:
         resolved_division=_division(),
         validation=_verified(),
         website_checks=WebsiteChecks.from_checks([check]),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
     ).jurisdiction
 
     assert str(jurisdiction.url) == "https://www.sausalito.gov/"
@@ -406,10 +411,34 @@ def test_a_listed_website_without_a_check_that_loads_leaves_url_empty_and_uncite
         government=_government(),
         resolved_division=_division(),
         validation=_verified(),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
     ).jurisdiction
 
     assert jurisdiction.url is None
     assert "url" not in jurisdiction.sourcing.fields
+
+
+def test_a_researched_website_in_the_repository_file_is_the_url() -> None:
+    placeholder = WebsiteCheck(
+        requested_url="http://www.ci.sausalito.ca.us",
+        final_url="http://www.ci.sausalito.ca.us/",
+        status_code=200,
+        checked_at=datetime(2026, 12, 27, tzinfo=UTC),
+        title="IIS Windows Server",
+        rejected="IIS default page",
+    )
+
+    jurisdiction = build_canonical_models(
+        government=_government(website="http://www.ci.sausalito.ca.us"),
+        resolved_division=_division(),
+        validation=_verified(),
+        website_checks=WebsiteChecks.from_checks([placeholder]),
+    ).jurisdiction
+
+    assert str(jurisdiction.url) == "https://www.sausalito.gov/"
+    [cited] = jurisdiction.sourcing.sources_for("url")
+    assert cited.source_type == SourceType.HUMAN
+    assert str(cited.source_url) == "https://www.sausalito.gov/"
 
 
 SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
@@ -746,6 +775,7 @@ def test_build_jurisdiction_omits_url_flag_when_website_is_unknown() -> None:
         government=_government(website=None),
         resolved_division=_division(),
         validation=_verified(),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
     )
 
     assert "url" not in models.jurisdiction.feature_flags
@@ -765,6 +795,7 @@ def test_build_jurisdiction_carries_prior_flags_forward_and_keeps_dropped_ones()
         resolved_division=_division(),
         validation=_verified(),
         prior_jurisdiction=prior,
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
     )
 
     flags = models.jurisdiction.feature_flags
@@ -1664,6 +1695,53 @@ def test_dc_lists_its_district_level_then_the_county_level_then_locality() -> No
     ]
     assert models.division.ocdid == DC
     assert models.counties == []
+
+
+def test_dc_is_named_by_its_legal_name_and_keeps_the_survey_name() -> None:
+    jurisdiction = _dc_models().jurisdiction
+
+    assert jurisdiction.name == "District of Columbia"
+    assert jurisdiction.other_names == ["CITY OF WASHINGTON DC"]
+    [cited] = jurisdiction.sourcing.sources_for("name")
+    assert str(cited.source_url) == (
+        "https://code.dccouncil.gov/us/dc/council/code/sections/1-102"
+    )
+
+
+def test_dc_takes_its_url_from_the_usagov_directory() -> None:
+    usagov = _source(dataset="State government websites")
+    websites = StateWebsites(
+        entries={
+            "DC": StateWebsite(
+                usps="DC",
+                name="District of Columbia",
+                page_url="https://www.usa.gov/states/district-of-columbia",
+                website="https://dc.gov/",
+            )
+        },
+        source=usagov,
+    )
+    county = _governed_county("11", "001", "District of Columbia", DC)
+
+    jurisdiction = build_canonical_models(
+        government=_government(
+            census_government_id="124214",
+            name="CITY OF WASHINGTON DC",
+            normalized_name="city of washington dc",
+            state="DC",
+            state_fips="11",
+            county_fips="001",
+            place_fips="50000",
+            website="http://www.dc.gov",
+        ),
+        resolved_division=county.division,
+        validation=_verified_as(DC, "District of Columbia", "municipality.dc"),
+        state_websites=websites,
+    ).jurisdiction
+
+    assert str(jurisdiction.url) == "https://dc.gov/"
+    [cited] = jurisdiction.sourcing.sources_for("url")
+    assert str(cited.source_url) == "https://www.usa.gov/states/district-of-columbia"
 
 
 def test_an_ordinary_county_government_lists_only_the_county_level() -> None:

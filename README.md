@@ -353,9 +353,29 @@ uv run python -m src.survey_run --out build/survey
 ```
 
 It writes Division and Jurisdiction YAML, quarantine and unresolved records,
-`survey_run_summary.yaml` (counts per government type) and
-`survey_run_outcomes.csv` (one row per survey record) under `--out`. It exits
-with status 2, listing the files, when a required snapshot is missing.
+`survey_run_summary.yaml` (counts per government type, and of Jurisdictions
+without a `url` by state and classification), `survey_run_outcomes.csv` (one
+row per survey record) and `missing_urls.csv` under `--out`. It exits with
+status 2, listing the files, when a required snapshot is missing.
+
+`missing_urls.csv` lists each written Jurisdiction whose `url` is empty, with
+its state, classification, name, the website the survey lists for it and why
+that was not written (no website listed, not checked, a failed request, or a
+server default page). When the CISA `.gov` registry snapshot is on disk, it
+also lists `.gov` domains whose registered organization name matches the
+Jurisdiction's name in the same state: name-based candidates to review, never
+written to a record.
+
+Website checks and the USA.gov state government directory are recorded
+before a run:
+
+```sh
+# Check listed websites (or --recheck a recorded run) and record them as CSV
+uv run python -m src.sources.website_checks --out path/to/website_checks.csv URL ...
+
+# Snapshot the USA.gov state government directory into the snapshot store
+uv run python -m src.sources.usagov_state_governments --snapshot-root data/raw
+```
 
 ### Docker
 

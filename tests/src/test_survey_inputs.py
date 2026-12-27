@@ -95,6 +95,24 @@ def test_inputs_read_recorded_website_checks(inputs) -> None:
     assert check.final_url == "https://tacoma.gov/"
 
 
+def test_inputs_read_the_usagov_state_government_websites(inputs) -> None:
+    assert inputs.state_websites is not None
+    assert inputs.state_websites.for_state("TX").website == "https://www.texas.gov/"
+    assert inputs.state_websites.for_state("DC").website == "https://dc.gov/"
+
+
+def test_inputs_read_the_researched_websites(inputs) -> None:
+    assert inputs.jurisdiction_websites is not None
+    assert inputs.jurisdiction_websites.for_jurisdiction(
+        "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
+    ) is not None
+
+
+def test_inputs_read_the_dotgov_registry(inputs) -> None:
+    assert inputs.dotgov is not None
+    assert inputs.dotgov.candidates("CA", ["City of Sausalito"]) == ["sausalito.gov"]
+
+
 def test_school_crosswalk_maps_census_ids_to_nces_ids() -> None:
     crosswalk = load_school_crosswalk(CONTROLLED_SURVEY_PATHS.school_crosswalk)
     assert crosswalk["213227"] == "4808940"
@@ -124,6 +142,21 @@ def test_snapshot_paths_skip_optional_layers_not_on_disk(tmp_path: Path) -> None
     concity_paths = [s.path for s in paths.tiger if s.layer == "consolidated_city"]
     assert concity_paths == [concity]
     assert paths.place_by_county is None
+    assert paths.state_websites is None
+    assert paths.dotgov is None
+
+
+def test_snapshot_paths_name_the_usagov_and_dotgov_snapshots_on_disk(tmp_path: Path) -> None:
+    usagov = tmp_path / "usagov" / "current" / "state_government_websites.csv"
+    dotgov = tmp_path / "cisa_dotgov" / "main" / "current-full.csv"
+    for path in (usagov, dotgov):
+        path.parent.mkdir(parents=True)
+        path.write_text("")
+
+    paths = snapshot_paths(tmp_path, states=["TX"], gus_year=2026, tiger_year=2025)
+
+    assert paths.state_websites == usagov
+    assert paths.dotgov == dotgov
 
 
 def test_snapshot_paths_name_the_relationship_files_on_disk(tmp_path: Path) -> None:

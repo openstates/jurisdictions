@@ -134,6 +134,10 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     Virginia"), cited to a publication of the state. The listing names a
     state government only by the state's name, and the pipeline stops for a
     state the file does not list.
+  - The District of Columbia government, which the listing names "CITY OF
+    WASHINGTON DC": its legal name in the same file, "District of
+    Columbia", cited to D.C. Code § 1-102. The listing's name is kept in
+    `other_names`.
   - A county: its TIGER/Line legal name (`NAMELSAD`), such as "Travis
     County" for the listing's "COUNTY OF TRAVIS".
   - A school district: its TIGER/Line name, such as "Austin Independent
@@ -147,16 +151,35 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 - **`other_names`**: abbreviations and variant spellings found in official
   sources, including the Census Government Units spelling when it differs
   from `name` by more than capitals and punctuation ("COUNTY OF TRAVIS").
-- **`url`**: the government's official website, written only when a check
-  of a listed address loaded. The addresses are the NCES Common Core of Data
-  LEA directory's website for a school district (found by its NCES `LEAID`,
-  which is the TIGER/Line GEOID) and the Census Government Units listing's
-  website. A check requests the address once, following redirects, and the
-  final address is written: the listing's `http://www.co.travis.tx.us/` is
-  written as `https://www.traviscountytx.gov/`. `url` is cited to the source
-  that listed the address and to the address it loaded at, with the check
-  time. An address that was not checked or did not load is not written, and
-  `url` stays empty and uncited.
+- **`url`**: the government's official website, from the first of these
+  that has one:
+  1. `config/jurisdiction_websites.yaml`: a website a person loaded and
+     reviewed, cited only to that entry's source (the page itself, with the
+     date it was read). Sausalito's listing address
+     `http://www.ci.sausalito.ca.us/` serves a stock IIS page, so the file
+     lists `https://www.sausalito.gov/`.
+  2. For a state government and the District of Columbia government, the
+     USA.gov state government directory, cited to the state's USA.gov page
+     (`https://www.usa.gov/states/texas` for `https://www.texas.gov/`). An
+     entry is matched by the USPS code the Jurisdiction's OCD ID names
+     (`state:tx`, `district:dc`); each state is uniquely named, so the code
+     identifies it. When the website was checked, it is written only if the
+     check loads, at its final address, and is also cited to the check.
+  3. A listed address whose website check loads: the NCES Common Core of
+     Data LEA directory's website for a school district (found by its NCES
+     `LEAID`, which is the TIGER/Line GEOID), then the Census Government
+     Units listing's website. The final address is written: the listing's
+     `http://www.co.travis.tx.us/` is written as
+     `https://www.traviscountytx.gov/`. `url` is cited to the source that
+     listed the address and to the address it loaded at, with the check
+     time.
+
+  A check requests the address, following redirects, and retries once with
+  a longer timeout when it times out. A page that answers but is a web
+  server's default page (IIS, nginx, Apache) or an empty page-builder
+  placeholder does not load. An address that was not checked or did not load
+  is not written; with no other source, `url` stays empty and uncited, and
+  the survey run lists the Jurisdiction in `missing_urls.csv`.
 - **`metadata.urls`**: the government's member roster (`people`) and meeting
   agendas or calendar (`meetings`) pages, from
   `config/jurisdiction_urls.yaml`, in the order listed there. Each page is

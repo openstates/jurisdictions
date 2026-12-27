@@ -20,6 +20,12 @@ state unit names as its parent is a survey record of its own (see
 record with the parse error as its detail; it names no state, so it is part
 of every run.
 
+Every written Jurisdiction without a ``url`` is listed in ``missing_urls.csv``
+with the survey's website for it and why that was not written, and with any
+``.gov`` domain whose registered organization name matches its name, as a
+candidate for review; the run summary counts them by state and
+classification.
+
     uv run python -m src.survey_run --state TX --out build/survey
 """
 
@@ -43,6 +49,7 @@ from rich.table import Table
 from src.build_canonical_models import CanonicalModels, build_canonical_models
 from src.build_state_models import build_state_models
 from src.governed_counties import verify_governed_counties
+from src.jurisdiction_websites import survey_website_failure
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.normalize_government import (
@@ -83,6 +90,7 @@ logger = getLogger(__name__)
 
 SUMMARY_FILENAME = "survey_run_summary.yaml"
 OUTCOMES_FILENAME = "survey_run_outcomes.csv"
+MISSING_URLS_FILENAME = "missing_urls.csv"
 QUARANTINE = "quarantine"
 UNRESOLVED = "unresolved"
 ROW_ERRORS = "source_row_errors"
@@ -187,6 +195,31 @@ class TerminalCounts(BaseModel):
         return self.written + self.quarantined + self.unresolved + self.out_of_scope
 
 
+class MissingUrl(BaseModel):
+    """A written Jurisdiction without a ``url``, and why.
+
+    ``survey_website`` is the address the Government Units Survey lists for
+    the government, and ``reason`` why it was not written: ``no website
+    listed``, ``not checked``, or the check's failure (an error such as
+    ``ConnectError``, ``HTTP 403``, or the placeholder page it served).
+    ``dotgov_name_candidates`` are the ``.gov`` domains registered in the
+    government's state whose organization name matches the Jurisdiction's
+    name: name-based candidates for a person to review, never written to a
+    record.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    state: str
+    classification: str
+    name: str
+    ocdid: str
+    census_government_id: str
+    survey_website: str | None = None
+    reason: str
+    dotgov_name_candidates: list[str] = []
+
+
 class SurveyRunSummary(BaseModel):
     """What one survey run did with every survey record.
 
@@ -195,6 +228,8 @@ class SurveyRunSummary(BaseModel):
     records read and the other counts the terminal states reached.
     ``governed_county_quarantines`` counts the counties a written government
     governs whose OCD ID did not verify; each has a quarantine record.
+    ``missing_urls`` lists the written Jurisdictions without a ``url``, and
+    ``missing_url_counts`` counts them by state and classification.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -205,6 +240,7 @@ class SurveyRunSummary(BaseModel):
     files_written: int
     governed_county_quarantines: int
     outcomes: list[RecordOutcome]
+    missing_urls: list[MissingUrl] = []
 
     @computed_field
     @property
@@ -213,6 +249,18 @@ class SurveyRunSummary(BaseModel):
         return self.total.input == self.total.accounted and all(
             counts.input == counts.accounted for counts in self.by_type.values()
         )
+
+    @computed_field
+    @property
+    def missing_url_counts(self) -> dict[str, dict[str, int]]:
+        """Written Jurisdictions without a ``url``, by state and then classification."""
+        counts: dict[str, dict[str, int]] = {}
+        for row in self.missing_urls:
+            by_class = counts.setdefault(row.state, {})
+            by_class[row.classification] = by_class.get(row.classification, 0) + 1
+        return {
+            state: dict(sorted(counts[state].items())) for state in sorted(counts)
+        }
 
 
 class UnresolvedRecord(BaseModel):
@@ -359,6 +407,8 @@ def build_government(
                     retrieved_at=inputs.openstates_retrieved_at
                 ),
                 website_checks=inputs.website_checks,
+                state_websites=inputs.state_websites,
+                jurisdiction_websites=inputs.jurisdiction_websites,
             )
             return GovernmentBuild(
                 government=government,
@@ -394,6 +444,8 @@ def build_government(
             website_checks=inputs.website_checks,
             lea_directory=inputs.lea_directory,
             place_legislative_districts=inputs.place_legislative_districts,
+            jurisdiction_websites=inputs.jurisdiction_websites,
+            state_websites=inputs.state_websites,
         )
     except (ValueError, KeyError) as error:
         logger.warning(
@@ -544,6 +596,31 @@ def _unresolved_path(record: UnresolvedRecord, namespace: str | None) -> Path:
     )
 
 
+def _missing_url(build: GovernmentBuild, inputs: SurveyInputs) -> MissingUrl | None:
+    """The report row of a written Jurisdiction without a ``url``; ``None`` when it has one."""
+    if build.canonical is None or build.canonical.jurisdiction.url is not None:
+        return None
+    jurisdiction = build.canonical.jurisdiction
+    government = build.government
+    classification = jurisdiction.classification
+    return MissingUrl(
+        state=government.state,
+        classification=getattr(classification, "value", str(classification)),
+        name=jurisdiction.name,
+        ocdid=str(jurisdiction.ocdid),
+        census_government_id=government.census_government_id,
+        survey_website=government.website,
+        reason=survey_website_failure(government, inputs.website_checks),
+        dotgov_name_candidates=(
+            inputs.dotgov.candidates(
+                government.state, [jurisdiction.name, *jurisdiction.other_names]
+            )
+            if inputs.dotgov is not None
+            else []
+        ),
+    )
+
+
 def _counts(entries: Iterable[_Entry], outcomes: Iterable[RecordOutcome]):
     inputs: dict[str, int] = {}
     for entry in entries:
@@ -600,6 +677,7 @@ def run_survey(
         districts.setdefault(record.statefp, []).append(record)
 
     outcomes: list[RecordOutcome] = []
+    missing_urls: list[MissingUrl] = []
     written: dict[Path, str] = {}
     county_quarantines = 0
     for entry in entries:
@@ -666,6 +744,9 @@ def run_survey(
                 )
             county_quarantines += len(build.county_quarantines)
             ocdid = str(build.canonical.division.ocdid) if build.canonical else None
+            missing = _missing_url(build, inputs)
+            if missing is not None:
+                missing_urls.append(missing)
         elif build.terminal_state is TerminalState.QUARANTINED and build.quarantine:
             quarantine_path = out / _quarantine_path(build.quarantine, namespace)
             paths.append(write_yaml(quarantine_path, build.quarantine))
@@ -699,6 +780,7 @@ def run_survey(
         files_written=len(written),
         governed_county_quarantines=county_quarantines,
         outcomes=outcomes,
+        missing_urls=missing_urls,
     )
     log = logger.info if summary.balanced else logger.error
     log(
@@ -710,6 +792,7 @@ def run_survey(
             "quarantined": total.quarantined,
             "unresolved": total.unresolved,
             "out_of_scope": total.out_of_scope,
+            "missing_urls": len(missing_urls),
             "balanced": summary.balanced,
         },
     )
@@ -748,16 +831,51 @@ def outcomes_csv(summary: SurveyRunSummary) -> str:
     return buffer.getvalue()
 
 
+MISSING_URL_COLUMNS = (
+    "state",
+    "classification",
+    "name",
+    "ocdid",
+    "census_government_id",
+    "survey_website",
+    "reason",
+    "dotgov_name_candidates",
+)
+
+
+def missing_urls_csv(summary: SurveyRunSummary) -> str:
+    """One row per written Jurisdiction without a ``url``, in run order.
+
+    ``dotgov_name_candidates`` are space-separated.
+    """
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=MISSING_URL_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    for missing in summary.missing_urls:
+        row = missing.model_dump(mode="json")
+        row["dotgov_name_candidates"] = " ".join(missing.dotgov_name_candidates)
+        writer.writerow(
+            {
+                column: "" if row[column] is None else row[column]
+                for column in MISSING_URL_COLUMNS
+            }
+        )
+    return buffer.getvalue()
+
+
 def write_run_report(summary: SurveyRunSummary, out: Path) -> list[Path]:
-    """Write the run's counts as YAML and its per-record outcomes as CSV."""
+    """Write the run's counts as YAML, and its per-record outcomes and missing urls as CSV."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     summary_path = write_yaml(
-        out / SUMMARY_FILENAME, summary.model_dump(mode="json", exclude={"outcomes"})
+        out / SUMMARY_FILENAME,
+        summary.model_dump(mode="json", exclude={"outcomes", "missing_urls"}),
     )
     outcomes_path = out / OUTCOMES_FILENAME
     outcomes_path.write_text(outcomes_csv(summary), encoding="utf-8")
-    return [summary_path, outcomes_path]
+    missing_path = out / MISSING_URLS_FILENAME
+    missing_path.write_text(missing_urls_csv(summary), encoding="utf-8")
+    return [summary_path, outcomes_path, missing_path]
 
 
 def print_summary(summary: SurveyRunSummary, console: Console | None = None) -> None:
@@ -781,7 +899,17 @@ def print_summary(summary: SurveyRunSummary, console: Console | None = None) -> 
         table.add_row(*row(government_type, counts))
     table.add_section()
     table.add_row(*row("total", summary.total))
-    (console or Console()).print(table)
+    console = console or Console()
+    console.print(table)
+    if summary.missing_url_counts:
+        missing = Table(title="Written Jurisdictions without a url")
+        missing.add_column("State")
+        missing.add_column("Classification")
+        missing.add_column("Count", justify="right")
+        for state, by_class in summary.missing_url_counts.items():
+            for classification, count in by_class.items():
+                missing.add_row(state, classification, str(count))
+        console.print(missing)
 
 
 def _retrieved_at(value: str) -> datetime:

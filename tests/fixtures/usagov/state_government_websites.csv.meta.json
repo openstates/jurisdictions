@@ -1,0 +1,12 @@
+{
+  "dataset": "State government websites (excerpt: District of Columbia and Texas)",
+  "filename": "state_government_websites.csv",
+  "publication_date": null,
+  "release": "current",
+  "retrieved_at": "2026-12-27T17:16:04+00:00",
+  "sha256": "3157ff2d4361ec8b702351c1a1f7fc1732b5986bb362156c01a197994a7b47ef",
+  "size_bytes": 180,
+  "source": "usagov",
+  "source_name": "USA.gov",
+  "url": "https://www.usa.gov/state-governments"
+}
