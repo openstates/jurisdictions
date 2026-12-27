@@ -21,6 +21,7 @@ _REQUIRED = {
 
 def _full_source() -> Source:
     return Source(
+        slug="census_tiger_place_2024",
         source_name="Census Bureau",
         source_type=SourceType.SCRAPED,
         source_url="https://www2.census.gov/geo/tiger/TIGER2024/PLACE/",
@@ -76,6 +77,7 @@ def test_source_fully_populated_round_trips_losslessly() -> None:
     assert restored.publication_date.tzinfo is not None
     assert restored.retrieval_date.tzinfo is not None
     assert set(source.model_dump(mode="json")) == {
+        "slug",
         "source_name",
         "source_type",
         "source_url",
@@ -404,3 +406,72 @@ def test_same_local_key_in_two_records_can_be_two_sources() -> None:
     )
     assert key_a == key_b
     assert a.sources[key_a].node_id != b.sources[key_b].node_id
+
+
+def test_source_slug_is_optional() -> None:
+    assert Source(**_REQUIRED).slug is None
+
+
+def test_source_license_is_optional() -> None:
+    assert Source(**_REQUIRED).license is None
+
+
+@pytest.mark.parametrize("slug", ["census_tiger_place_2025", "ocd", "nces_ccd_2024_25"])
+def test_source_accepts_a_readable_slug(slug) -> None:
+    assert Source(**_REQUIRED, slug=slug).slug == slug
+
+
+@pytest.mark.parametrize(
+    "slug", ["Census", "census tiger", "census-tiger", "_census", "census_", "a__b"]
+)
+def test_source_rejects_a_slug_that_is_not_lowercase_words_joined_by_underscores(
+    slug,
+) -> None:
+    with pytest.raises(ValidationError, match="slug"):
+        Source(**_REQUIRED, slug=slug)
+
+
+def test_source_slug_does_not_change_node_id() -> None:
+    assert _tiger().model_copy(update={"slug": "census_tiger_place_2024"}).node_id == (
+        _tiger().node_id
+    )
+
+
+def test_sourcing_keys_a_source_by_its_slug() -> None:
+    sourcing = Sourcing()
+    key = sourcing.add("display_name", _tiger().model_copy(update={"slug": "tiger_place"}))
+
+    assert key == "tiger_place"
+    assert sourcing.fields == {"display_name": ["tiger_place"]}
+
+
+def test_sourcing_reuses_a_slugged_source_cited_again() -> None:
+    sourcing = Sourcing()
+    source = _tiger().model_copy(update={"slug": "tiger_place"})
+    sourcing.add("display_name", source)
+    sourcing.add("identifiers.census.geoid", source)
+
+    assert list(sourcing.sources) == ["tiger_place"]
+
+
+def test_sourcing_rejects_one_slug_for_two_different_sources() -> None:
+    sourcing = Sourcing()
+    sourcing.add("display_name", _tiger().model_copy(update={"slug": "tiger"}))
+    other = _tiger().model_copy(update={"slug": "tiger", "release": "2025"})
+
+    with pytest.raises(ValueError, match="tiger"):
+        sourcing.add("identifiers.census.geoid", other)
+
+
+def test_sourcing_rejects_a_source_stored_under_a_key_other_than_its_slug() -> None:
+    with pytest.raises(ValidationError, match="slug"):
+        Sourcing.model_validate(
+            {
+                "sources": {"other_key": {**_REQUIRED, "slug": "tiger_place"}},
+                "fields": {"display_name": ["other_key"]},
+            }
+        )
+
+
+def test_sourcing_without_slugs_keeps_the_derived_key() -> None:
+    assert Sourcing().add("display_name", _tiger()) == "census_bureau_tiger_line_shapefiles_2024"

@@ -49,9 +49,16 @@ class Source(CivicModel):
     ``SOURCE_IDENTITY_FIELDS``. The observation dates, type, and description
     describe one citation of it, not the source itself. ``license``,
     ``license_url``, and ``credit`` give the terms the data is offered under
-    (DCAT ``dct:license``) and are not part of its identity.
+    (DCAT ``dct:license``) and are not part of its identity. ``slug`` is the
+    source's short readable name; a record's ``Sourcing`` keys the source by
+    it, and it is not part of its identity either.
     """
 
+    slug: str | None = Field(
+        default=None,
+        pattern=r"^[a-z0-9]+(_[a-z0-9]+)*$",
+        description="Short readable name for the source, in lowercase words joined by underscores, e.g. 'census_tiger_place_2025'. A record's sourcing uses it as the key for this source; for display, use it or source_name.",
+    )
     source_name: str = Field(
         ...,
         description="The name of the source. I.e. 'ArcGIS', 'Census Bureau', 'City of Seattle Open Data Portal', etc.",
@@ -206,6 +213,11 @@ class Sourcing(CivicModel):
             unknown = [key for key in keys if key not in self.sources]
             if unknown:
                 raise ValueError(f"Field {path!r} cites unknown source(s) {unknown}")
+        for key, source in self.sources.items():
+            if source.slug is not None and source.slug != key:
+                raise ValueError(
+                    f"Source with slug {source.slug!r} is stored under key {key!r}"
+                )
         return self
 
     def uncited_sources(self) -> list[str]:
@@ -217,6 +229,13 @@ class Sourcing(CivicModel):
         for key, existing in self.sources.items():
             if existing == source:
                 return key
+        if source.slug is not None:
+            if source.slug in self.sources:
+                raise ValueError(
+                    f"Source slug {source.slug!r} already names a different source"
+                )
+            self.sources[source.slug] = source
+            return source.slug
         base = (
             _slug(
                 "_".join(

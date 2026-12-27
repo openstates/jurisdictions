@@ -264,6 +264,7 @@ record. It also lets you publish your own data as a source for others.
 "sourcing": {
     "sources": {
         "marin_lafco": {
+            "slug": "marin_lafco",
             "source_name": "Marin LAFCo",
             "source_type": "human_researched",
             "source_url": "https://www.marinlafco.org/marin-city-community-services-district",
@@ -274,7 +275,13 @@ record. It also lets you publish your own data as a source for others.
 }
 ```
 
-- `sources` stores each source once under a readable key.
+- `sources` stores each source once under a readable key. A source may carry
+  a `slug`, its short readable name in lowercase words joined by underscores
+  (`marin_lafco`, `census_tiger_place_2025`); `sourcing.add()` then stores it
+  under that slug, and a slug that already names a different source in the
+  record is an error. Without a slug, the key is built from `source_name`,
+  `dataset`, and `release`. The slug is optional and does not change the
+  source's `node_id`.
 - `fields` maps a dotted path on the record to the keys of the sources that
   support it. Items inside a list are addressed by a stable key, not a
   position: `identifiers.census.geoid`, `relationships.<relationship id>`.
