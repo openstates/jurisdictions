@@ -27,14 +27,16 @@ Compared against:
 
 | Scheme | Identifier (authority, id_type) | Model | Value |
 |---|---|---|---|
-| GNIS feature id | `usgs`, `gnis` | Division | Digits without leading zeros, e.g. `2411856` |
+| GNIS feature id | `usgs`, `gnis` | Division | 8-digit text with leading zeros, e.g. `02411856` |
 | FEC committee id | `fec`, `committee` | Organization | 9 characters as published, e.g. `C00100005` |
 | FEC candidate id | `fec`, `candidate` | Person; Candidacy | 9 characters as published, e.g. `H8VA01233` |
 | ISO 3166-2 code | `iso`, `3166_2` | Division (state, district, territory) | Uppercase with the `US-` prefix, e.g. `US-CA` |
 
-- **Values are strings, as the issuer publishes them**, except where one
-  number is published in two forms: GNIS ids are stored without the
-  leading zeros the Census Bureau adds (see below).
+- **Values are text, never numbers**, so leading zeros survive. Where one
+  id is published in two forms, the entry uses the fixed-width form: GNIS
+  ids are stored as 8 digits with leading zeros, as the Census Bureau
+  publishes them, and an unpadded id from another source is padded to 8
+  digits before it is stored or compared (see below).
 - **One entry per id.** A record that has several ids of one kind (a
   Person with FEC candidate ids for two offices) has one entry for each;
   `identifiers.get_all("candidate", authority="fec")` returns them all.
@@ -57,10 +59,11 @@ Census class.
 |---|---|
 | Entry | authority `usgs`, id_type `gnis` |
 | Model | Division: states, counties, county subdivisions, places (incorporated places and CDPs), and consolidated cities |
-| Value | The feature id's digits without leading zeros, e.g. `2411856` for Seattle |
-| Census form | The Census Bureau calls these the National Standards (NS) codes: "GNIS codes, referred to as the National Standards (NS) codes, were established by the United States Geological Survey". TIGER/Line publishes them as 8-character values with leading zeros in `STATENS`, `COUNTYNS`, `COUSUBNS`, `PLACENS`, and `CONCTYNS` (Seattle's `PLACENS` is `02411856`). Strip the leading zeros when reading them; pad to 8 when writing Census form. |
+| Value | Text of exactly 8 digits, with leading zeros: `02411856` for Seattle. Never store it as an integer, which drops the zeros. |
+| Census form | The Census Bureau calls these the National Standards (NS) codes: "GNIS codes, referred to as the National Standards (NS) codes, were established by the United States Geological Survey". TIGER/Line publishes them as 8-character values with leading zeros in `STATENS`, `COUNTYNS`, `COUSUBNS`, `PLACENS`, and `CONCTYNS` (Seattle's `PLACENS` is `02411856`). Store them as read. |
+| Other forms | Wikidata and the GNIS downloads write the same id without leading zeros (`2411856`). Pad such a value with zeros to 8 digits before storing or comparing it. |
 | Not GNIS | `PLACEFP` and `COUSUBFP` are FIPS (INCITS) codes, not GNIS ids; they are `census` entries (`placefp`, `cousubfp`). TIGER/Line school district files carry no NS code. |
-| Joining | Wikidata ([P590](https://www.wikidata.org/wiki/Property:P590)) and the GNIS downloads use the same id. GNIS can hold more than one feature for one community: its Civil feature (the government's area) and a Populated Place feature, and a Wikidata item for a city can list both ids. Only the Civil (or, for a CDP, the Census) feature is the Division: it is the one whose id matches the Census NS code. Seattle's Wikidata item lists `2411856`, which matches its `PLACENS`, and `1512650`, which does not. |
+| Joining | Wikidata ([P590](https://www.wikidata.org/wiki/Property:P590)) and the GNIS downloads use the same id. GNIS can hold more than one feature for one community: its Civil feature (the government's area) and a Populated Place feature, and a Wikidata item for a city can list both ids. Only the Civil (or, for a CDP, the Census) feature is the Division: it is the one whose id matches the Census NS code. Seattle's Wikidata item lists `2411856`, which padded to `02411856` matches its `PLACENS`, and `1512650`, which does not. |
 
 ## FEC committee and candidate ids
 

@@ -137,7 +137,7 @@ identifier entry below on the model shown.
 | [P5087](https://www.wikidata.org/wiki/Property:P5087) FIPS 5-2 numeric code (US states) | `census`, `statefp` | Division (state) |
 | [P882](https://www.wikidata.org/wiki/Property:P882) FIPS 6-4 ID | `census`, `geoid` (state and county code) | Division (county) |
 | [P774](https://www.wikidata.org/wiki/Property:P774) FIPS 55-3 (locations in the US) | `census`, `placefp` or `cousubfp` | Division (place, county subdivision) |
-| [P590](https://www.wikidata.org/wiki/Property:P590) GNIS Feature ID | `usgs`, `gnis` | Division |
+| [P590](https://www.wikidata.org/wiki/Property:P590) GNIS Feature ID | `usgs`, `gnis` (padded with zeros to 8 digits) | Division |
 | [P2483](https://www.wikidata.org/wiki/Property:P2483) NCES district ID | `nces`, `lea` | Division (school district) |
 | [P1157](https://www.wikidata.org/wiki/Property:P1157) US Congress Bio ID | `bioguide`, `person` | Person |
 | [P1839](https://www.wikidata.org/wiki/Property:P1839) US Federal Election Commission ID | `fec`, `candidate` | Person |

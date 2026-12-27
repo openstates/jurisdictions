@@ -720,7 +720,8 @@ scope. Identifier schemes (GNIS, FEC, ISO 3166-2) are written, which
 completes #213's documents. They need no model change. The pipeline does
 not yet record GNIS ids (`usgs` / `gnis`), which TIGER/Line carries as the
 `*NS` codes for states, counties, county subdivisions, places, and
-consolidated cities. #286 records them and joins this gate, since it adds
+consolidated cities. #286 records them, as 8-digit zero-padded text as
+TIGER/Line publishes them (maintainer decision, 2026-12-26), and joins this gate, since it adds
 an identifier to golden Divisions. #213 is closed (2026-12-26).
 
 ## Phase 12 — CI
