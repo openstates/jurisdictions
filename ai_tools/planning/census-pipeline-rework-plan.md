@@ -716,7 +716,12 @@ license), the DC Code, Austin Code of Ordinances, and Tacoma City Charter
 schema, and data licenses) is outside the gate. Open Referral HSDS is
 written and adds nothing to the gate: what HSDS has and these models lack
 (services, opening hours, a field-level change log) is outside the models'
-scope.
+scope. Identifier schemes (GNIS, FEC, ISO 3166-2) are written, which
+completes #213's documents. They need no model change. The pipeline does
+not yet record GNIS ids (`usgs` / `gnis`), which TIGER/Line carries as the
+`*NS` codes for states, counties, county subdivisions, places, and
+consolidated cities; recording them would add an identifier to golden
+Divisions.
 
 ## Phase 12 — CI
 
