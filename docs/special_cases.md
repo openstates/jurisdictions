@@ -11,6 +11,13 @@ reclassifies is handled without a change here. Others are listed by hand in
 `config/`, because no Census file records them; each entry there cites the
 government source that does.
 
+`config/special_cases.yaml` records the same kinds in machine-readable form:
+for each, what recognizes it, the code or list that handles it, the
+exception name the OCD ID rule engine records on its candidates, and what a
+newly found location of the kind needs. Its tests fail when a kind is added
+to one of this table, that file, or the rule engine's exceptions without
+the others, or when a Census code it lists is not the one the code uses.
+
 | Case | Example | Recognized by | Rule or list |
 |---|---|---|---|
 | OCD ID alias | `place:nashville` is an alias of `county:davidson` | `sameAs` in the Open Civic Data roster, and `config/ocd_aliases.yaml` | `src/sources/ocd_master.py`, `src/sources/ocd_aliases.py` |
@@ -31,6 +38,7 @@ government source that does.
 | Louisiana parish | `state:la/parish:terrebonne` | Government state `LA` | `_county_segment` in `src/ocdid_rule_engine.py` |
 | Alaska borough or census area | `state:ak/borough:juneau`, `state:ak/census_area:bethel` | Government state `AK` and the county's TIGER LSAD code | `_county_segment` in `src/ocdid_rule_engine.py` |
 | District of Columbia | Washington, DC | Government state `DC` | `_dc_candidate` in `src/ocdid_rule_engine.py` |
+| Council district's Jurisdiction | `place:seattle/council_district:1` is governed by Seattle's government | A `council_district` segment ends the Division's OCD ID | `derive_jurisdiction_candidate` in `src/ocdid_rule_engine.py` |
 | Quarantined government | — | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
 
 ## OCD ID aliases
