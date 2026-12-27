@@ -1,0 +1,44 @@
+# Benchmark cases for the local model in config/local_llm.yaml. Each case
+# stands for one task the automation gives the model. A case passes when the
+# answer contains every `expect` string (case-insensitive).
+
+cases:
+  - name: test_failure_triage
+    task: Name the failing test and its cause from pytest output.
+    prompt: |
+      Here is pytest output from CI. Reply with one line in the form
+      "<test name>: <cause>".
+
+      FAILED tests/src/test_ocdid_validation.py::test_place_requires_state - AssertionError
+      E   assert 'ocd-division/country:us/place:austin' is invalid
+      E   ValueError: place OCD id is missing its state segment
+      1 failed, 412 passed in 38.10s
+    expect:
+      - test_place_requires_state
+      - state
+
+  - name: issue_labeling
+    task: Pick one label for a new issue.
+    prompt: |
+      Choose exactly one label for this GitHub issue from: bug, data, docs,
+      enhancement. Reply with the label only.
+
+      Title: Travis County is missing from Austin's county list
+      Body: divisions/tx/local/place-austin.yaml lists Williamson and Hays
+      but not Travis, which the Census county links file includes.
+    expect:
+      - data
+
+  - name: release_summary
+    task: Summarize a data update for the release notes.
+    prompt: |
+      Write one sentence for release notes describing this data update.
+
+      State: Texas
+      Source refreshed: Census Government Units listing, 2025 release
+      Divisions added: 12
+      Divisions changed: 40
+      Divisions removed: 0
+    expect:
+      - texas
+      - "12"

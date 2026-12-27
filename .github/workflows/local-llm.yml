@@ -1,0 +1,94 @@
+name: Local LLM
+
+# Installs the open-weight model pinned in config/local_llm.yaml on the
+# runner's CPU through Ollama, then runs the benchmark cases in
+# config/local_llm_benchmark.yaml. The report (pass/fail, tokens, tokens/s
+# per case) goes to the job summary and a JSON artifact. Runs on PRs that
+# change the model, the cases or the script, so a model change is always
+# measured before it merges.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - config/local_llm.yaml
+      - config/local_llm_benchmark.yaml
+      - scripts/local_llm.py
+      - .github/workflows/local-llm.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-llm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras
+
+      - name: Read pins from the manifest
+        id: pins
+        run: |
+          {
+            echo "ollama_version=$(yq '.runtime.ollama_version' config/local_llm.yaml)"
+            echo "ollama_sha256=$(yq '.runtime.linux_amd64_sha256' config/local_llm.yaml)"
+            echo "model_sha256=$(yq '.model.sha256' config/local_llm.yaml)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Cache Ollama build
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ollama-dist
+          key: ollama-${{ steps.pins.outputs.ollama_sha256 }}
+
+      - name: Cache model file
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/jurisdictions-llm
+          key: gguf-${{ steps.pins.outputs.model_sha256 }}
+
+      - name: Install Ollama
+        env:
+          VERSION: ${{ steps.pins.outputs.ollama_version }}
+          SHA256: ${{ steps.pins.outputs.ollama_sha256 }}
+        run: |
+          dist=~/.cache/ollama-dist/ollama-linux-amd64.tar.zst
+          mkdir -p ~/.cache/ollama-dist
+          if [ ! -f "$dist" ]; then
+            curl -fL --retry 3 -o "$dist" \
+              "https://github.com/ollama/ollama/releases/download/$VERSION/ollama-linux-amd64.tar.zst"
+          fi
+          echo "$SHA256  $dist" | sha256sum -c -
+          sudo tar --zstd -xf "$dist" -C /usr/local
+          ollama --version
+
+      - name: Start Ollama
+        run: |
+          nohup ollama serve > ollama.log 2>&1 &
+          for _ in $(seq 30); do
+            curl -sf http://localhost:11434/api/version && exit 0
+            sleep 1
+          done
+          cat ollama.log
+          exit 1
+
+      - name: Install model
+        run: uv run python scripts/local_llm.py setup
+
+      - name: Benchmark
+        run: uv run python scripts/local_llm.py benchmark --markdown "$GITHUB_STEP_SUMMARY" --json benchmark.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: local-llm-benchmark
+          path: |
+            benchmark.json
+            ollama.log

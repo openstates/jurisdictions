@@ -54,6 +54,12 @@ assets:
     owner: maintainers
     path: ai_tools/planning/census-pipeline-rework-plan.md
     tags: [planning, rework, census, pipeline]
+  - id: agent-suite-plan
+    type: planning
+    status: draft
+    owner: maintainers
+    path: ai_tools/planning/agent-suite-plan.md
+    tags: [planning, agents, automation, local-llm, github-actions]
   - id: create-design-and-implementation-plan
     type: prompt
     status: active

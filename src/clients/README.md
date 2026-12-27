@@ -28,6 +28,17 @@ pip install '.[local]'
 
 Without the extra, importing `src.clients.ollama` still works, but calling `make_ollama_client()` or `generate()` raises `ImportError` with an install hint.
 
+## Pinned local model
+
+The open-weight model the repository's automation runs on CPU is pinned, with sha256 checksums, in `config/local_llm.yaml`. With the Ollama daemon running:
+
+```bash
+uv run python scripts/local_llm.py setup      # download, verify and register the model
+uv run python scripts/local_llm.py benchmark  # run config/local_llm_benchmark.yaml against it
+```
+
+The `Local LLM` workflow runs the same two steps on a GitHub Actions runner's CPU.
+
 ## Smoke tests
 
 ```bash
