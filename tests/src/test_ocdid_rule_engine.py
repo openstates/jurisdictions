@@ -420,6 +420,18 @@ def test_school_candidate_is_nested_under_its_county():
     )
 
 
+def test_school_candidate_carries_its_census_geoid():
+    candidate = generate_candidate(_austin_isd_government(), _austin_isd_division())
+
+    assert candidate.census_geoid == "4808940"
+
+
+def test_a_municipal_candidate_carries_no_census_geoid():
+    candidate = generate_candidate(_government(), _division(name="Sausalito"))
+
+    assert candidate.census_geoid is None
+
+
 def _terrebonne_parish() -> CensusDivisionRecord:
     return _county_division("22109", "Terrebonne", "Terrebonne Parish", "H6")
 

@@ -306,6 +306,20 @@ kinds:
       - place:seattle/council_district:1 is governed by Seattle's government
     new_instance: Nothing; handled from the OCD ID.
 
+  - id: school_district_by_geoid
+    name: School district named by NCES
+    handling: upstream
+    recognized_by:
+      ocd_roster: census_geoid
+      condition: A school district candidate, which carries its TIGER GEOID
+    handled_by:
+      - src/ocdid_validation.py:validate_candidate
+      - src/sources/ocd_master.py:OCDMasterIndex
+    section: School districts
+    examples:
+      - TIGER "Austin Independent School District" (4808940) is state:tx/county:travis/school_district:austin_isd
+    new_instance: Nothing when the roster gives its census_geoid.
+
   - id: quarantined_government
     name: Quarantined government
     handling: report

@@ -304,6 +304,32 @@ def arizona_index() -> OCDMasterIndex:
     return OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
 
 
+AUSTIN_ISD = "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd"
+AUSTIN_PLACE = "ocd-division/country:us/state:tx/place:austin"
+
+
+class TestByCensusGeoid:
+    @pytest.fixture
+    def index(self) -> OCDMasterIndex:
+        entries, _ = parse_master_csv(
+            "id,name,census_geoid\n"
+            f"{AUSTIN_ISD},austin isd,4808940\n"
+            f"{AUSTIN_PLACE},Austin city,place-4805000\n"
+            "ocd-division/country:us/state:tx/county:travis,Travis County,\n"
+        )
+        return OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
+
+    def test_finds_the_entry_with_a_bare_geoid(self, index):
+        assert [e.ocdid for e in index.by_census_geoid("4808940")] == [AUSTIN_ISD]
+
+    def test_matches_the_value_as_the_roster_writes_it(self, index):
+        assert [e.ocdid for e in index.by_census_geoid("place-4805000")] == [AUSTIN_PLACE]
+        assert index.by_census_geoid("4805000") == []
+
+    def test_an_empty_census_geoid_is_not_indexed(self, index):
+        assert index.by_census_geoid("") == []
+
+
 class TestCoterminousDistricts:
     def test_a_house_district_is_not_an_alias_of_its_senate_district(self, arizona_index):
         assert arizona_index.same_as(AZ_HOUSE_1) is None

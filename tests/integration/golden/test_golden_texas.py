@@ -60,10 +60,6 @@ def _expected_failure(reason: str):
     return pytest.mark.xfail(reason=reason, strict=True)
 
 
-SCHOOL_DISTRICT_ID = (
-    "#300: the school district id is built from its TIGER name, not matched "
-    "to the roster by Census GEOID"
-)
 TEXAS_GOLDEN_FILES = [
     pytest.param(TEXAS, id="state"),
     pytest.param(SENATE_14, id="sldu-14"),
@@ -72,9 +68,7 @@ TEXAS_GOLDEN_FILES = [
     pytest.param(
         AUSTIN_ISD,
         id="austin-isd",
-        marks=_expected_failure(
-            f"{SCHOOL_DISTRICT_ID}; #301: display_name is the roster's lowercase name"
-        ),
+        marks=_expected_failure("#301: display_name is the roster's lowercase name"),
     ),
     pytest.param(
         TEXAS_GOVERNMENT,
@@ -94,8 +88,7 @@ TEXAS_GOLDEN_FILES = [
         AUSTIN_ISD_SCHOOL_SYSTEM,
         id="austin-isd-school-system",
         marks=_expected_failure(
-            f"{SCHOOL_DISTRICT_ID}; #293: name in survey capitals; "
-            "#294: url from the survey"
+            "#293: name in survey capitals; #294: url from the survey"
         ),
     ),
 ]
@@ -110,22 +103,25 @@ def rendered(tmp_path_factory):
 
 @pytest.mark.integration
 @pytest.mark.golden
-def test_texas_path_builds_the_state_and_county_and_quarantines_the_school_district(
-    rendered,
-) -> None:
+def test_texas_path_builds_the_state_county_and_school_district(rendered) -> None:
     _, models, quarantines, written = rendered
 
-    assert set(models) == {STATE_CENSUS_ID, TRAVIS_COUNTY_CENSUS_ID}
+    assert set(models) == {STATE_CENSUS_ID, TRAVIS_COUNTY_CENSUS_ID, AUSTIN_ISD_CENSUS_ID}
     assert [str(record.ocdid) for record in models[STATE_CENSUS_ID]] == [
         "ocd-division/country:us/state:tx",
         "ocd-jurisdiction/country:us/state:tx/government",
         "ocd-division/country:us/state:tx/sldu:14",
         "ocd-division/country:us/state:tx/sldl:49",
     ]
-    assert len(written) == 6
-    assert [record.government.census_government_id for record in quarantines] == [
-        AUSTIN_ISD_CENSUS_ID
+    assert [str(record.ocdid) for record in models[AUSTIN_ISD_CENSUS_ID]] == [
+        "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd",
+        (
+            "ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd"
+            "/school_system"
+        ),
     ]
+    assert len(written) == 8
+    assert quarantines == []
 
 
 @pytest.mark.integration

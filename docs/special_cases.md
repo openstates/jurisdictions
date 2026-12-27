@@ -39,6 +39,7 @@ the others, or when a Census code it lists is not the one the code uses.
 | Alaska borough or census area | `state:ak/borough:juneau`, `state:ak/census_area:bethel` | Government state `AK` and the county's TIGER LSAD code | `_county_segment` in `src/ocdid_rule_engine.py` |
 | District of Columbia | Washington, DC | Government state `DC` | `_dc_candidate` in `src/ocdid_rule_engine.py` |
 | Council district's Jurisdiction | `place:seattle/council_district:1` is governed by Seattle's government | A `council_district` segment ends the Division's OCD ID | `derive_jurisdiction_candidate` in `src/ocdid_rule_engine.py` |
+| School district named by NCES | TIGER "Austin Independent School District" is `county:travis/school_district:austin_isd` | The roster's `census_geoid` equals the district's TIGER GEOID | `validate_candidate` in `src/ocdid_validation.py` |
 | Quarantined government | — | A generated OCD ID that is not in the roster | `src/ocdid_validation.py` |
 
 ## OCD ID aliases
@@ -178,6 +179,16 @@ area, and its Census place, Washington city, is nonfunctioning. The city's
 government resolves to the county equivalent. Any government in DC held on its
 state or county equivalent takes the id `district:dc`. The city's Jurisdiction
 lists `administrativeArea1`, `administrativeArea2`, then `locality`.
+
+## School districts
+
+Open Civic Data names a school district after its NCES name, which differs from
+the TIGER name by state (`austin_isd` for TIGER "Austin Independent School
+District"). The roster's `census_geoid` column gives each district's TIGER
+GEOID without a type prefix (`4808940`), so a school district's generated id
+validates as the roster id with its GEOID. A district whose GEOID no roster row
+gives validates by its generated id, and a GEOID two roster rows give is
+quarantined.
 
 ## Quarantined governments
 

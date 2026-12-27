@@ -502,3 +502,104 @@ def test_quarantine_record_preserves_candidate_without_canonicalizing(
     assert record.candidate.value == UNKNOWN_TACOMA
     assert record.review.canonical_ocdid is None
     assert record.nearest_master_ids[0].ocdid == TACOMA
+
+
+AUSTIN_ISD = "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd"
+AUSTIN_ISD_FROM_TIGER = (
+    "ocd-division/country:us/state:tx/county:travis/"
+    "school_district:austin_independent_school_district"
+)
+TACOMA_SD = "ocd-division/country:us/state:wa/county:pierce/school_district:tacoma_school_district"
+TACOMA_SD_FROM_TIGER = (
+    "ocd-division/country:us/state:wa/county:pierce/school_district:tacoma_public_schools"
+)
+SCHOOL_ROWS = (
+    f"{AUSTIN_ISD},austin isd,,,,4808940,,,,,227901,,\n"
+    f"{TACOMA_SD},tacoma school district,,,,5308700,,,,,27010,,\n"
+)
+
+
+def _school_index(rows: str = SCHOOL_ROWS) -> OCDMasterIndex:
+    entries, errors = parse_master_csv(MASTER_HEADER + rows)
+    assert errors == []
+    return OCDMasterIndex(entries, metadata=load_snapshot(FIXTURE).metadata)
+
+
+def _school_candidate(value: str, census_geoid: str | None) -> OCDIDCandidate:
+    *hierarchy, school = value.removeprefix("ocd-division/").split("/")
+    return OCDIDCandidate(
+        value=value,
+        rule="school.county",
+        rule_version="1",
+        transformations=(),
+        hierarchy=(*hierarchy, school),
+        census_geoid=census_geoid,
+    )
+
+
+@pytest.mark.parametrize(
+    ("candidate_id", "geoid", "canonical", "name"),
+    [
+        (AUSTIN_ISD_FROM_TIGER, "4808940", AUSTIN_ISD, "austin isd"),
+        (TACOMA_SD_FROM_TIGER, "5308700", TACOMA_SD, "tacoma school district"),
+    ],
+    ids=["texas-isd", "unified"],
+)
+def test_a_school_district_verifies_as_the_roster_row_with_its_census_geoid(
+    candidate_id, geoid, canonical, name
+):
+    candidate = _school_candidate(candidate_id, geoid)
+
+    result = validate_candidate(candidate, _school_index())
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.candidate == candidate
+    assert result.canonical_ocdid == canonical
+    assert result.canonical_name == name
+    assert result.canonical_geoid == geoid
+
+
+def test_a_school_district_whose_geoid_no_roster_row_carries_is_quarantined():
+    result = validate_candidate(
+        _school_candidate(AUSTIN_ISD_FROM_TIGER, "4899999"), _school_index()
+    )
+
+    assert result.status is OCDIDValidationStatus.QUARANTINED
+    assert result.canonical_ocdid is None
+    assert result.reason == "not_in_canonical_corpus"
+
+
+def test_a_school_district_geoid_outranks_a_different_exact_id():
+    rows = SCHOOL_ROWS + f"{AUSTIN_ISD_FROM_TIGER},austin independent,,,,,,,,,,,\n"
+
+    result = validate_candidate(
+        _school_candidate(AUSTIN_ISD_FROM_TIGER, "4808940"), _school_index(rows)
+    )
+
+    assert result.canonical_ocdid == AUSTIN_ISD
+
+
+def test_a_school_district_without_a_roster_geoid_verifies_by_exact_id():
+    rows = f"{AUSTIN_ISD},austin isd,,,,,,,,,227901,,\n"
+
+    result = validate_candidate(
+        _school_candidate(AUSTIN_ISD, "4808940"), _school_index(rows)
+    )
+
+    assert result.status is OCDIDValidationStatus.VERIFIED
+    assert result.canonical_ocdid == AUSTIN_ISD
+    assert result.canonical_geoid is None
+
+
+def test_a_census_geoid_two_roster_rows_carry_is_quarantined():
+    rows = SCHOOL_ROWS + (
+        "ocd-division/country:us/state:tx/county:travis/school_district:austin,"
+        "austin,,,,4808940,,,,,,,\n"
+    )
+
+    result = validate_candidate(
+        _school_candidate(AUSTIN_ISD_FROM_TIGER, "4808940"), _school_index(rows)
+    )
+
+    assert result.status is OCDIDValidationStatus.QUARANTINED
+    assert result.reason == "census_geoid_not_unique"

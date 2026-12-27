@@ -390,6 +390,11 @@ class OCDMasterIndex:
         self._entries: dict[str, OCDMasterEntry] = {}
         for entry in entries:
             self._entries.setdefault(entry.ocdid, entry)
+        self._by_census_geoid: dict[str, list[OCDMasterEntry]] = {}
+        for entry in self._entries.values():
+            geoid = (entry.attributes.get(CENSUS_GEOID) or "").strip()
+            if geoid:
+                self._by_census_geoid.setdefault(geoid, []).append(entry)
         self.metadata = metadata
         self.errors: list[OCDRowError] = list(errors)
         self._local: dict[str, frozenset[str]] = {
@@ -508,6 +513,10 @@ class OCDMasterIndex:
 
     def get(self, ocdid: str) -> OCDMasterEntry | None:
         return self._entries.get(ocdid)
+
+    def by_census_geoid(self, geoid: str) -> list[OCDMasterEntry]:
+        """The entries whose ``census_geoid`` is ``geoid``, exactly as the roster writes it."""
+        return list(self._by_census_geoid.get(geoid, []))
 
     def _upstream_same_as(self, ocdid: str) -> str | None:
         entry = self._entries.get(ocdid)

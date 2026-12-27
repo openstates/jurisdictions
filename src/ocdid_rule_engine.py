@@ -41,7 +41,12 @@ class OCDIDException(BaseModel):
 
 
 class OCDIDCandidate(BaseModel):
-    """One proposed OCD ID plus the rule and transformations that produced it."""
+    """One proposed OCD ID plus the rule and transformations that produced it.
+
+    ``census_geoid`` is the Census GEOID that Open Civic Data records, in its
+    ``census_geoid`` column, for the division the candidate names. When it is
+    set, validation looks the division up by that identifier first.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -51,6 +56,7 @@ class OCDIDCandidate(BaseModel):
     transformations: tuple[str, ...]
     hierarchy: tuple[str, ...]
     exception: OCDIDException | None = None
+    census_geoid: str | None = None
 
 
 def slug_segment(value: str) -> str:
@@ -71,6 +77,7 @@ def _division_candidate(
     rule: str,
     transformations: tuple[str, ...],
     exception: OCDIDException | None = None,
+    census_geoid: str | None = None,
 ) -> OCDIDCandidate:
     value = "ocd-division/" + "/".join(hierarchy)
 
@@ -84,6 +91,7 @@ def _division_candidate(
         transformations=transformations,
         hierarchy=hierarchy,
         exception=exception,
+        census_geoid=census_geoid,
     )
 
 
@@ -358,7 +366,9 @@ def _school_candidate(
             "county and resolved school district names are required for OCDID generation"
         )
 
-    # Open Civic Data files a school district under the county of its government.
+    # Open Civic Data files a school district under the county of its government
+    # and names it after NCES, so the roster row is found by the district's
+    # GEOID, which Open Civic Data records without a type prefix.
     segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
@@ -376,6 +386,7 @@ def _school_candidate(
             *segment.transformations,
         ),
         exception=segment.exception,
+        census_geoid=division.geoid,
     )
 
 
