@@ -280,7 +280,12 @@ the previous one is confirmed:
    Texas Legislature (Senate upper, House lower, one Austin `sldu` and one
    `sldl` Post), the Railroad Commission of Texas, and the Supreme Court of
    Texas; the Travis County government with the District Attorney. Sourced
-   per the golden-file citation rule above.
+   per the golden-file citation rule above. Filed 2026-12-26 as #298 (one
+   golden record per level around Austin, from approved pipeline output;
+   part of the #142 gate) and #299 (government sources for congressional
+   districts, statewide commissions, state supreme courts, and county
+   offices: research, golden files first, failing tests, pipeline, then a
+   full run).
 
 ## Phase 0 — Establish Rework Environment
 
