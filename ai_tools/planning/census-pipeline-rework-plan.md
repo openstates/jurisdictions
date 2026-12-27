@@ -732,6 +732,17 @@ total is stored. The maintainer approved adding the values to the golden
 Divisions: the eight with TIGER geometries take their TIGER/Line 2025
 values, and the three DC geometries from DCGIS are null.
 
+#286 is implemented in the pipeline (2026-12-26): the TIGER parser reads the
+one `*NS` column a file has into `TigerRecord.gnis` as 8-digit text, pads a
+value that lost its leading zeros, and reports a malformed one as a row
+error; `build_division` writes `usgs` / `gnis` cited to the geometry's
+TIGER source. No test checks golden identifier lists for completeness, so
+the golden Divisions do not gain the entry until the maintainer approves
+it: seven take a value (Sausalito `02411834`, Marin City `02628816`, Marin
+County `00277285`, Austin TX `02409761`, Seattle `02411856`, Austin MN
+`02394037`, Austin township MN `00663483`); the school district and the
+three DC Divisions have none.
+
 ## Phase 12 — CI
 
 **Gate:** do not start until these are decided, since each may change the

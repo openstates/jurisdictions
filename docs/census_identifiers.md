@@ -87,6 +87,20 @@ Division is. They refine a Division's OCD `classification` (for example, a
 | `mtfcc` | MTFCC | MAF/TIGER feature class code. | `G4110` (incorporated place) |
 | `funcstat` | FUNCSTAT | Functional status: whether a government is active. | `A` (active government) |
 
+## GNIS feature id
+
+TIGER/Line state, county, county subdivision, place, and consolidated city
+files carry the geography's USGS GNIS feature id, which the Census Bureau
+calls its National Standards (NS) code, in `STATENS`, `COUNTYNS`,
+`COUSUBNS`, `PLACENS`, or `CONCTYNS`. The Division records it as `usgs` /
+`gnis`: text of exactly 8 digits with its leading zeros, as TIGER/Line
+publishes it (Seattle's is `02411856`). A value that has lost its leading
+zeros is padded back to 8 digits. School district files have no NS code,
+so school district Divisions have no `gnis` entry. Wikidata and the GNIS
+downloads write the same id without leading zeros; pad it to 8 digits to
+join on it. See
+[identifier_schemes_alignment.md](../schemas/docs/schema_alignment/identifier_schemes_alignment.md).
+
 ## Government identifier
 
 Jurisdictions carry the Census of Governments / Government Units ID of the

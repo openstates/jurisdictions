@@ -136,6 +136,7 @@ def _division_identifiers(
         ("census", "cousubfp", division.cousub_fips),
         ("census", "concityfp", division.concity_fips),
         ("nces", "lea", division.lea),
+        ("usgs", "gnis", division.gnis),
         ("census", "lsad", division.lsad),
         ("census", "classfp", division.classfp),
         ("census", "mtfcc", division.mtfcc),

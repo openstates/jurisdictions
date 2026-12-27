@@ -335,6 +335,18 @@ def test_resolved_division_carries_the_tiger_land_and_water_area():
     )
 
 
+def test_resolved_division_carries_the_gnis_id():
+    result = resolve_government(
+        _government(),
+        [_tiger(gnis="02411834")],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.division is not None
+    assert result.division.gnis == "02411834"
+
+
 def test_wrong_geography_type_is_not_considered_a_match():
     county_shaped_record = _tiger(
         layer="county",

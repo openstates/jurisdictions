@@ -233,6 +233,33 @@ def test_build_division_leaves_area_unset_when_census_gives_none() -> None:
     assert (geometry.land_area_m2, geometry.water_area_m2) == (None, None)
 
 
+def test_build_division_records_the_gnis_id_cited_to_tiger() -> None:
+    division = build_division(
+        division=_division(gnis="02411834"), validation=_verified()
+    )
+
+    gnis = [
+        identifier.value
+        for identifier in division.identifiers or []
+        if (identifier.authority, identifier.id_type) == ("usgs", "gnis")
+    ]
+    assert gnis == ["02411834"]
+    assert division.sourcing.sources_for("identifiers.usgs.gnis") == (
+        division.sourcing.sources_for("geometries")
+    )
+
+
+def test_build_division_without_a_gnis_id_lists_none() -> None:
+    division = build_division(division=_division(), validation=_verified())
+
+    assert not [
+        identifier
+        for identifier in division.identifiers or []
+        if identifier.authority == "usgs"
+    ]
+    assert division.sourcing.sources_for("identifiers.usgs.gnis") == []
+
+
 def test_build_division_leaves_geometry_undated_without_release() -> None:
     source = _source(dataset="TIGER/Line").model_copy(
         update={"release": None}

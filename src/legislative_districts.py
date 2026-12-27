@@ -385,6 +385,7 @@ def _census_division(
         geometry_url=geometry_url(tiger_config, record),
         land_area_m2=record.aland,
         water_area_m2=record.awater,
+        gnis=record.gnis,
     )
 
 
