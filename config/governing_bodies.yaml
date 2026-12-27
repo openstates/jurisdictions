@@ -56,3 +56,155 @@ governing_bodies:
         license: unknown
         source_url: https://tacoma.gov/government/departments/city-council/
         retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government
+    name: Austin City Council
+    classification: legislature
+    total_seats: 11
+    term_rules: >-
+      The council is composed of a mayor elected from the city at large and 10
+      council members elected from single-member districts; "council
+      member(s)" includes the mayor (City Charter Art. II §1). The regular
+      term of the mayor and council members is four years. Council terms are
+      staggered so that a general election is held every two years, and half,
+      or as near to half as is practical, of the council is elected at each
+      election (Art. III §2). No person may be elected to or serve as mayor,
+      or in another council position, for more than two consecutive terms,
+      unless the candidate's application is accompanied by a petition signed
+      by at least five per cent of the qualified voters of the territory from
+      which the office is elected (Art. II §5).
+    sources:
+      - source_name: Austin City Charter
+        source_type: human_researched
+        license: public-domain
+        source_url: https://services.austintexas.gov/edims/document.cfm?id=426975
+        source_description: >-
+          City of Austin charter review document that reproduces the City
+          Charter (Supp. No. 162); Art. II §§1, 5 and Art. III §2.
+        retrieval_date: 2026-12-27
+      - source_name: Austin City Council
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.austintexas.gov/council
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+    name: Seattle City Council
+    classification: legislature
+    total_seats: 9
+    term_rules: >-
+      The City Council consists of nine members: positions 1 through 7 are
+      elected by districts and positions 8 and 9 at large (City Charter Art.
+      IV §2). Councilmembers serve four-year terms. Positions 8 and 9 are on
+      the same election cycle as the Mayor and City Attorney; positions 1
+      through 7 are elected two years later.
+    sources:
+      - source_name: Seattle City Charter Amendment 19
+        source_type: human_researched
+        license: public-domain
+        source_url: https://aqua.kingcounty.gov/elections/2013nov-general/docs/measures/seattle31464.pdf
+        source_description: >-
+          Resolution 31464, Attachment A: Art. IV §2 as amended in 2013.
+        retrieval_date: 2026-12-27
+      - source_name: Seattle City Clerk
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/find-your-council-district
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/government
+    name: Travis County Commissioners Court
+    classification: legislature
+    total_seats: 5
+    term_rules: >-
+      The commissioners court is composed of the county judge, elected by the
+      qualified voters of the county, and four county commissioners, one
+      elected by the qualified voters of each of the four commissioners
+      precincts. The county judge and each commissioner hold office for four
+      years (Texas Constitution Art. V §§15, 18; Local Government Code
+      §81.001).
+    sources:
+      - source_name: Texas Constitution, Article 5
+        source_type: human_researched
+        license: unknown
+        source_url: https://statutes.capitol.texas.gov/Docs/CN/htm/CN.5.htm
+        source_description: Art. V §15 (county judge) and §18 (commissioners court).
+        retrieval_date: 2026-12-27
+      - source_name: Texas Local Government Code, Chapter 81
+        source_type: human_researched
+        license: unknown
+        source_url: https://statutes.capitol.texas.gov/Docs/LG/htm/LG.81.htm
+        source_description: §81.001, members of the commissioners court.
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system
+    name: Austin Independent School District Board of Trustees
+    classification: board
+    total_seats: 9
+    term_rules: >-
+      The Board consists of nine members elected to four-year terms: seven
+      from single-member districts and two at large. Elections are held in
+      even-numbered years: districts 1, 4, 6 and 7 and one at-large member in
+      2018, 2022, 2026 and every four years after; districts 2, 3 and 5 and
+      the other at-large member in 2020, 2024, 2028 and every four years after
+      (Board Policy BBB(LOCAL)).
+    sources:
+      - source_name: Austin ISD Board Policy BBB(LOCAL)
+        source_type: human_researched
+        license: unknown
+        source_url: https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+        retrieval_date: 2026-12-27
+      - source_name: Austin ISD Board of Trustees
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.austinisd.org/board
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:ca/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
+    name: Marin City Community Services District Board of Directors
+    classification: board
+    total_seats: 5
+    term_rules: >-
+      The District is governed by a five-member Board of Directors elected to
+      four-year terms (Government Code §§61040, 61042).
+    sources:
+      - source_name: Marin LAFCO
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.marinlafco.org/marin-city-community-services-district
+        retrieval_date: 2026-12-27
+      - source_name: California Government Code §61040
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.leginfo.ca.gov/pub/13-14/bill/asm/ab_2451-2500/ab_2455_bill_20140920_chaptered.htm
+        source_description: AB 2455 (Stats. 2014, ch. 505), chaptered text of §61040.
+        retrieval_date: 2026-12-27
+      - source_name: California Government Code §61042
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.leginfo.ca.gov/pub/05-06/bill/sen/sb_0101-0150/sb_135_bill_20050922_chaptered.html
+        source_description: SB 135 (Stats. 2005, ch. 249), chaptered text of §61042.
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/district:dc/government
+    name: Council of the District of Columbia
+    classification: legislature
+    total_seats: 13
+    term_rules: >-
+      The Council consists of 13 members elected on a partisan basis: the
+      Chairman and 4 members at large, and 1 member from each of the 8
+      election wards. The term of office is 4 years, beginning at noon on
+      January 2nd of the year following the election. No more than 3 members
+      serving at large, including the Chairman, may be affiliated with the
+      same political party (D.C. Code §1-204.01).
+    sources:
+      - source_name: D.C. Code §1-204.01
+        source_type: human_researched
+        license: public-domain
+        source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-204.01
+        retrieval_date: 2026-12-27
+      - source_name: Council of the District of Columbia
+        source_type: human_researched
+        license: unknown
+        source_url: https://dccouncil.gov/councilmembers/
+        retrieval_date: 2026-12-27

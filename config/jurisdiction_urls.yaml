@@ -54,3 +54,117 @@ jurisdiction_urls:
           license: unknown
           source_url: https://cityoftacoma.legistar.com/Calendar.aspx
           retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government
+    urls:
+      - url_type: people
+        url: https://www.austintexas.gov/council
+        source:
+          source_name: Austin City Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austintexas.gov/council
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.austintexas.gov/council/meetings
+        source:
+          source_name: Austin Council Meeting Information Center
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austintexas.gov/council/meetings
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+    urls:
+      - url_type: people
+        url: https://www.seattle.gov/council/members
+        source:
+          source_name: Seattle City Council Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.seattle.gov/council/members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
+        source:
+          source_name: Seattle City Clerk Agendas
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/government
+    urls:
+      - url_type: people
+        url: https://www.traviscountytx.gov/commissioners-court
+        source:
+          source_name: Travis County Commissioners Court
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.traviscountytx.gov/commissioners-court
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+        source:
+          source_name: Travis County Clerk Commissioners Court
+          source_type: human_researched
+          license: unknown
+          source_url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system
+    urls:
+      - url_type: people
+        url: https://www.austinisd.org/board/members
+        source:
+          source_name: Austin ISD Board Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austinisd.org/board/members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.austinisd.org/board/meetings
+        source:
+          source_name: Austin ISD Board Meetings
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austinisd.org/board/meetings
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:ca/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
+    urls:
+      - url_type: people
+        url: https://www.marincitycsd.com/board-members
+        source:
+          source_name: Marin City CSD Board Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.marincitycsd.com/board-members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.marincitycsd.com/board-meetings
+        source:
+          source_name: Marin City CSD Board Meetings
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.marincitycsd.com/board-meetings
+          retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/district:dc/government
+    urls:
+      - url_type: people
+        url: https://dccouncil.gov/councilmembers/
+        source:
+          source_name: Council of the District of Columbia
+          source_type: human_researched
+          license: unknown
+          source_url: https://dccouncil.gov/councilmembers/
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://dccouncil.gov/hearings/
+        source:
+          source_name: DC Council Hearings
+          source_type: human_researched
+          license: unknown
+          source_url: https://dccouncil.gov/hearings/
+          retrieval_date: 2026-12-27
