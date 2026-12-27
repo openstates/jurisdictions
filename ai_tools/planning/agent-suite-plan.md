@@ -70,10 +70,24 @@ To build:
    use the same model. `src/clients/config.py` `Settings` is a dataclass and
    should become a frozen Pydantic model.
 
-Measurement to record once `local-llm.yml` has run: runner tokens/s and
-wall time per case, cold (no cache) and warm. On an Apple-silicon laptop the
-three cases pass at about 110 tokens/s; the runner's CPU will be slower, and
-that number sets how much text per run the agents can afford.
+Measured on a GitHub-hosted `ubuntu-latest` runner (CPU only, warm cache,
+2026-12-26), all three cases pass:
+
+| case | tokens | tokens/s | seconds |
+|---|---|---|---|
+| test_failure_triage | 14 | 7.9 | 6.4 |
+| issue_labeling | 2 | 15.7 | 1.5 |
+| release_summary | 38 | 7.8 | 5.8 |
+
+The whole job takes about 70 seconds warm (about 30 to restore both
+caches, 10 to install Ollama, 10 to register the model, 15 to run the
+cases) and about 85 seconds cold (the runner downloads Ollama in about 11
+seconds and the model in about 17, then spends about 20 saving the caches).
+The cache saves little time; it mainly spares the upstream servers. On an
+Apple-silicon laptop the same cases run at about 110 tokens/s. At about
+8 tokens/s, short summaries and labels fit easily; prompt length is the
+limit, so agents trim logs and diffs to the relevant lines before sending
+them. Still to measure: time per prompt token on a long input.
 
 ## Exceptions agent
 
