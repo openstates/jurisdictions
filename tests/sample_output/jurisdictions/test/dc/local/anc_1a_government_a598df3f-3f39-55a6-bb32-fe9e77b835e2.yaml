@@ -59,6 +59,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: public-domain
+        license_url: https://code.dccouncil.gov/us/dc/council/code
+        credit: null
       openanc:
         source_name: OpenANC
         source_type: human_researched
@@ -68,6 +71,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: CC0-1.0
+        license_url: https://creativecommons.org/publicdomain/zero/1.0/
+        credit: null
       anc_1a:
         source_name: ANC 1A
         source_type: human_researched
@@ -77,6 +83,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: unknown
+        license_url: null
+        credit: null
     fields:
       total_seats:
       - dc_code
@@ -104,6 +113,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
     anc_1a:
       source_name: ANC 1A
       source_type: human_researched
@@ -113,6 +125,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     url:
     - office_of_advisory_neighborhood_commissions

@@ -70,6 +70,9 @@ sourcing:
       release: '2025'
       publication_date: null
       retrieval_date: '2026-12-12T00:00:00Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
     ocd_master:
       source_name: Open Civic Data
       source_type: human_researched
@@ -79,6 +82,9 @@ sourcing:
       release: master
       publication_date: null
       retrieval_date: '2026-12-12T00:00:00Z'
+      license: CC0-1.0
+      license_url: https://creativecommons.org/publicdomain/zero/1.0/
+      credit: null
   fields:
     geometries:
     - census_tiger_line_2025

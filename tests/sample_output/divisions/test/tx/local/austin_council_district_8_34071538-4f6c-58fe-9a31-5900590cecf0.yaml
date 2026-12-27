@@ -58,6 +58,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
     civicdata_tech:
       source_name: civicdata.tech
       source_type: human_researched
@@ -67,6 +70,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     geometries:
     - city_of_austin_arcgis_hub

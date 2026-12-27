@@ -58,6 +58,9 @@ sourcing:
       release: '2025'
       publication_date: null
       retrieval_date: null
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
     civicdata_tech:
       source_name: civicdata.tech
       source_type: human_researched
@@ -67,6 +70,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     geometries:
     - census_tiger_line_2025

@@ -52,6 +52,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: unknown
+        license_url: null
+        credit: null
     fields:
       total_seats:
       - sausalito_city_government
@@ -73,6 +76,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
     sausalito_city_council:
       source_name: Sausalito City Council
       source_type: human_researched
@@ -82,6 +88,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     url:
     - sausalito_official_site

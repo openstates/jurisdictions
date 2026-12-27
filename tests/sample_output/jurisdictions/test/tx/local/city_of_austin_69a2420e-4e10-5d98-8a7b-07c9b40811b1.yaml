@@ -54,6 +54,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: public-domain
+        license_url: null
+        credit: null
       austin_code_of_ordinances_2:
         source_name: Austin Code of Ordinances
         source_type: human_researched
@@ -63,6 +66,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: public-domain
+        license_url: null
+        credit: null
     fields:
       total_seats:
       - austin_code_of_ordinances
@@ -86,6 +92,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     url:
     - city_of_austin_arcgis_hub

@@ -51,6 +51,9 @@ organizations:
         release: null
         publication_date: null
         retrieval_date: null
+        license: unknown
+        license_url: null
+        credit: null
     fields:
       total_seats:
       - marin_lafco

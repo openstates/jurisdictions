@@ -46,6 +46,9 @@ sourcing:
       release: '2023'
       publication_date: '2022-12-21T00:00:00Z'
       retrieval_date: '2025-10-27T01:29:51Z'
+      license: CC-BY-4.0
+      license_url: https://creativecommons.org/licenses/by/4.0/
+      credit: 'Data: Open Data DC, CC BY 4.0'
     dcgis_advisory_neighborhood_commission_2023_2023_2:
       source_name: DCGIS
       source_type: human_researched
@@ -55,6 +58,9 @@ sourcing:
       release: '2023'
       publication_date: '2022-12-21T00:00:00Z'
       retrieval_date: '2025-10-27T01:29:51Z'
+      license: CC-BY-4.0
+      license_url: https://creativecommons.org/licenses/by/4.0/
+      credit: 'Data: Open Data DC, CC BY 4.0'
   fields:
     geometries:
     - dcgis_advisory_neighborhood_commission_2023_2023

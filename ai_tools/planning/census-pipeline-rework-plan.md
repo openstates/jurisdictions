@@ -707,9 +707,12 @@ of the gate. VIP's polling places, precincts, and election offices are
 #239, also out of the gate. New Hampshire's floterial districts are #275,
 outside the rework. From DCAT: #281 (`license`, `license_url`, and `credit`
 on every Source, `license` required in pipeline output, filled from a
-registry of the sources the pipeline reads) joins this gate. The golden
-sample output has no `license` on its sources, so the golden harness fails
-to load it until #142 regenerates it. #282 (review the repository's code,
+registry of the sources the pipeline reads) joins this gate. The maintainer
+approved adding `license`, `license_url`, and `credit` to every source in
+the golden sample output (2026-12-26): federal sources `public-domain`,
+Open Civic Data and OpenANC `CC0-1.0`, DCGIS `CC-BY-4.0` (its ArcGIS item's
+license), the DC Code, Austin Code of Ordinances, and Tacoma City Charter
+`public-domain` (law text), and every other source `unknown`. #282 (review the repository's code,
 schema, and data licenses) is outside the gate.
 
 ## Phase 12 — CI

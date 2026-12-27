@@ -45,6 +45,9 @@ sourcing:
       release: '2013'
       publication_date: null
       retrieval_date: '2026-12-12T00:00:00Z'
+      license: CC-BY-4.0
+      license_url: https://creativecommons.org/licenses/by/4.0/
+      credit: 'Data: Open Data DC, CC BY 4.0'
     anc_boundaries_act_2022:
       source_name: DC Office of the Chief Financial Officer
       source_type: human_researched
@@ -55,6 +58,9 @@ sourcing:
       release: null
       publication_date: null
       retrieval_date: '2026-12-12T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     geometries:
     - dcgis_single_member_district_2013
