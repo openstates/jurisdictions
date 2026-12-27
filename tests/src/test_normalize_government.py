@@ -236,7 +236,7 @@ def _normalize_snapshot_fixture(
             "gov_units_2026_general_purpose.csv",
             GovernmentKind.GENERAL_PURPOSE,
             None,
-            9,
+            11,
         ),
         (
             "gov_units_2026_special_district.csv",
@@ -279,7 +279,7 @@ def test_annual_fixture_records_normalize_without_loss(
         } == {expected_type}
 
 
-def test_real_general_purpose_fixture_classifies_counties_and_municipalities():
+def test_real_general_purpose_fixture_classifies_counties_municipalities_and_townships():
     _, normalized = _normalize_snapshot_fixture(
         FIXTURE_ROOT / "census_gus" / "gov_units_2026_general_purpose.csv",
         kind=GovernmentKind.GENERAL_PURPOSE,
@@ -294,7 +294,8 @@ def test_real_general_purpose_fixture_classifies_counties_and_municipalities():
     }
 
     assert counts[GovernmentType.COUNTY] == 4
-    assert counts[GovernmentType.MUNICIPAL] == 5
+    assert counts[GovernmentType.MUNICIPAL] == 6
+    assert counts[GovernmentType.TOWNSHIP_MCD] == 1
     assert counts[GovernmentType.UNKNOWN] == 0
 
 
@@ -324,10 +325,10 @@ def test_benchmark_fixture_preserves_real_parser_errors():
         annual=False,
     )
 
-    assert len(parsed.records) == 9
+    assert len(parsed.records) == 11
     assert len(parsed.errors) == 2
 
-    assert len(normalized.records) == 9
+    assert len(normalized.records) == 11
     assert normalized.source_errors == parsed.errors
 
 

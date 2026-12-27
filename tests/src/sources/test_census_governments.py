@@ -47,16 +47,18 @@ class TestGeneralPurposeFixture:
             "100630",
             "124214",
             "161205",
+            "168165",
             "176394",
             "176868",
             "184255",
             "191593",
+            "193555",
             "209716",
             "209717",
         ]
         assert [(e.line, e.census_id) for e in result.errors] == [
-            (11, ""),
-            (12, "999999"),
+            (13, ""),
+            (14, "999999"),
         ]
         assert "CENSUS_ID_PID6 is malformed" in result.errors[0].reason
         assert "FIPS_STATE is malformed: '6'" in result.errors[1].reason

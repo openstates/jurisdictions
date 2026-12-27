@@ -104,10 +104,12 @@ class TestFixtures:
             "100630",
             "124214",
             "161205",
+            "168165",
             "176394",
             "176868",
             "184255",
             "191593",
+            "193555",
             "209716",
             "209717",
         ]
@@ -202,8 +204,8 @@ class TestPensionExport:
 
     def test_governments_excludes_pensions(self):
         result = self._result()
-        assert len(result.records) == 20
-        assert len(governments(result)) == 9
+        assert len(result.records) == 22
+        assert len(governments(result)) == 11
         assert len(pension_systems(result)) == 11
         assert all(
             r.kind is not GovernmentKind.PUBLIC_PENSION_SYSTEM

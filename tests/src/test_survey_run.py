@@ -31,16 +31,18 @@ WRITTEN = {
     "161205",  # Sausalito
     "176394",  # Austin
     "176868",  # Tacoma
+    "184255",  # Seattle
+    "100630",  # Marin County
+    "115874",  # Sausalito Marin City School District
     "191593",  # Travis County
+    "193555",  # Austin, Minnesota
+    "168165",  # Austin township, Minnesota
     "213227",  # Austin ISD
     "227541",  # State of Texas
 }
 QUARANTINED = {
-    "184255",  # Seattle
-    "100630",  # Marin County
     "209716",  # King County
     "209717",  # Pierce County
-    "115874",  # Sausalito Marin City School District
     "183396",  # Seattle School District
     "203851",  # Tacoma School District
 }
@@ -138,18 +140,123 @@ def test_state_government_is_counted_from_its_parent_reference(run) -> None:
 def test_record_whose_ocdid_is_not_in_the_roster_is_quarantined(run) -> None:
     root, summary = run
 
-    [seattle] = [o for o in summary.outcomes if o.census_government_id == "184255"]
-    assert seattle.terminal_state is TerminalState.QUARANTINED
-    assert seattle.reason == "not_in_canonical_corpus"
-    assert seattle.ocdid == "ocd-division/country:us/state:wa/place:seattle"
-    [path] = seattle.paths
+    [king] = [o for o in summary.outcomes if o.census_government_id == "209716"]
+    assert king.terminal_state is TerminalState.QUARANTINED
+    assert king.reason == "not_in_canonical_corpus"
+    assert king.ocdid == "ocd-division/country:us/state:wa/county:king"
+    [path] = king.paths
     record = yaml.safe_load((root / path).read_text())
     assert Path(path).parts[:3] == ("quarantine", "wa", "local")
     assert record["reason"] == "not_in_canonical_corpus"
-    assert record["government"]["census_government_id"] == "184255"
-    assert record["candidate"]["value"] == seattle.ocdid
-    jurisdictions = (root / "jurisdictions" / "wa" / "local").glob("*seattle*")
-    assert list(jurisdictions) == []
+    assert record["government"]["census_government_id"] == "209716"
+    assert record["candidate"]["value"] == king.ocdid
+    assert list((root / "jurisdictions" / "wa").rglob("*king*")) == []
+
+
+def _outcome(summary: SurveyRunSummary, census_id: str):
+    [outcome] = [o for o in summary.outcomes if o.census_government_id == census_id]
+    return outcome
+
+
+def _written(root: Path, outcome, kind: str) -> dict:
+    [path] = [p for p in outcome.paths if Path(p).parts[0] == kind]
+    return yaml.safe_load((root / path).read_text())
+
+
+def _identifiers(division: dict) -> dict[str, list[str]]:
+    values: dict[str, list[str]] = {}
+    for identifier in division["identifiers"]:
+        values.setdefault(identifier["id_type"], []).append(identifier["value"])
+    return values
+
+
+def test_city_verifies_against_its_roster_row(run) -> None:
+    root, summary = run
+
+    seattle = _outcome(summary, "184255")
+    assert seattle.terminal_state is TerminalState.WRITTEN
+    assert seattle.ocdid == "ocd-division/country:us/state:wa/place:seattle"
+    division = _written(root, seattle, "divisions")
+    jurisdiction = _written(root, seattle, "jurisdictions")
+    assert division["jurisdiction_id"] == jurisdiction["ocdid"] == (
+        "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
+    )
+    assert jurisdiction["name"] == "City of Seattle"
+    assert _identifiers(division)["county_names"] == ["King"]
+
+
+def test_county_government_writes_its_county_division(run) -> None:
+    root, summary = run
+
+    marin = _outcome(summary, "100630")
+    assert marin.terminal_state is TerminalState.WRITTEN
+    assert marin.ocdid == "ocd-division/country:us/state:ca/county:marin"
+    division = _written(root, marin, "divisions")
+    jurisdiction = _written(root, marin, "jurisdictions")
+    assert jurisdiction["ocdid"] == "ocd-jurisdiction/country:us/state:ca/county:marin/government"
+    assert jurisdiction["name"] == "Marin County"
+    assert _identifiers(division)["geoid"] == ["06041"]
+
+
+def test_school_district_verifies_by_the_roster_census_geoid(run) -> None:
+    root, summary = run
+
+    district = _outcome(summary, "115874")
+    assert district.terminal_state is TerminalState.WRITTEN
+    assert district.ocdid == (
+        "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
+    )
+    division = _written(root, district, "divisions")
+    assert division["display_name"] == "Sausalito Elementary School District"
+    assert _identifiers(division)["geoid"] == ["0636000"]
+
+
+def test_township_resolves_to_its_county_subdivision(run) -> None:
+    root, summary = run
+
+    township = _outcome(summary, "168165")
+    assert township.government_type == "township_mcd"
+    assert township.terminal_state is TerminalState.WRITTEN
+    assert township.ocdid == "ocd-division/country:us/state:mn/county:mower/place:austin"
+    division = _written(root, township, "divisions")
+    identifiers = _identifiers(division)
+    assert identifiers["geoid"] == ["2709902926"]
+    assert identifiers["cousubfp"] == ["02926"]
+    assert identifiers["countyfp"] == ["099"]
+    assert identifiers["county_names"] == ["Mower"]
+    assert "Places_CouSub_ConCity_SubMCD/MapServer/1/" in division["geometries"][0]["url"]
+    jurisdiction = _written(root, township, "jurisdictions")
+    assert division["jurisdiction_id"] == jurisdiction["ocdid"] == (
+        "ocd-jurisdiction/country:us/state:mn/county:mower/place:austin/government"
+    )
+    assert jurisdiction["name"] == "Township of Austin"
+    assert jurisdiction["classification"] == "government"
+    assert jurisdiction["administrative_levels"] == ["locality"]
+    assert all(Path(p).parts[1:3] == ("mn", "local") for p in township.paths)
+
+
+def test_city_and_township_of_one_name_are_separate_divisions(run) -> None:
+    root, summary = run
+
+    city = _outcome(summary, "193555")
+    township = _outcome(summary, "168165")
+    assert city.ocdid == "ocd-division/country:us/state:mn/place:austin"
+    assert city.ocdid != township.ocdid
+    division = _written(root, city, "divisions")
+    assert _identifiers(division)["countyfp"] == ["099"]
+    assert _identifiers(division)["county_names"] == ["Mower"]
+    assert not set(city.paths) & set(township.paths)
+
+
+def test_special_district_stays_out_of_scope_without_a_census_geography(run) -> None:
+    _, summary = run
+
+    district = _outcome(summary, "205945")
+    assert district.terminal_state is TerminalState.OUT_OF_SCOPE
+    assert district.reason == "special_district"
+    assert "no Census geography" in district.detail
+    assert district.ocdid is None
+    assert district.paths == []
 
 
 def _municipal(census_id: str, name: str, place_fips: str) -> CensusGovernmentRecord:
@@ -298,6 +405,16 @@ def test_state_filter_runs_only_that_state(inputs, tmp_path) -> None:
     assert summary.total.input == 8
     assert summary.total.written == 4
     assert summary.total.out_of_scope == 4
+    assert summary.balanced
+
+
+def test_state_filter_runs_minnesota_on_its_own_records(inputs, tmp_path) -> None:
+    summary = run_survey(inputs, tmp_path, states={"MN"})
+
+    assert {o.census_government_id for o in summary.outcomes} == {"193555", "168165"}
+    assert summary.by_type["municipal"].written == 1
+    assert summary.by_type["township_mcd"].written == 1
+    assert summary.total.written == summary.total.input == 2
     assert summary.balanced
 
 

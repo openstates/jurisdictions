@@ -13,3 +13,8 @@ ocd-division/country:us/state:tx/county:travis/school_district:austin_isd,austin
 ocd-division/country:us/state:tx/place:austin,Austin city,,,,place-4805000,,,,,,,
 ocd-division/country:us/state:tx/sldl:49,Texas State House district 49,,,,,sldl-48049,sldl-48049,tx-lower-49,,,,
 ocd-division/country:us/state:tx/sldu:14,Texas State Senate district 14,,,,,sldu-48014,sldu-48014,tx-upper-14,,,,
+ocd-division/country:us/state:wa/place:seattle,Seattle city,,,,place-5363000,,,,,,,
+ocd-division/country:us/state:ca/county:marin,Marin County,,,,place-06041,,,,,,,
+ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city,sausalito marin city,,,,0636000,,,,,2165474,,
+ocd-division/country:us/state:mn/place:austin,Austin city,,,,place-2702908,,,,,,,
+ocd-division/country:us/state:mn/county:mower/place:austin,Austin township,,,,place-2709902926,,,,,,,

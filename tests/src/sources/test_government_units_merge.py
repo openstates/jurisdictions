@@ -223,7 +223,7 @@ class TestFixtureMerge:
         return merge(load_benchmark(), load_annual())
 
     def test_same_universe_no_additions_or_removals(self, result):
-        assert len(result.records) == 17
+        assert len(result.records) == 19
         assert result.counts()["added"] == 0
         assert result.counts()["removed"] == 0
         assert result.counts()["unchanged"] == 0
@@ -280,7 +280,7 @@ class TestExport:
 
         rows = list(csv.DictReader(io.StringIO(merged.path.read_text())))
         assert list(rows[0]) == list(MERGED_COLUMNS)
-        assert len(rows) == 17
+        assert len(rows) == 19
         assert [r["census_id"] for r in rows] == sorted(r["census_id"] for r in rows)
         sausalito = next(r for r in rows if r["census_id"] == "161205")
         assert sausalito["merge_status"] == "changed"

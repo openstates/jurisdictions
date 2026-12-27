@@ -1,8 +1,8 @@
 """Snapshot paths of the controlled Government Units Survey fixtures.
 
-The fixtures hold governments in Texas, California, Washington and the
-District of Columbia, with the Census, Open Civic Data, NCES and website check
-files the canonical path reads for them. The Census state legislative
+The fixtures hold governments in Texas, California, Washington, Minnesota and
+the District of Columbia, with the Census, Open Civic Data, NCES and website
+check files the canonical path reads for them. The Census state legislative
 district to place relationship files cover California, Texas and Washington.
 """
 
@@ -79,6 +79,6 @@ OPENSTATES_RETRIEVED_AT = datetime(2026, 12, 27, tzinfo=UTC)
 
 # Rows in the five survey sheets, plus the Texas state government that the
 # pension sheet names as a parent.
-SURVEY_ROWS = 9 + 4 + 2 + 2 + 11
+SURVEY_ROWS = 11 + 4 + 2 + 2 + 11
 STATE_GOVERNMENTS = 1
 SURVEY_RECORDS = SURVEY_ROWS + STATE_GOVERNMENTS

@@ -105,7 +105,9 @@ class TerminalState(str, Enum):
 # Sheets whose records the canonical path does not build, with the reason.
 OUT_OF_SCOPE_SHEETS: dict[GovernmentKind, str] = {
     GovernmentKind.SPECIAL_DISTRICT: (
-        "The canonical path does not build special district governments."
+        "The Government Units Survey names a special district's state and "
+        "county but no Census geography of the district's own area, so no "
+        "Division can be linked to it by identifier."
     ),
     GovernmentKind.DEPENDENT_SCHOOL_SYSTEM: (
         "A dependent school system is part of the government it depends on, "

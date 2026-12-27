@@ -65,6 +65,18 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 - **`valid_from`**: the date the division came into existence, such as an
   incorporation date, a charter or charter-amendment date, or the date a
   district plan was adopted.
+- **Towns and townships**: a town or township government's Division is the
+  TIGER/Line county subdivision whose code the Census Government Units
+  listing gives it, and its OCD ID is
+  `state:<st>/county:<county>/place:<name>`, as Open Civic Data names towns
+  and townships. A city and a township with the same name are separate
+  Divisions: Austin, Minnesota is `state:mn/place:austin` and Austin township
+  is `state:mn/county:mower/place:austin`.
+- **Special districts**: a special district's Division is the Census
+  geography of its area only when a government source links the two by
+  identifier. The Government Units listing gives a special district its state
+  and county but no geography of its own, so the pipeline writes no Division
+  or Jurisdiction for one from the listing.
 - **Geometry**: one Census or government series per file. A geometry's
   `valid_from` is the series' as-of date; `valid_to` stays empty while the
   boundary is current.

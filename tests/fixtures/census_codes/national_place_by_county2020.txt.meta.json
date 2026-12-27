@@ -4,8 +4,8 @@
   "publication_date": "2023-02-13T00:00:00+00:00",
   "release": "2020",
   "retrieved_at": "2026-12-13T00:00:00+00:00",
-  "sha256": "aa14f1cc1d43b13ba702f08a5170597579b2dfa90d4a60b701bdf554a5bf4064",
-  "size_bytes": 779,
+  "sha256": "cd81a643cc6a5ca3ae7ae4f096b1a552fd329ee9054ba8ed2d92f27d44250ba2",
+  "size_bytes": 853,
   "source": "census_codes",
   "source_name": "Census Bureau FIPS Codes",
   "url": "https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt"

@@ -133,6 +133,43 @@ Each survey record ends in exactly one terminal state:
 | `unresolved` | No single TIGER geography matches it (`division_not_found`, `ambiguous`), its OCD ID cannot be generated (`ocdid_generation_failed`), or its records do not build (`build_failed`) | `unresolved/<state>/local/<name>_<census id>.yaml` |
 | `out_of_scope` | Its sheet is one the path does not build: special districts, dependent school systems, public pension systems | the run summary |
 
+Each kind of government the path builds resolves to one TIGER/Line geography
+by Census codes alone:
+
+| Government (`UNIT_TYPE`) | TIGER/Line geography | Matched on | Division OCD ID |
+|---|---|---|---|
+| State (parent reference) | state | `FIPS_STATE` | `state:<st>` |
+| County (`1 - COUNTY`) | county | `FIPS_STATE`, `FIPS_COUNTY` | `state:<st>/county:<name>` |
+| Municipal (`2 - MUNICIPAL`) | active incorporated place | `FIPS_STATE`, `FIPS_PLACE` (`PLACEFP`) | `state:<st>/place:<name>` |
+| Township (`3 - TOWNSHIP`) | functioning county subdivision | `FIPS_STATE`, `FIPS_COUNTY`, `FIPS_PLACE` (`COUSUBFP`) | `state:<st>/county:<county>/place:<name>` |
+| School district | unified, secondary or elementary school district | the school finance crosswalk's NCES id (GEOID) | `state:<st>/county:<county>/school_district:<name>`, found by the roster's `census_geoid` |
+
+The District of Columbia, consolidated governments, and the county segments
+of Louisiana and Alaska take the forms listed in [Special
+cases](special_cases.md).
+
+The Government Units listing gives a town or township the county subdivision
+code of its area in `FIPS_PLACE`, as Austin township, Minnesota (168165) has
+`02926`: TIGER/Line county subdivision `2709902926`, Austin township. Only a
+county subdivision whose `FUNCSTAT` marks an active government (`A`, `B`,
+`C`, `G`) matches, so a census county division never does. Its Division OCD
+ID names the county from the listing's `COUNTY_AREA_NAME` and the township
+from the TIGER/Line `NAME`, the form Open Civic Data uses for towns and
+townships, so Austin township is `state:mn/county:mower/place:austin`
+beside the city `state:mn/place:austin`. Its counties are its own TIGER/Line
+`COUNTYFP`, named from the TIGER/Line county file, and its Jurisdiction is
+`…/place:austin/government`, named `Township of Austin`.
+
+Special districts are `out_of_scope`. The listing's Special District sheet
+gives each district only `FIPS_STATE` and `FIPS_COUNTY`, and no Census file
+links a special district to a geography of its own area: the Census of
+Governments listing adds only its Government Integrated Directory id, and the
+Annual Survey of State and Local Government Finances unit file leaves its
+place code blank. The Marin City Community Services District (205945), for
+example, is listed in Marin County with no code for the Marin City census
+designated place it serves. A district's Division is not linked by name or by
+boundary overlap.
+
 A written city that governs a county whose OCD ID does not verify also gets a
 quarantine record for that county. A row the listing could not parse is an
 `unresolved` record (`source_row_error`) under
