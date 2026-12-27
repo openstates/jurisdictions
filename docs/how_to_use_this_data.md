@@ -74,10 +74,12 @@ reporting Division, updated in place as the results move from
 `unofficial-partial` to `certified`; earlier reports are in the file's git
 history.
 
-The pipeline populates Organizations and their Posts from each government's
-charter or statute, alongside term rules. Until a charter source is
-connected, Jurisdictions are published with no Organizations and no term
-rules.
+The pipeline populates a local government's governing body from
+`config/governing_bodies.yaml`: its name, classification, seat count, and term
+rules, each cited to the charter, code, or official page that states them. A
+local Jurisdiction that file does not list is published with no
+Organizations. A state government's legislature, its chambers, and their
+district Posts come from Open States.
 
 Each model's docstring states, directly under its one-line summary, whether
 this pipeline populates it.

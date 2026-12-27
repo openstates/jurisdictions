@@ -174,6 +174,13 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 
 ## Organizations
 
+- **Source**: a local government's governing body comes from
+  `config/governing_bodies.yaml`, one entry per body, cited to the charter,
+  code, or official page that states its facts, with the date each was read.
+  Every field the pipeline writes from an entry (`name`, `classification`,
+  `jurisdiction_id`, `total_seats`, `term_rules`) is cited to every source of
+  the entry, and the Organization's `accurate_asof`, `created_at`, and
+  `updated_at` are the latest of those dates.
 - **`name`**: the full official name of the body, including whose body it is,
   for example "Marin City Community Services District Board of Directors".
   The kind of body (board, council, commission) is its `classification`.

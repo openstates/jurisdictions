@@ -37,9 +37,9 @@ organizations:
   relationships: []
   valid_from: null
   valid_to: null
-  accurate_asof: '2026-03-07T00:00:00Z'
-  created_at: '2026-03-07T00:00:00Z'
-  updated_at: '2026-03-07T00:00:00Z'
+  accurate_asof: '2026-12-27T00:00:00Z'
+  created_at: '2026-12-27T00:00:00Z'
+  updated_at: '2026-12-27T00:00:00Z'
   deleted_at: null
   identifiers: null
   sourcing:
@@ -52,7 +52,7 @@ organizations:
         dataset: null
         release: null
         publication_date: null
-        retrieval_date: null
+        retrieval_date: '2026-12-27T00:00:00Z'
         license: public-domain
         license_url: null
         credit: null
@@ -64,11 +64,20 @@ organizations:
         dataset: null
         release: null
         publication_date: null
-        retrieval_date: null
+        retrieval_date: '2026-12-27T00:00:00Z'
         license: unknown
         license_url: null
         credit: null
     fields:
+      name:
+      - tacoma_city_charter
+      - tacoma_council
+      classification:
+      - tacoma_city_charter
+      - tacoma_council
+      jurisdiction_id:
+      - tacoma_city_charter
+      - tacoma_council
       total_seats:
       - tacoma_city_charter
       - tacoma_council

@@ -604,6 +604,14 @@ def test_organizations_and_their_posts_are_put_in_display_order():
     assert [p.label for p in ordered[1].posts] == ["Council President", "District 2", "District 10"]
 
 
+def test_an_organization_without_posts_keeps_none():
+    council = _unordered_city_bodies()[1].model_copy(update={"posts": None})
+
+    [ordered] = in_display_order([council])
+
+    assert ordered.posts is None
+
+
 def test_putting_organizations_in_display_order_leaves_the_given_ones_unchanged():
     bodies = _unordered_city_bodies()
 

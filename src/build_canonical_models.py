@@ -338,7 +338,8 @@ def build_jurisdiction(
 
     ``organizations`` are the government's bodies, such as a state's
     legislature, written in display order; when omitted they come from
-    ``resolve_organizations``.
+    ``resolve_organizations``, which writes the bodies listed for the
+    Jurisdiction in ``config/governing_bodies.yaml``.
 
     A city that also governs ``governed_counties`` lists ``administrativeArea2``
     after its own level, cited to the counties' TIGER records as well as the

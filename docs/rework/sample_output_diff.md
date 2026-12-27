@@ -210,3 +210,41 @@ Attorney (#299).
 Gaps found: no `src` loader for the school finance crosswalk (PID6 → NCES
 id), which the harness reads from `elsec24t_2024.csv`, and no `src` caller of
 `build_state_models`; the harness is the only one.
+
+### Governing bodies (2026-12-27, #295)
+
+The Government Units Survey has no governing-body columns. The maintainer
+approved a curated source, `config/governing_bodies.yaml`
+(`src/sources/governing_bodies.py`, written by `src/organizations.py`): one
+entry per body, each source with a retrieval date, every written field cited
+to every source of the entry, and the Organization dated by its latest
+source. Entries: the Sausalito and Tacoma city councils.
+`tests/integration/golden/test_golden_governing_bodies.py` compares the
+pipeline's `organizations` with each golden Jurisdiction's; both pass.
+
+Sources read 2026-12-27:
+
+- Tacoma: the City Charter (revised 11/2024) §2.1, "the Mayor and eight (8)
+  Council Members … for like terms of four years", and §2.3.5, "No person
+  shall be allowed to serve on the Council for more than ten (10) consecutive
+  years"; the council page, "a Mayor and eight Council Members (five
+  Councilmanic districts and three at-large) elected to serve four-year
+  terms". The golden `term_rules` stand.
+- Sausalito: the golden source (`/city-government`) does not state the
+  council's makeup. The council page (`/government/city_council/index.php`)
+  does: "consisting of five members", "elected at-large on a non-partisan
+  basis for a four-year term", "staggered", and "the Council elects one of
+  the councilmembers to serve as mayor and one councilmember to serve as vice
+  mayor". No Sausalito page read says "general law city" or "council-manager",
+  so `term_rules` was rewritten from the council page.
+
+Golden changes (approved; `organizations` only): both Organizations cite
+`name`, `classification` and `jurisdiction_id` as well as `total_seats` and
+`term_rules`; their sources carry `retrieval_date` 2026-12-27, and their
+`accurate_asof`, `created_at` and `updated_at` are that date. Sausalito's
+source is the council page and its `term_rules` the rewritten text.
+
+Not yet listed: Austin City Council, ANC 1A, the Marin City CSD Board of
+Directors, the Travis County Commissioners Court and the Austin ISD Board of
+Trustees. Each needs a researched entry; the Travis County and Austin ISD
+golden files would change with theirs.

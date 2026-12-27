@@ -1,0 +1,58 @@
+# Governing bodies of local governments.
+#
+# The Government Units Survey lists governments but not their councils or
+# boards. Each entry names one body of a Jurisdiction and cites the charter,
+# code or official page that states its facts. The pipeline writes each entry
+# as an Organization on that Jurisdiction, with every field cited to every
+# source of the entry.
+#
+# Fields:
+#   jurisdiction    the Jurisdiction's OCD ID
+#   name            the body's name
+#   classification  an Organization classification (legislature, board,
+#                   commission, executive, ...)
+#   total_seats     the number of seats on the body (optional)
+#   term_rules      how members are elected and how long they serve, in the
+#                   source's words (optional)
+#   sources         the publications that state these facts, each a Source:
+#                   source_name, source_type, license, license_url, credit,
+#                   source_url, source_description, dataset, release,
+#                   publication_date, retrieval_date (required)
+
+governing_bodies:
+  - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
+    name: Sausalito City Council
+    classification: legislature
+    total_seats: 5
+    term_rules: >-
+      Five councilmembers are elected at large on a non-partisan basis to
+      staggered four-year terms. Each year the Council elects one
+      councilmember to serve as mayor and one to serve as vice mayor.
+    sources:
+      - source_name: Sausalito City Council
+        source_type: human_researched
+        license: unknown
+        source_url: https://www.sausalito.gov/government/city_council/index.php
+        retrieval_date: 2026-12-27
+
+  - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
+    name: Tacoma City Council
+    classification: legislature
+    total_seats: 9
+    term_rules: >-
+      The City Council consists of the Mayor and eight Council Members elected
+      to four-year terms. Five positions are elected from council districts
+      and three positions are elected at large. Term limit: no more than ten
+      consecutive years on the council, as councilmember, mayor, or both (City
+      Charter §2.3.5).
+    sources:
+      - source_name: Tacoma City Charter
+        source_type: human_researched
+        license: public-domain
+        source_url: https://cms.tacoma.gov/cityclerk/Files/Documents/CityCharter.pdf
+        retrieval_date: 2026-12-27
+      - source_name: Tacoma Council
+        source_type: human_researched
+        license: unknown
+        source_url: https://tacoma.gov/government/departments/city-council/
+        retrieval_date: 2026-12-27

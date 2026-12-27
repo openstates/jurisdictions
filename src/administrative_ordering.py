@@ -304,12 +304,18 @@ def in_display_order[O: Organization](organizations: Iterable[O]) -> list[O]:
     """Copies of ``organizations``, and of each one's posts, in display order.
 
     This is the order a Jurisdiction's ``organizations`` and each
-    Organization's ``posts`` are written in. The Organizations passed in are
-    not changed.
+    Organization's ``posts`` are written in. An Organization whose ``posts``
+    is None keeps None. The Organizations passed in are not changed.
     """
     return [
         organization.model_copy(
-            update={"posts": sorted(organization.posts, key=_post_rank)}
+            update={
+                "posts": (
+                    None
+                    if organization.posts is None
+                    else sorted(organization.posts, key=_post_rank)
+                )
+            }
         )
         for organization in sorted(organizations, key=_organization_rank)
     ]
@@ -321,7 +327,7 @@ def post_sort_keys(jurisdictions: Iterable[Jurisdiction]) -> dict[UUID, tuple]:
         post.id: post_sort_key(post, jurisdiction)
         for jurisdiction in jurisdictions
         for organization in jurisdiction.organizations
-        for post in organization.posts
+        for post in organization.posts or []
         if post.id is not None
     }
 

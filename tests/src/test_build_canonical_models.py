@@ -659,6 +659,7 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
 
     assert models.jurisdiction.feature_flags == [
         "identifiers",
+        "organizations",
         "sourcing",
         "url",
     ]
