@@ -22,16 +22,14 @@ from __future__ import annotations
 import asyncio
 import csv
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from civic_schemas.shared.ocdid import OCDIdParsed
-from src.build_canonical_models import CanonicalModels, build_canonical_models
-from src.build_state_models import build_state_models
-from src.governed_counties import verify_governed_counties
+from src.build_canonical_models import CanonicalModels
 from src.init_migration.generate_pipeline import GeneratePipeline
 from src.init_migration.pipeline_models import (
     GeneratorReq,
@@ -40,7 +38,6 @@ from src.init_migration.pipeline_models import (
 )
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.shared.source import Source
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
@@ -48,13 +45,9 @@ from src.normalize_government import (
     normalize_records,
     state_governments,
 )
-from src.ocdid_rule_engine import generate_candidate
 from src.ocdid_validation import (
     OCDIDQuarantineRecord,
     OCDIDValidationResult,
-    OCDIDValidationStatus,
-    build_quarantine_record,
-    validate_candidate,
 )
 from src.render_yaml import (
     record_relative_path,
@@ -66,41 +59,19 @@ from src.render_yaml import (
 from src.render_yaml import (
     state_segment as render_state_segment,
 )
-from src.resolve_government import (
-    ResolutionResult,
-    ResolutionStatus,
-    resolve_governed_counties,
-    resolve_government,
-)
-from src.sources import (
-    census_gus,
-    census_tiger,
-    nces_lea_directory,
-    openstates_metadata,
-)
-from src.sources.census_tiger import TigerRecord, load_tiger_config
-from src.sources.consolidated_governments import load_consolidations
-from src.sources.county_links import (
-    CountyLookup,
-    county_names_from_tiger,
-    parse_place_by_county_snapshot,
-)
-from src.sources.division_relationships import load_division_relationships
+from src.resolve_government import ResolutionResult, ResolutionStatus
+from src.sources import census_gus
 from src.sources.government_units import GovernmentKind
-from src.sources.nces_lea_directory import LeaDirectory
-from src.sources.ocd_aliases import load_ocd_aliases
-from src.sources.ocd_master import OCDMasterIndex
 from src.sources.snapshot import load_snapshot, source_from_snapshot
-from src.sources.website_checks import load_website_checks
+from src.survey_inputs import SurveyInputs, load_survey_inputs
+from src.survey_run import GovernmentBuild, TerminalState, build_government
 from src.utils.deterministic_id import generate_id
+from tests.fixtures.survey_run import CONTROLLED_SURVEY_PATHS, OPENSTATES_RETRIEVED_AT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN_ROOT = REPO_ROOT / "tests" / "sample_output"
 FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"
 ROSTER_CSV = FIXTURES_ROOT / "ocd_master" / "country-us.csv"
-# The roster with the District of Columbia, whose government the canonical
-# path builds but the per-roster pipeline does not run.
-CANONICAL_ROSTER_CSV = FIXTURES_ROOT / "ocd_master" / "country-us-canonical.csv"
 VALIDATION_CSVS = (
     FIXTURES_ROOT / "sources" / "civicdata_divisions.csv",
     FIXTURES_ROOT / "sources" / "civicdata_states.csv",
@@ -388,90 +359,34 @@ def load_normalized_government_fixtures() -> NormalizationResult:
     )
 
 
-def load_golden_county_lookup() -> CountyLookup:
-    """County links for the fixture places, with TIGER county names."""
-    county_snapshot = load_snapshot(FIXTURES_ROOT / "tiger" / "tl_2025_us_county.csv")
-    counties = census_tiger.parse_csv_snapshot(
-        county_snapshot, load_tiger_config(), "county"
+def load_survey_fixture_inputs() -> SurveyInputs:
+    """Every snapshot input of the canonical path over the controlled fixtures."""
+    return load_survey_inputs(
+        CONTROLLED_SURVEY_PATHS, openstates_retrieved_at=OPENSTATES_RETRIEVED_AT
     )
-    if counties.metadata is None or counties.errors:
-        raise ValueError(f"TIGER county fixture is unusable: {counties.errors}")
-    places = parse_place_by_county_snapshot(
-        load_snapshot(
-            FIXTURES_ROOT / "census_codes" / "national_place_by_county2020.txt"
+
+
+def build_golden_government_fixtures() -> dict[str, GovernmentBuild]:
+    """Run each municipal fixture government through the canonical path."""
+    inputs = load_survey_fixture_inputs()
+    governments = load_normalized_government_fixtures().records
+    return {
+        government.census_government_id: build_government(
+            government, inputs, governments=governments
         )
-    )
-    if places.errors:
-        raise ValueError(f"place-by-county fixture carried row errors: {places.errors}")
-    return CountyLookup(
-        places=places,
-        names=county_names_from_tiger(
-            counties.records,
-            source=source_from_snapshot(
-                counties.metadata,
-                source_description="TIGER county names",
-            ),
-        ),
-    )
-
-
-TIGER_LAYER_FIXTURES = (
-    ("place", "tl_2025_place.csv"),
-    ("county", "tl_2025_us_county.csv"),
-    ("consolidated_city", "tl_2025_concity.csv"),
-)
-
-
-def load_golden_tiger_records() -> tuple[list[TigerRecord], dict[str, Source]]:
-    """TIGER place, county and consolidated city records, with each layer's source."""
-    config = load_tiger_config()
-    records: list[TigerRecord] = []
-    layer_sources: dict[str, Source] = {}
-    for layer, filename in TIGER_LAYER_FIXTURES:
-        parsed = census_tiger.parse_csv_snapshot(
-            load_snapshot(FIXTURES_ROOT / "tiger" / filename), config, layer
-        )
-        if parsed.metadata is None:
-            raise ValueError(f"TIGER {layer} fixture did not carry snapshot metadata")
-        if parsed.errors:
-            raise ValueError(f"TIGER {layer} fixture carried row errors: {parsed.errors}")
-        records.extend(parsed.records)
-        layer_sources[layer] = source_from_snapshot(
-            parsed.metadata,
-            source_description="TIGER geography resolver input",
-        )
-    return records, layer_sources
-
-
-def load_golden_canonical_index() -> OCDMasterIndex:
-    """The canonical OCD roster fixture, with the configured local aliases."""
-    return OCDMasterIndex.from_snapshots(
-        load_snapshot(CANONICAL_ROSTER_CSV), aliases=load_ocd_aliases().aliases
-    )
+        for government in governments
+        if government.government_type is GovernmentType.MUNICIPAL
+    }
 
 
 def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
     """Run normalized municipal fixtures through the Phase 6 TIGER resolver."""
-    normalized = load_normalized_government_fixtures()
-    county_lookup = load_golden_county_lookup()
-    records, layer_sources = load_golden_tiger_records()
-    consolidations = load_consolidations()
-
-    return {
-        government.census_government_id: resolve_government(
-            government,
-            records,
-            config=load_tiger_config(),
-            tiger_source=layer_sources["place"],
-            county_lookup=county_lookup,
-            governments=normalized.records,
-            consolidations=consolidations,
-            layer_sources=layer_sources,
-        )
-        for government in normalized.records
-        if government.government_type is GovernmentType.MUNICIPAL
-    }
-
+    resolutions: dict[str, ResolutionResult] = {}
+    for census_id, build in build_golden_government_fixtures().items():
+        if build.resolution is None:
+            raise ValueError(f"{census_id}: build carries no resolution")
+        resolutions[census_id] = build.resolution
+    return resolutions
 
 
 def validate_golden_government_fixtures() -> tuple[
@@ -479,37 +394,15 @@ def validate_golden_government_fixtures() -> tuple[
     list[OCDIDQuarantineRecord],
 ]:
     """Run resolved municipal fixtures through Phase 7 and Phase 8."""
-    normalized = load_normalized_government_fixtures()
-    resolutions = resolve_golden_government_fixtures()
-    canonical = load_golden_canonical_index()
-
-    results: dict[str, OCDIDValidationResult] = {}
-    quarantines: list[OCDIDQuarantineRecord] = []
-
-    for government in normalized.records:
-        if government.government_type is not GovernmentType.MUNICIPAL:
-            continue
-
-        resolution = resolutions[government.census_government_id]
-        if (
-            resolution.status is not ResolutionStatus.RESOLVED
-            or resolution.division is None
-        ):
-            continue
-
-        candidate = generate_candidate(government, resolution.division)
-        validation = validate_candidate(candidate, canonical)
-        results[government.census_government_id] = validation
-
-        if validation.status is OCDIDValidationStatus.QUARANTINED:
-            quarantines.append(
-                build_quarantine_record(
-                    government=government,
-                    division=resolution.division,
-                    validation=validation,
-                )
-            )
-
+    builds = build_golden_government_fixtures()
+    results = {
+        census_id: build.validation
+        for census_id, build in builds.items()
+        if build.validation is not None
+    }
+    quarantines = [
+        build.quarantine for build in builds.values() if build.quarantine is not None
+    ]
     return results, quarantines
 
 
@@ -519,64 +412,23 @@ def canonicalize_golden_government_fixtures() -> tuple[
     list[str],
 ]:
     """Run the controlled fixture path through canonical model construction."""
-    normalized = load_normalized_government_fixtures()
-    governments = {
-        government.census_government_id: government
-        for government in normalized.records
-        if government.government_type is GovernmentType.MUNICIPAL
-    }
-    resolutions = resolve_golden_government_fixtures()
-    validations, quarantines = validate_golden_government_fixtures()
-    records, layer_sources = load_golden_tiger_records()
-    county_lookup = load_golden_county_lookup()
-    consolidations = load_consolidations()
-    canonical = load_golden_canonical_index()
-    division_relationships = load_division_relationships()
-    website_checks = load_website_checks(WEBSITE_CHECKS_CSV)
-    lea_directory = load_lea_directory()
-    state_counties = [record for record in records if record.geography == "county"]
-
+    builds = build_golden_government_fixtures()
     models: dict[str, CanonicalModels] = {}
-    for census_id, validation in validations.items():
-        if validation.status is not OCDIDValidationStatus.VERIFIED:
-            continue
-
-        resolution = resolutions[census_id]
-        if resolution.division is None:
-            raise ValueError(f"{census_id}: verified OCDID without resolved division")
-
-        government = governments[census_id]
-        governed = verify_governed_counties(
-            government,
-            resolve_governed_counties(
-                government,
-                records,
-                governments=normalized.records,
-                config=load_tiger_config(),
-                tiger_source=layer_sources["place"],
-                county_lookup=county_lookup,
-                consolidations=consolidations,
-                layer_sources=layer_sources,
-            ),
-            state_counties=state_counties,
-            canonical=canonical,
-            consolidations=consolidations,
-        )
-        quarantines.extend(governed.quarantines)
-        models[census_id] = build_canonical_models(
-            government=government,
-            resolved_division=resolution.division,
-            validation=validation,
-            governed_counties=governed.counties,
-            division_relationships=division_relationships,
-            website_checks=website_checks,
-            lea_directory=lea_directory,
-        )
+    quarantines = [
+        build.quarantine for build in builds.values() if build.quarantine is not None
+    ]
+    for census_id, build in builds.items():
+        if build.terminal_state is TerminalState.WRITTEN and build.canonical is not None:
+            models[census_id] = build.canonical
+            quarantines.extend(build.county_quarantines)
+        elif build.terminal_state is TerminalState.UNRESOLVED and build.validation:
+            raise ValueError(f"{census_id}: {build.reason}: {build.detail}")
 
     unresolved = sorted(
         census_id
-        for census_id, resolution in resolutions.items()
-        if resolution.status is not ResolutionStatus.RESOLVED
+        for census_id, build in builds.items()
+        if build.resolution is not None
+        and build.resolution.status is not ResolutionStatus.RESOLVED
     )
     return models, quarantines, unresolved
 
@@ -608,33 +460,11 @@ def render_canonical_golden_fixtures(
 # ---------------------------------------------------------------------- texas
 
 TEXAS_STATE = "TX"
-# The date the installed Open States metadata release was read for the Texas
-# golden records.
-OPENSTATES_RETRIEVED_AT = datetime(2026, 12, 27, tzinfo=UTC)
 TEXAS_GOVERNMENT_FIXTURES = (
     ("gov_units_2026_general_purpose.csv", GovernmentKind.GENERAL_PURPOSE),
     ("gov_units_2026_school_district.csv", GovernmentKind.SCHOOL_DISTRICT),
 )
 TEXAS_STATE_GOVERNMENT_FIXTURE = "gov_units_2026_public_pension_system.csv"
-TEXAS_TIGER_LAYER_FIXTURES = (
-    ("state", "tl_2025_us_state.csv"),
-    ("county", "tl_2025_us_county.csv"),
-    ("place", "tl_2025_place.csv"),
-    ("school_district_unified", "tl_2025_unsd.csv"),
-    ("state_legislative_district_upper", "tl_2025_sldu.csv"),
-    ("state_legislative_district_lower", "tl_2025_sldl.csv"),
-)
-LEGISLATIVE_DISTRICT_LAYERS = frozenset(
-    {"state_legislative_district_upper", "state_legislative_district_lower"}
-)
-SCHOOL_CROSSWALK_CSV = FIXTURES_ROOT / "census_school_finance" / "elsec24t_2024.csv"
-LEA_DIRECTORY_CSV = FIXTURES_ROOT / "nces_ccd" / "ccd_lea_029_2425_w_1a_073025.csv"
-WEBSITE_CHECKS_CSV = FIXTURES_ROOT / "website_checks" / "website_checks.csv"
-
-
-def load_lea_directory() -> LeaDirectory:
-    """The NCES LEA directory excerpt, cited to its snapshot."""
-    return nces_lea_directory.parse_snapshot(load_snapshot(LEA_DIRECTORY_CSV))
 
 
 def _gus_sheet(filename: str, kind: GovernmentKind):
@@ -664,33 +494,6 @@ def load_texas_government_fixtures() -> list[GovernmentRecord]:
     return governments
 
 
-def load_texas_tiger_records() -> tuple[list[TigerRecord], dict[str, Source]]:
-    """TIGER records for every Texas golden level, with each layer's source."""
-    config = load_tiger_config()
-    records: list[TigerRecord] = []
-    layer_sources: dict[str, Source] = {}
-    for layer, filename in TEXAS_TIGER_LAYER_FIXTURES:
-        parsed = census_tiger.parse_csv_snapshot(
-            load_snapshot(FIXTURES_ROOT / "tiger" / filename), config, layer
-        )
-        if parsed.metadata is None:
-            raise ValueError(f"TIGER {layer} fixture did not carry snapshot metadata")
-        if parsed.errors:
-            raise ValueError(f"TIGER {layer} fixture carried row errors: {parsed.errors}")
-        records.extend(parsed.records)
-        layer_sources[layer] = source_from_snapshot(
-            parsed.metadata,
-            source_description="TIGER geography resolver input",
-        )
-    return records, layer_sources
-
-
-def load_school_crosswalk() -> dict[str, str]:
-    """Census government id to NCES district id, from the school finance fixture."""
-    rows = csv.DictReader(load_snapshot(SCHOOL_CROSSWALK_CSV).read_text().splitlines())
-    return {row["PID6"]: row["NCESID"] for row in rows}
-
-
 def canonicalize_texas_golden_fixtures() -> tuple[
     dict[str, list[Division | Jurisdiction]],
     list[OCDIDQuarantineRecord],
@@ -700,16 +503,7 @@ def canonicalize_texas_golden_fixtures() -> tuple[
     The city of Austin is built by the municipal path.
     """
     governments = load_texas_government_fixtures()
-    records, layer_sources = load_texas_tiger_records()
-    geographies = [r for r in records if r.layer not in LEGISLATIVE_DISTRICT_LAYERS]
-    districts = [r for r in records if r.layer in LEGISLATIVE_DISTRICT_LAYERS]
-    config = load_tiger_config()
-    county_lookup = load_golden_county_lookup()
-    crosswalk = load_school_crosswalk()
-    canonical = load_golden_canonical_index()
-    division_relationships = load_division_relationships()
-    website_checks = load_website_checks(WEBSITE_CHECKS_CSV)
-    lea_directory = load_lea_directory()
+    inputs = load_survey_fixture_inputs()
 
     models: dict[str, list[Division | Jurisdiction]] = {}
     quarantines: list[OCDIDQuarantineRecord] = []
@@ -720,60 +514,13 @@ def canonicalize_texas_golden_fixtures() -> tuple[
             GovernmentType.SCHOOL_DISTRICT,
         ):
             continue
-        resolution = resolve_government(
-            government,
-            geographies,
-            config=config,
-            tiger_source=layer_sources["place"],
-            school_nces_ids=crosswalk,
-            county_lookup=county_lookup,
-            governments=governments,
-            layer_sources=layer_sources,
-        )
-        if resolution.division is None:
-            raise ValueError(
-                f"{government.census_government_id}: {resolution.status.value}"
-            )
-        validation = validate_candidate(
-            generate_candidate(government, resolution.division), canonical
-        )
-        if validation.status is OCDIDValidationStatus.QUARANTINED:
-            quarantines.append(
-                build_quarantine_record(
-                    government=government,
-                    division=resolution.division,
-                    validation=validation,
-                )
-            )
+        build = build_government(government, inputs, governments=governments)
+        if build.terminal_state is TerminalState.UNRESOLVED:
+            raise ValueError(f"{government.census_government_id}: {build.reason}")
+        if build.quarantine is not None:
+            quarantines.append(build.quarantine)
             continue
-        if government.government_type is GovernmentType.STATE:
-            state = build_state_models(
-                government=government,
-                resolved_division=resolution.division,
-                validation=validation,
-                legislature=openstates_metadata.load_legislature(government.state),
-                legislative_districts=districts,
-                index=canonical,
-                tiger_config=config,
-                geometry_sources=layer_sources,
-                openstates_source=openstates_metadata.source(
-                    retrieved_at=OPENSTATES_RETRIEVED_AT
-                ),
-                website_checks=website_checks,
-            )
-            built = [state.canonical.division, state.canonical.jurisdiction]
-            built += list(state.districts)
-        else:
-            pair = build_canonical_models(
-                government=government,
-                resolved_division=resolution.division,
-                validation=validation,
-                division_relationships=division_relationships,
-                website_checks=website_checks,
-                lea_directory=lea_directory,
-            )
-            built = [pair.division, pair.jurisdiction, *pair.counties]
-        models[government.census_government_id] = built
+        models[government.census_government_id] = build.records
     return models, quarantines
 
 
