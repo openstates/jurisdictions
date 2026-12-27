@@ -1,0 +1,63 @@
+# Official names of state governments.
+#
+# The Government Units Survey names a state government only by the state's
+# name (PARENT_UNIT_NAME "TEXAS"), so it cannot tell "State of" from
+# "Commonwealth of". A state government's Jurisdiction takes its name from
+# this file, cited to a publication of the state itself. The pipeline stops
+# when it builds a state government this file does not list.
+#
+# Fields:
+#   state_fips  the state's FIPS code
+#   name        the state government's official name
+#   source      the state publication that gives the name, as a Source:
+#               source_name, source_type, license, license_url, credit,
+#               source_url, source_description, dataset, release,
+#               publication_date, retrieval_date
+
+states:
+  - state_fips: "21"
+    name: Commonwealth of Kentucky
+    source:
+      source_name: Kentucky General Assembly
+      source_type: human_researched
+      license: unknown
+      source_url: https://apps.legislature.ky.gov/law/constitution/
+      source_description: >-
+        Constitution of Kentucky: "The Commonwealth of Kentucky was admitted
+        into the Union as the fifteenth state in 1792."
+      retrieval_date: 2026-12-26
+
+  - state_fips: "25"
+    name: Commonwealth of Massachusetts
+    source:
+      source_name: Massachusetts Legislature
+      source_type: human_researched
+      license: unknown
+      source_url: https://malegislature.gov/Laws/Constitution
+      source_description: >-
+        Massachusetts Constitution, Part the Second, Frame of Government: the
+        body politic is formed by the name of "THE COMMONWEALTH OF
+        MASSACHUSETTS".
+      retrieval_date: 2026-12-26
+
+  - state_fips: "48"
+    name: State of Texas
+    source:
+      source_name: Texas.gov
+      source_type: human_researched
+      license: unknown
+      source_url: https://www.texas.gov/
+      retrieval_date: 2026-12-26
+
+  - state_fips: "51"
+    name: Commonwealth of Virginia
+    source:
+      source_name: Virginia Law
+      source_type: human_researched
+      license: unknown
+      source_url: https://law.lis.virginia.gov/constitutionfull/
+      source_description: >-
+        Constitution of Virginia, Article II, Section 7: "support the
+        Constitution of the United States, and the Constitution of the
+        Commonwealth of Virginia".
+      retrieval_date: 2026-12-26

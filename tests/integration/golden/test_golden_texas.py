@@ -69,23 +69,17 @@ TEXAS_GOLDEN_FILES = [
     pytest.param(
         TEXAS_GOVERNMENT,
         id="state-government",
-        marks=_expected_failure(
-            "#293: name in survey capitals; #294: url empty but cited"
-        ),
+        marks=_expected_failure("#294: url empty but cited"),
     ),
     pytest.param(
         TRAVIS_GOVERNMENT,
         id="travis-county-government",
-        marks=_expected_failure(
-            "#293: name in survey capitals; #294: url from the survey"
-        ),
+        marks=_expected_failure("#294: url from the survey"),
     ),
     pytest.param(
         AUSTIN_ISD_SCHOOL_SYSTEM,
         id="austin-isd-school-system",
-        marks=_expected_failure(
-            "#293: name in survey capitals; #294: url from the survey"
-        ),
+        marks=_expected_failure("#294: url from the survey"),
     ),
 ]
 

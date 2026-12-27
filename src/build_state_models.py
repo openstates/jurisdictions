@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pydantic import BaseModel, ConfigDict
 
 from src.build_canonical_models import CanonicalModels, build_canonical_models
+from src.jurisdiction_names import StateGovernmentNames
 from src.legislative_districts import (
     LegislativeDistrictMatches,
     build_legislative_district_divisions,
@@ -64,6 +65,7 @@ def build_state_models(
     prior_division: Division | None = None,
     prior_jurisdiction: Jurisdiction | None = None,
     prior_districts: Sequence[Division] = (),
+    state_names: StateGovernmentNames | None = None,
 ) -> StateModels:
     """Build the canonical records for one state government and its legislature.
 
@@ -71,6 +73,8 @@ def build_state_models(
     legislative district records, and ``geometry_sources`` their TIGER
     sources by layer. ``seated`` lists the chambers whose districts elect
     designated seats. The ``prior_*`` records are those already on disk.
+    ``state_names`` gives the state government's name, defaulting to
+    ``config/state_government_names.yaml``.
     """
     if government.government_type is not GovernmentType.STATE:
         raise ValueError(
@@ -89,6 +93,7 @@ def build_state_models(
         organizations=build_legislature_organizations(
             legislature, matches, openstates_source=openstates_source, seated=seated
         ),
+        state_names=state_names,
     )
     if canonical.jurisdiction.ocdid != legislature.jurisdiction_id:
         raise ValueError(

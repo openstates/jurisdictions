@@ -96,10 +96,27 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 
 ## Jurisdictions
 
-- **`name`**: the official legal name, for example "City of Sausalito".
+- **`name`**: the official legal name, for example "City of Sausalito". The
+  Census Government Units listing writes names in capitals without
+  punctuation, so the pipeline builds `name` from it and TIGER/Line:
+  - A state government: its official name in
+    `config/state_government_names.yaml` ("State of Texas", "Commonwealth of
+    Virginia"), cited to a publication of the state. The listing names a
+    state government only by the state's name, and the pipeline stops for a
+    state the file does not list.
+  - A county: its TIGER/Line legal name (`NAMELSAD`), such as "Travis
+    County" for the listing's "COUNTY OF TRAVIS".
+  - A school district: its TIGER/Line name, such as "Austin Independent
+    School District" for "AUSTIN IND SCH DIST 901".
+  - A city, town, village, borough or township: the listing's form of
+    government followed by the TIGER/Line place name, such as "City of
+    Austin" or "Town of Jackson's Gap" for "TOWN OF JACKSONS GAP". When the
+    rest of the listing's name is not the TIGER/Line name, the listing's
+    name in title case.
 - **`display_name`**: the name the government uses for itself.
 - **`other_names`**: abbreviations and variant spellings found in official
-  sources, including the Census Government Units spelling when it differs.
+  sources, including the Census Government Units spelling when it differs
+  from `name` by more than capitals and punctuation ("COUNTY OF TRAVIS").
 - **`valid_from`**: the date the government was established: incorporation,
   formation, or charter ratification. For a charter city, use the date
   voters ratified the current charter.

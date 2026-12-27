@@ -4,6 +4,7 @@ import pytest
 
 from src.build_canonical_models import validate_canonical_models
 from src.build_state_models import build_state_models
+from src.jurisdiction_names import StateGovernmentName, StateGovernmentNames
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import OCDIDValidationResult, OCDIDValidationStatus
@@ -94,8 +95,19 @@ def _arizona_legislature(state: str = "az"):
     )
 
 
+ARIZONA_NAME_SOURCE = source("State of Arizona", "az.gov")
+STATE_NAMES = StateGovernmentNames(
+    states=[
+        StateGovernmentName(
+            state_fips="04", name="State of Arizona", source=ARIZONA_NAME_SOURCE
+        )
+    ]
+)
+
+
 def _build(government=None, az=None):
     return build_state_models(
+        state_names=STATE_NAMES,
         government=government or _government(),
         resolved_division=_state_division(),
         validation=_verified_state(),
@@ -116,6 +128,8 @@ def test_the_state_jurisdiction_holds_its_legislature():
 
     jurisdiction = models.canonical.jurisdiction
     assert jurisdiction.ocdid == AZ_GOVERNMENT
+    assert jurisdiction.name == "State of Arizona"
+    assert jurisdiction.sourcing.sources_for("name") == [ARIZONA_NAME_SOURCE]
     assert [o.name for o in jurisdiction.organizations] == [
         "Arizona State Legislature",
         "Senate",

@@ -98,7 +98,7 @@ no golden counterpart.
 | Division `metadata.population` (Government Units Survey 2024: 7,075 and 228,202) | `EXPECTED_NEW_FIELD` | #215. |
 | Census identifiers cited to the TIGER/Line, FIPS place-by-county, and TIGER county snapshots instead of civicdata.tech | `SOURCE_CORRECTION` | Snapshot sources carry dataset, release, and dates. Their sourcing keys are long (`census_tiger_line_tiger_line_shapefiles_place_attribute_table_excerpt_of_…`): a readability finding. |
 | `jurisdiction_id` cited to the Government Units Survey | `EXPECTED_NEW_FIELD` | |
-| Jurisdiction `name` `CITY OF SAUSALITO` / `CITY OF TACOMA` | `REGRESSION` | Raw Government Units Survey casing. Golden: `Sausalito City Government`, `Tacoma City Government`. |
+| Jurisdiction `name` `CITY OF SAUSALITO` / `CITY OF TACOMA` | `REGRESSION` | Raw Government Units Survey casing. Golden at the time: `Sausalito City Government`, `Tacoma City Government`; both are `City of …` since #293. |
 | Jurisdiction `url` `http://www.ci.sausalito.ca.us/`, `http://www.cityoftacoma.org/` | `REGRESSION` | The survey's website field is out of date; golden values are the current official sites. Austin's survey value `http://www.w.austintexas.gov` is malformed. |
 | Jurisdiction `organizations` empty | `REGRESSION` | `resolve_organizations` returns none yet (plan Phase 11 gate note). |
 | Jurisdiction `metadata.urls` absent | `REGRESSION` | No pipeline source for people and meeting pages. |
@@ -157,19 +157,29 @@ only as recorded in §B and the Decision table above.
 | Golden record | Pipeline | Corrected in the golden file (source) | Comparison |
 | --- | --- | --- | --- |
 | `state:tx` Division | state path (`state_governments`, `build_state_models`) | none | passes |
-| `state:tx/government` Jurisdiction, with the Texas Legislature, Senate, House and the SD 14 / HD 49 Posts (Open States) | state path | `name` `TEXAS` → `State of Texas`; `url` empty but cited → `https://www.texas.gov/` (texas.gov) | xfail #293, #294 |
+| `state:tx/government` Jurisdiction, with the Texas Legislature, Senate, House and the SD 14 / HD 49 Posts (Open States) | state path | `name` `TEXAS` → `State of Texas` (texas.gov; the pipeline writes it since #293); `url` empty but cited → `https://www.texas.gov/` (texas.gov) | xfail #294 |
 | `sldu:14` Division | state path, TIGER SLDU | none | passes |
 | `sldl:49` Division | state path, TIGER SLDL | none | passes |
 | `county:travis` Division | county path | none | passes |
-| `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County`; `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (county site) | xfail #293, #294 |
+| `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County` (TIGER county `NAMELSAD`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (county site) | xfail #294 |
 | `county:travis/school_district:austin_isd` Division | school district path; verified by the roster's `census_geoid` (#300) | `display_name` `austin isd` → `Austin Independent School District` (TIGER UNSD `NAME`); the pipeline writes it since #301 | passes |
-| `…/school_district:austin_isd/school_system` Jurisdiction | school district path | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District`; `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (district site) | xfail #293, #294 |
+| `…/school_district:austin_isd/school_system` Jurisdiction | school district path | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District` (TIGER UNSD `NAME`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (district site) | xfail #294 |
 
 The school district Division and Jurisdiction were first previewed by
 matching the roster's `census_geoid` (4808940) to the TIGER GEOID by hand.
 Since #300 the pipeline makes that match. Since #301 the Division matches its
-golden file; the Jurisdiction differs only on the fields #293 and #294 cover. The Jurisdiction filenames follow the corrected names, so the
-pipeline's paths differ until #293 is fixed.
+golden file. Since #293 the three Texas Jurisdictions, and their file paths,
+match their golden files except for `url` (#294).
+
+### Jurisdiction names (2026-12-26, #293)
+
+The maintainer approved the readable-name rule (`src/jurisdiction_names.py`,
+`docs/modeling_conventions.md`) and these golden changes: the Travis County
+and Austin ISD Jurisdictions cite `name` to TIGER and keep the survey name in
+`other_names`; Sausalito, Tacoma and Seattle are renamed `City of …`; and the
+Marin City Jurisdiction is renamed from `… Governing Board` (the governing
+body is an Organization) to `Marin City Community Services District`, the
+name on the district's own site. Each renamed file's path follows its name.
 
 Not in this set: the Commissioners Court and the Board of Trustees (#295);
 the congressional district, Railroad Commission, Supreme Court and District

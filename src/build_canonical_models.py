@@ -21,6 +21,7 @@ from civic_schemas.shared.relationship import (
 )
 from src.admin_levels import governing_level
 from src.administrative_ordering import in_display_order
+from src.jurisdiction_names import StateGovernmentNames, jurisdiction_name
 from src.models.division import (
     Boundary,
     Division,
@@ -312,11 +313,19 @@ def build_jurisdiction(
     *,
     government: GovernmentRecord,
     division: Division,
+    record: CensusDivisionRecord,
     governed_counties: Sequence[CensusDivisionRecord] = (),
     prior: Jurisdiction | None = None,
     organizations: Sequence[Organization] | None = None,
+    state_names: StateGovernmentNames | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
+
+    ``record`` is the TIGER record ``division`` was built from. The
+    Jurisdiction's ``name`` and ``other_names`` come from
+    ``src.jurisdiction_names.jurisdiction_name``, with ``state_names`` for a
+    state government; ``name`` is cited to the sources it was taken from,
+    and the survey's name kept in ``other_names`` to the government listing.
 
     ``organizations`` are the government's bodies, such as a state's
     legislature, written in display order; when omitted they come from
@@ -347,16 +356,20 @@ def build_jurisdiction(
     jurisdiction_ocdid = jurisdiction_candidate.value
 
     levels = [governing_level(jurisdiction_ocdid)]
+    named = jurisdiction_name(government, record, state_names=state_names)
     sourcing = _cite(
         government.source,
         [
             "administrative_levels",
-            "name",
             "classification",
             "identifiers.census.gus_pid",
             "url",
         ],
     )
+    for source in named.sources:
+        sourcing.add("name", source)
+    if named.other_names:
+        sourcing.add("other_names", government.source)
     if governed_counties:
         if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in levels:
             levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
@@ -376,7 +389,8 @@ def build_jurisdiction(
             if organizations is None
             else in_display_order(organizations)
         ),
-        name=government.name,
+        name=named.name,
+        other_names=named.other_names,
         url=government.website,
         classification=classification,
         identifiers=[
@@ -503,10 +517,13 @@ def build_canonical_models(
     prior_counties: Sequence[Division] = (),
     division_relationships: DivisionRelationships | None = None,
     organizations: Sequence[Organization] | None = None,
+    state_names: StateGovernmentNames | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
-    ``organizations`` are the government's bodies; see ``build_jurisdiction``.
+    ``organizations`` are the government's bodies, and ``state_names`` the
+    state government names, defaulting to the repository's file; see
+    ``build_jurisdiction``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -555,9 +572,11 @@ def build_canonical_models(
     jurisdiction = build_jurisdiction(
         government=government,
         division=division,
+        record=own_record,
         governed_counties=[county.division for county in governed_counties],
         prior=prior_jurisdiction,
         organizations=organizations,
+        state_names=state_names,
     )
     division = governed_by(
         division,

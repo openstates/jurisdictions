@@ -356,7 +356,12 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
         "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
     )
     assert jurisdiction.id == generate_id(jurisdiction.ocdid)
-    assert jurisdiction.name == "CITY OF SAUSALITO"
+    assert jurisdiction.name == "City of Sausalito"
+    assert jurisdiction.other_names == []
+    assert [source.dataset for source in jurisdiction.sourcing.sources_for("name")] == [
+        "Government Units Survey",
+        "TIGER/Line",
+    ]
     assert jurisdiction.classification is ClassificationEnum.GOVERNMENT
     assert jurisdiction.administrative_levels == [AdministrativeLevel.LOCALITY]
     assert jurisdiction.identifiers.get("gus_pid", "census").value == "161205"
@@ -425,6 +430,15 @@ def test_school_government_uses_school_system_jurisdiction_classification() -> N
 
     assert models.jurisdiction.classification is ClassificationEnum.SCHOOL_SYSTEM
     assert models.jurisdiction.ocdid.endswith("/school_system")
+    assert models.jurisdiction.name == "Austin Independent School District"
+    assert models.jurisdiction.other_names == ["AUSTIN IND SCH DIST 901"]
+    assert [
+        source.dataset for source in models.jurisdiction.sourcing.sources_for("name")
+    ] == ["TIGER/Line"]
+    assert [
+        source.dataset
+        for source in models.jurisdiction.sourcing.sources_for("other_names")
+    ] == ["Government Units Survey"]
 
 
 def test_phase9_validation_round_trips_without_network(

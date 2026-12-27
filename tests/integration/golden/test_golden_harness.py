@@ -199,11 +199,11 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
         "ANC 1A Government",
         "Austin Independent School District",
         "City of Austin",
-        "Marin City Community Services District Governing Board",
-        "Sausalito City Government",
-        "Seattle City Government",
+        "City of Sausalito",
+        "City of Seattle",
+        "City of Tacoma",
+        "Marin City Community Services District",
         "State of Texas",
-        "Tacoma City Government",
         "Travis County",
     ]
 
