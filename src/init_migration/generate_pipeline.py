@@ -25,6 +25,7 @@ from src.init_migration.generate_recursive import ensure_ancestor_stubs
 from src.init_migration.jurisdiction_seed import (
     derive_jurisdiction_ocdid,
     infer_jurisdiction_seed,
+    state_legislature_ocdid,
 )
 from src.init_migration.pipeline_models import (
     GeneratorReq,
@@ -63,6 +64,66 @@ def _similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(
         None, " ".join(sorted(a.split())), " ".join(sorted(b.split()))
     ).ratio()
+
+
+_LEGISLATIVE_DISTRICT_LABELS = {
+    "sldl": "State House District",
+    "sldu": "State Senate District",
+    "cd": "Congressional District",
+}
+
+
+def _district_number_label(value: str) -> str:
+    """Show ``010`` as ``10`` and ``at-large`` as ``At-Large``."""
+    text = str(value).strip()
+    if text.isdigit():
+        return str(int(text))
+    return text.replace("_", " ").title()
+
+
+def _state_name_for_parsed(parsed: dict) -> str:
+    code = (
+        parsed.get("state") or parsed.get("district") or parsed.get("territory") or ""
+    ).upper()
+    from src.utils.state_lookup import load_state_code_lookup
+
+    for item in load_state_code_lookup():
+        abbr = (item.get("stateusps") or item.get("stusps") or "").upper()
+        if abbr == code and item.get("name"):
+            return str(item["name"]).strip()
+    return code.title() or "Unknown"
+
+
+def legislative_district_display_name(ocdid: str) -> str | None:
+    """Name an sldl, sldu, or cd division from its OCD ID.
+
+    These ids have no validation row of their own. Returning None means the
+    caller should keep using the validation lookup.
+    """
+    parsed = ocdid_parser(ocdid)
+    kind = next(
+        (key for key in _LEGISLATIVE_DISTRICT_LABELS if parsed.get(key)), None
+    )
+    if kind is None:
+        return None
+    return (
+        f"{_state_name_for_parsed(parsed)} "
+        f"{_LEGISLATIVE_DISTRICT_LABELS[kind]} "
+        f"{_district_number_label(parsed[kind])}"
+    )
+
+
+def apply_legislative_district_identity(division: Division) -> None:
+    """Keep a legislative district from inheriting the state's census identity.
+
+    Census GEOIDs for SLDL/SLDU are not wired up yet. Leaving the state's
+    geoid, statefp, and name on the district is worse than omitting them.
+    """
+    name = legislative_district_display_name(division.ocdid)
+    if name is None:
+        return
+    division.display_name = name
+    division.government_identifiers = []
 
 
 def _ocdid_slug_to_name(slug: str) -> str:
@@ -254,6 +315,16 @@ class GeneratePipeline:
             # Parse the OCDid. The deepest segment present decides which Census
             # layer the record has to come from, and which name to match on.
             parsed = ocdid_parser(ocdid)  # Returns dict
+            # sldl/sldu/cd have no validation rows. Falling through matches the
+            # state row and copies the state's name, GEOID, and statefp.
+            district_name = legislative_district_display_name(ocdid)
+            if district_name:
+                logger.info(
+                    f"No census row for legislative district {ocdid}; "
+                    f"using {district_name!r}"
+                )
+                return pl.DataFrame({"NAMELSAD": [district_name]})
+
             state = parsed.get("state")
             place = parsed.get("place")
             county = parsed.get("county")
@@ -418,6 +489,69 @@ class GeneratePipeline:
             )
         return df
 
+    def _state_display_name(self, ocdid: str) -> str:
+        """Full state name for a division OCD ID, from the state code lookup."""
+        parsed = ocdid_parser(ocdid)
+        code = (
+            parsed.get("state")
+            or parsed.get("district")
+            or parsed.get("territory")
+            or ""
+        ).upper()
+        from src.utils.state_lookup import load_state_code_lookup
+
+        for item in load_state_code_lookup():
+            abbr = (item.get("stateusps") or item.get("stusps") or "").upper()
+            if abbr == code and item.get("name"):
+                return str(item["name"]).strip()
+        return code.title() or "Unknown"
+
+    def _ensure_state_legislature(self, division: Division) -> str | None:
+        """Write the one legislature Jurisdiction for this division's state.
+
+        The jurisdiction hangs off the state division
+        (``ocd-jurisdiction/country:us/state:wy/legislature``), not off an
+        ``sldl``, ``sldu``, or ``cd`` division. Congressional districts and
+        local divisions ensure nothing. An existing legislature, on disk or
+        already recorded in this run, is left as it is.
+        """
+        jur_ocdid = state_legislature_ocdid(division.ocdid)
+        if not jur_ocdid or self.jurisdiction_exists(jur_ocdid):
+            return None
+
+        state_division_ocdid = jur_ocdid.replace(
+            "ocd-jurisdiction/", "ocd-division/", 1
+        ).rsplit("/", 1)[0]
+        if division.ocdid == state_division_ocdid:
+            source_division = division
+        else:
+            source_division = Division(
+                ocdid=state_division_ocdid,
+                country="us",
+                display_name=self._state_display_name(division.ocdid),
+                jurisdiction_id=jur_ocdid,
+            )
+
+        jur_gen = JurGenerator(
+            self.req,
+            division=source_division,
+            output_root=self.jurisdiction_output_dir,
+        )
+        created = jur_gen.generate_jurisdiction(
+            division=source_division,
+            uuid=self.uuid,
+            classification="legislature",
+        )
+        if created is None:
+            return None
+        path = str(
+            jur_gen.dump_jurisdiction(output_dir=self.jurisdiction_output_dir)
+        )
+        self.created_jurisdictions.add(jur_ocdid)
+        if jur_gen.existing_path is None:
+            logger.info(f"State legislature ensured: {jur_ocdid}")
+        return path
+
     def jurisdiction_exists(self, jurisdiction_ocdid: str) -> bool:
         """Check if a Jurisdiction with this ocd_id has already been created.
 
@@ -506,6 +640,8 @@ class GeneratePipeline:
             self.division = div_gen.generate_division(
                 val_rec=matched_row, uuid=self.uuid
             )
+            if self.division is not None:
+                apply_legislative_district_identity(self.division)
             if self.division:
                 response.division_path = str(
                     div_gen.dump_division(output_dir=self.division_output_dir)
@@ -550,6 +686,10 @@ class GeneratePipeline:
                     logger.info(
                         f"No jurisdiction created for {self.division.ocdid}: {seed.reason}"
                     )
+
+                legislature_path = self._ensure_state_legislature(self.division)
+                if response.jurisdiction_path is None and legislature_path:
+                    response.jurisdiction_path = legislature_path
 
             response.status = GeneratorStatus(status=Status.SUCCESS)
 

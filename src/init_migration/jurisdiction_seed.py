@@ -7,7 +7,8 @@ should be created for a given Division, and what classification it should have.
 Decision tree (in priority order):
   1. Exact override always wins
   2. Statistical LSADs → no jurisdiction
-  3. Legislative district types → legislature jurisdiction
+  3. Legislative district types → no jurisdiction on the district
+     (sldl/sldu ensure one legislature on the state division; cd ensures none)
   4. School district types → school_system jurisdiction
   5. Known non-governing types → no jurisdiction
   6. General government types (place, county, anc, etc.) → government jurisdiction
@@ -254,6 +255,45 @@ def derive_jurisdiction_ocdid(
     return f"ocd-jurisdiction/{division_part}/{classification}"
 
 
+def _area_division_ocdid(parsed: dict) -> str | None:
+    """The state, district, or territory division that contains ``parsed``."""
+    country = parsed.get("country") or "us"
+    for key in ("state", "district", "territory"):
+        value = parsed.get(key)
+        if value:
+            return f"ocd-division/country:{country}/{key}:{value}"
+    return None
+
+
+def state_legislature_ocdid(division_ocdid: str) -> str | None:
+    """OCD ID of the one state legislature this division should ensure.
+
+    A state has one legislature, attached to the state division
+    (``ocd-jurisdiction/country:us/state:wy/legislature``). House and senate
+    districts (``sldl``, ``sldu``) are divisions that legislature represents,
+    so they ensure that same id. Congressional districts are represented in
+    the U.S. Congress and ensure nothing.
+    """
+    parsed = ocdid_parser(division_ocdid)
+    if parsed.get("cd"):
+        return None
+    area_ocdid = _area_division_ocdid(parsed)
+    if area_ocdid is None:
+        return None
+    if parsed.get("sldl") or parsed.get("sldu"):
+        return derive_jurisdiction_ocdid(
+            area_ocdid, ClassificationEnum.LEGISLATURE.value
+        )
+    extra = [
+        key
+        for key in parsed
+        if key not in {"base", "country", "state", "district", "territory"}
+    ]
+    if extra:
+        return None
+    return derive_jurisdiction_ocdid(area_ocdid, ClassificationEnum.LEGISLATURE.value)
+
+
 def infer_jurisdiction_seed(
     ocdid: str,
     lsad_code: str | None = None,
@@ -310,13 +350,13 @@ def infer_jurisdiction_seed(
     # TODO: Need to handle parent entities
     division_type = _extract_primary_division_type(parsed)
 
-    # 3. Legislative district.
+    # 3. Legislative districts are not jurisdictions of their own.
+    # sldl/sldu ensure one legislature on the state division
+    # (state_legislature_ocdid). Congressional districts produce none.
     if division_type in LEGISLATIVE_TYPES:
         return JurisdictionSeed(
-            has_jurisdiction=True,
-            classification=ClassificationEnum.LEGISLATURE.value,
-            jurisdiction_type_suffix=ClassificationEnum.LEGISLATURE.value,
-            reason="legislative district",
+            has_jurisdiction=False,
+            reason="legislative district is not its own jurisdiction",
         )
 
     # 4. School district.

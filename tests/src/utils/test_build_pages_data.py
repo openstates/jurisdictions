@@ -93,7 +93,7 @@ def test_build_writes_one_file_per_table_and_a_manifest_counted_from_files(tmp_p
         assert entry["file"] == f"{name}.parquet"
         file_rows = duckdb.sql(
             f"SELECT COUNT(*) FROM read_parquet('{out / entry['file']}')"
-        ).fetchone()[0]
+        ).fetchall()[0][0]
         assert entry["rows"] == file_rows
         assert entry["bytes"] == (out / entry["file"]).stat().st_size
     assert tables["master_ocdids"]["rows"] == 4
