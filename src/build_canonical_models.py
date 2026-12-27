@@ -223,6 +223,8 @@ def build_division(
     geometry = Geometry(
         valid_from=series_asof(release) if release else None,
         boundary=Boundary(),
+        land_area_m2=division.land_area_m2,
+        water_area_m2=division.water_area_m2,
         url=division.geometry_url,
     )
 

@@ -10,6 +10,8 @@ geometries:
   boundary:
     centroid: null
     extent: null
+  land_area_m2: 1347160151
+  water_area_m2: 797807338
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=GEOID%3D%2706041%27&outFields=*&outSR=4326&f=geojson
 valid_from: null
 valid_to: null

@@ -678,7 +678,7 @@ legislative districts in the rework pipeline; #249 and #250 are the legacy
 bugs it replaces. The golden harness does not load the corrections file,
 so no golden file changes.
 
-#273 is implemented on the branch (2026-12-25), not yet pushed:
+#273 is implemented on the branch (2026-12-25):
 `build_state_models` builds the state Jurisdiction holding its legislature
 (chambers under it, a Post per seat) and a Division per paired district
 (`equals` between coterminous districts; Nebraska's `sldl` ids as aliases;
@@ -723,6 +723,14 @@ not yet record GNIS ids (`usgs` / `gnis`), which TIGER/Line carries as the
 consolidated cities. #286 records them, as 8-digit zero-padded text as
 TIGER/Line publishes them (maintainer decision, 2026-12-26), and joins this gate, since it adds
 an identifier to golden Divisions. #213 is closed (2026-12-26).
+
+#276 is implemented (2026-12-26): `Geometry` has `land_area_m2` and
+`water_area_m2` (whole square meters, optional in the package and in
+pipeline output), filled from TIGER/Line `ALAND` / `AWATER` and covered by
+the `geometries` citation. Each geometry part carries its own area; no
+total is stored. The maintainer approved adding the values to the golden
+Divisions: the eight with TIGER geometries take their TIGER/Line 2025
+values, and the three DC geometries from DCGIS are null.
 
 ## Phase 12 — CI
 

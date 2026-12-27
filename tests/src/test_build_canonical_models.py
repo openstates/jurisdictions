@@ -215,6 +215,24 @@ def test_build_division_without_counties_lists_no_county_identifiers() -> None:
     assert division.sourcing.sources_for("identifiers.census.countyfp") == []
 
 
+def test_build_division_puts_the_land_and_water_area_on_its_geometry() -> None:
+    division = build_division(
+        division=_division(land_area_m2=4568670, water_area_m2=1279706),
+        validation=_verified(),
+    )
+
+    [geometry] = division.geometries
+    assert (geometry.land_area_m2, geometry.water_area_m2) == (4568670, 1279706)
+    assert division.sourcing.sources_for("geometries")[0].dataset == "TIGER/Line"
+
+
+def test_build_division_leaves_area_unset_when_census_gives_none() -> None:
+    division = build_division(division=_division(), validation=_verified())
+
+    [geometry] = division.geometries
+    assert (geometry.land_area_m2, geometry.water_area_m2) == (None, None)
+
+
 def test_build_division_leaves_geometry_undated_without_release() -> None:
     source = _source(dataset="TIGER/Line").model_copy(
         update={"release": None}

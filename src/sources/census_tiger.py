@@ -283,6 +283,8 @@ class TigerRecord:
     classfp: str | None = None
     funcstat: str | None = None
     mtfcc: str | None = None
+    aland: int | None = None
+    awater: int | None = None
     attributes: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -316,6 +318,8 @@ NAMED_COLUMNS = frozenset(
         "CLASSFP",
         "FUNCSTAT",
         "MTFCC",
+        "ALAND",
+        "AWATER",
         *LEA_COLUMNS,
     }
 )
@@ -330,6 +334,12 @@ def _code(
         problems.append(f"{column} is malformed: {value!r}")
         return None
     return value
+
+
+def _area(cells: Mapping[str, str], column: str, problems: list[str]) -> int | None:
+    """A whole number of square meters (ALAND, AWATER), or None when blank."""
+    value = _code(cells.get(column, ""), _DIGITS, column, problems)
+    return int(value) if value is not None else None
 
 
 def _legislative_district_name(
@@ -386,6 +396,8 @@ def parse_row(
     for column in LEA_COLUMNS:
         if cells.get(column):
             lea = _code(cells[column], _FIVE_DIGITS, column, problems)
+    aland = _area(cells, "ALAND", problems)
+    awater = _area(cells, "AWATER", problems)
     if problems:
         return TigerRowError(
             file=file, line=line, geoid=geoid, reason="; ".join(problems)
@@ -407,6 +419,8 @@ def parse_row(
         classfp=cells.get("CLASSFP") or None,
         funcstat=cells.get("FUNCSTAT") or None,
         mtfcc=cells.get("MTFCC") or None,
+        aland=aland,
+        awater=awater,
         attributes={k: v for k, v in cells.items() if k not in NAMED_COLUMNS},
     )
 

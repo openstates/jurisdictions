@@ -1,5 +1,7 @@
 """Tests for pairing Open States legislative districts with Census districts."""
 
+from dataclasses import replace
+
 import pytest
 
 from civic_schemas.shared.relationship import RelationshipType, TargetModel
@@ -253,6 +255,19 @@ def test_each_paired_district_is_a_division_governed_by_the_state():
     assert house.sourcing.sources_for("geometries") == [TIGER_SOURCES[LOWER]]
     geoids = [i.value for i in house.identifiers if i.id_type == "geoid"]
     assert geoids == ["04001"]
+
+
+def test_a_district_geometry_carries_the_tiger_land_and_water_area():
+    legislature = _legislature(
+        "az", _chamber("upper", _district("1", f"{AZ}/sldu:1"))
+    )
+    census = [replace(_census(UPPER, "04", "001", "1"), aland=2500000, awater=1200)]
+    index = _index((f"{AZ}/sldu:1", ""))
+
+    _, (senate,) = _build(legislature, census, index)
+
+    [geometry] = senate.geometries
+    assert (geometry.land_area_m2, geometry.water_area_m2) == (2500000, 1200)
 
 
 def test_coterminous_districts_equal_each_other():

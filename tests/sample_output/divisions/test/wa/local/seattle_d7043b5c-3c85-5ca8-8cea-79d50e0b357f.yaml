@@ -10,6 +10,8 @@ geometries:
   boundary:
     centroid: null
     extent: null
+  land_area_m2: 217623548
+  water_area_m2: 150342251
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D%275363000%27&outFields=*&outSR=4326&f=geojson
 valid_from: null
 valid_to: null

@@ -92,7 +92,8 @@ class DivisionMetadata(Metadata):
 class Geometry(ValidityWindow):
     """A provider-neutral reference to a boundary geometry.
 
-    Several geometries on one Division are parts of its boundary.
+    Several geometries on one Division are parts of its boundary, each with
+    its own land and water area; the Division's area is their sum.
     Provenance is cited in the Division's sourcing under ``geometries``.
     Its validity window is when this boundary was in effect: ``valid_to`` is
     None for a current boundary.
@@ -100,6 +101,16 @@ class Geometry(ValidityWindow):
 
     boundary: Boundary = Field(
         ..., description="The centroid and extent of the geometry."
+    )
+    land_area_m2: int | None = Field(
+        default=None,
+        ge=0,
+        description="Land area of this geometry in square meters, e.g. Census ALAND. None when not published.",
+    )
+    water_area_m2: int | None = Field(
+        default=None,
+        ge=0,
+        description="Water area of this geometry in square meters, e.g. Census AWATER. None when not published.",
     )
     url: LongWebUrl | None = Field(
         default=None,

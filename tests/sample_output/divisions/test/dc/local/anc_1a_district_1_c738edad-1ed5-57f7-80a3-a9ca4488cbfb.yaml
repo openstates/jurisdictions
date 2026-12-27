@@ -10,6 +10,8 @@ geometries:
   boundary:
     centroid: null
     extent: null
+  land_area_m2: null
+  water_area_m2: null
   url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/54/query?where=ANC_ID=%271A%27&outFields=*&f=geojson
 valid_from: '2023-01-01T00:00:00Z'
 valid_to: null

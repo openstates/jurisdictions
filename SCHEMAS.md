@@ -253,8 +253,11 @@ Renaming a record moves its file; its id stays the same.
 - [FAQ: What is a division?](FAQ.md#what-is-a-division)
 - [FAQ: Division vs Jurisdiction](FAQ.md#what-is-the-difference-between-a-jurisdiction-and-a-division)
 
-Each `Geometry` carries a `boundary` (centroid and extent), an optional
-retrieval `url`, and a `valid_from`/`valid_to` window.
+Each `Geometry` carries a `boundary` (centroid and extent), its
+`land_area_m2` and `water_area_m2` in square meters, an optional retrieval
+`url`, and a `valid_from`/`valid_to` window. The pipeline fills the areas
+from the Census TIGER/Line `ALAND` and `AWATER` of the boundary it cites;
+a geometry from another provider leaves them null.
 
 The containing Division is not stored. `Division.parent_ocdid` derives it
 from the ocdid. `relationships` records only what the OCD ID cannot express,

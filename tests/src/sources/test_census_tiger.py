@@ -340,6 +340,9 @@ class TestFixtures:
         )
         assert sausalito.geoidfq == "1600000US0670364"
         assert sausalito.attributes["PLACENS"] == "02411834"
+        assert (sausalito.aland, sausalito.awater) == (4568670, 1279706)
+        assert "ALAND" not in sausalito.attributes
+        assert "AWATER" not in sausalito.attributes
         assert geometry_url(config, sausalito) == SAUSALITO_URL
         marin_city = records["0645820"]
         assert place_layer_key(marin_city) == "census_designated_place"
@@ -379,6 +382,7 @@ class TestFixtures:
         assert seattle.lea == "07710"
         assert seattle.name == "Seattle Public Schools"
         assert seattle.attributes["LOGRADE"] == "PK"
+        assert seattle.aland is not None and seattle.awater is not None
         assert geometry_url(config, seattle).endswith(
             "School/MapServer/0/query?where=GEOID%3D'5307710'&outFields=*&outSR=4326&f=geojson"
         )
@@ -428,6 +432,17 @@ class TestRowValidation:
         assert isinstance(record, TigerRecord)
         assert record.countyfp is None and record.lea is None
 
+    def test_area_is_read_as_whole_square_meters(self, config):
+        record = parse_row(
+            dict(self.ROW, ALAND="4568670", AWATER="0"), config.layer("place"), "f", 2
+        )
+        assert isinstance(record, TigerRecord)
+        assert (record.aland, record.awater) == (4568670, 0)
+
+    def test_area_is_none_when_not_published(self, config):
+        record = parse_row(self.ROW, config.layer("place"), "f", 2)
+        assert (record.aland, record.awater) == (None, None)
+
     @pytest.mark.parametrize(
         "column, value, fragment",
         [
@@ -437,6 +452,9 @@ class TestRowValidation:
             ("NAME", "", "NAME is empty"),
             ("STATEFP", "6", "STATEFP"),
             ("PLACEFP", "7036", "PLACEFP"),
+            ("ALAND", "12.5", "ALAND is malformed"),
+            ("ALAND", "-4", "ALAND is malformed"),
+            ("AWATER", "n/a", "AWATER is malformed"),
         ],
     )
     def test_malformed(self, config, column, value, fragment):
