@@ -6,7 +6,7 @@ It includes YAML files with metadata for every government entity in the United S
 
 [Open States](https://github.com/openstates) is a long-standing open-source project that provides state representative and legislative data for all U.S. state legislatures. We are working to extend that to counties, county subdivisions, municipalities, territories, school districts, and special districts. 
 
-Our data is derived from Census Data and mapped to [Open Civic Data](https://github.com/opencivicdata/ocd-division-ids/tree/master/identifiers/country-us) Division identifiers (another long-standing open-source project).  
+Our data is derived from Census Data and mapped to [Open Civic Data](https://github.com/opencivicdata/ocd-division-ids/tree/master/identifiers/country-us) Division identifiers (another long-standing open-source project). [docs/upstream_sources.md](docs/upstream_sources.md) lists each upstream dataset and explains how new releases are detected.
 
 The OpenStates/Jurisdictions YAML files are intended for use by application builders. View sample files for [divisions](https://github.com/openstates/jurisdictions/tree/main/divisions/examples) and [jurisdictions](https://github.com/openstates/jurisdictions/tree/main/jurisdictions/examples).
 
@@ -21,7 +21,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 | Purpose | Start Here |
 |---------|-----------|
 | 🚀 **Getting Started** | [Quickstart](#quickstart-new-contributor) • [Requirements](#requirements) • [Installation](#installation) |
-| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Data Models](MODELS.md) • [Model Relationships](docs/data_model_relationships.md) |
+| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Data Models](MODELS.md) • [Model Relationships](docs/data_model_relationships.md) • [Upstream Sources](docs/upstream_sources.md) |
 | 🤝 **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) • [Ways to Contribute](#ways-to-contribute) • [Making Code Changes](#making-code-changes) |
 | 🔧 **Advanced Topics** | [Using DuckDB](#using-duckdb) • [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
 
