@@ -646,6 +646,14 @@ Classify all changes: `STRUCTURAL`, `SOURCE_CORRECTION`, `BUG_FIX`,
 `TEMPORAL_UPDATE`, `IDENTIFIER_MIGRATION`, `EXPECTED_NEW_FIELD`,
 `REGRESSION`. Zero unexplained material differences.
 
+Done 2026-12-26: `docs/rework/sample_output_diff.md`. main → branch has
+no unexplained difference. The pipeline renders only Sausalito, Tacoma,
+and DC from the controlled fixtures; against the golden files it shows
+seven `REGRESSION`s or decisions (place display name, `sldust`/`sldlst`,
+Jurisdiction name and URL from the Government Units Survey, organizations,
+`metadata.urls`, filename slug). They are maintainer decisions before Task
+11.3.
+
 ### Task 11.2 — Verify changed facts
 Use authoritative source per field. 100% factual changes verified.
 
