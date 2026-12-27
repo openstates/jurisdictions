@@ -17,6 +17,7 @@ TACOMA_GOV = "ocd-jurisdiction/country:us/state:wa/place:tacoma/government"
 
 def _source(**overrides) -> dict:
     return {
+        "slug": "sausalito_official_site",
         "source_name": "City of Sausalito",
         "source_type": "human_researched",
         "license": "unknown",
@@ -91,6 +92,7 @@ def test_load_reads_a_file(tmp_path: Path) -> None:
         f"  - jurisdiction: {AUSTIN_GOV}\n"
         "    url: https://www.austintexas.gov/\n"
         "    source:\n"
+        "      slug: austin_official_site\n"
         "      source_name: City of Austin\n"
         "      source_type: human_researched\n"
         "      license: unknown\n"

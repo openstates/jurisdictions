@@ -233,6 +233,7 @@ class DivGenerator:
                 self.existing_path = None
 
             civicdata_source = Source(
+                slug="civicdata_tech",
                 source_name="civicdata.tech",
                 source_url="https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/",
                 dataset="civicdata.tech validation spreadsheet",
@@ -330,6 +331,7 @@ class DivGenerator:
             place = parsed.get("place", "")
 
             stub_source = Source(
+                slug="ocd_division_ids",
                 source_name="ocdid_ingest",
                 source_url="https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv",
                 dataset="ocd-division-ids/identifiers/country-us.csv",

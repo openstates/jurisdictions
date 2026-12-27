@@ -13,6 +13,7 @@ def _entry(**overrides) -> dict:
         "canonical": DAVIDSON,
         "reason": "Open Civic Data advises the county ID for the government.",
         "source": {
+            "slug": "ocd_census_whitelist",
             "source_name": "Open Civic Data",
             "source_type": "human_researched",
             "license": "CC0-1.0",

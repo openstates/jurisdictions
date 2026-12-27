@@ -8,6 +8,7 @@ SEATTLE_GOV = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 TACOMA_GOV = "ocd-jurisdiction/country:us/state:wa/place:tacoma/government"
 
 CHARTER = {
+    "slug": "tacoma_city_charter",
     "source_name": "Tacoma City Charter",
     "source_type": "human_researched",
     "license": "public-domain",
@@ -15,6 +16,7 @@ CHARTER = {
     "retrieval_date": "2026-12-26",
 }
 COUNCIL_PAGE = {
+    "slug": "tacoma_city_council",
     "source_name": "Tacoma Council",
     "source_type": "human_researched",
     "license": "unknown",
@@ -59,9 +61,9 @@ def test_a_listed_body_becomes_an_organization() -> None:
 def test_every_field_is_cited_to_every_source_of_the_entry() -> None:
     [council] = resolve_organizations(TACOMA_GOV, governing_bodies=_bodies(_tacoma()))
 
-    assert sorted(council.sourcing.sources) == ["tacoma_city_charter", "tacoma_council"]
+    assert sorted(council.sourcing.sources) == ["tacoma_city_charter", "tacoma_city_council"]
     assert council.sourcing.fields == {
-        path: ["tacoma_city_charter", "tacoma_council"]
+        path: ["tacoma_city_charter", "tacoma_city_council"]
         for path in ("name", "classification", "jurisdiction_id", "total_seats", "term_rules")
     }
 

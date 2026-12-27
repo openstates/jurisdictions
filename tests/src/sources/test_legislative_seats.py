@@ -10,6 +10,7 @@ from src.sources.legislative_seats import (
 )
 
 SOURCE = {
+    "slug": "idaho_code_34_614a",
     "source_name": "Idaho Legislature",
     "source_type": "human_researched",
     "license": "public-domain",

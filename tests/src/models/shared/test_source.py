@@ -5,6 +5,7 @@ from civic_schemas.shared import source
 from src.models.shared.source import Source, Sourcing
 
 CENSUS = {
+    "slug": "census",
     "source_name": "census",
     "source_type": "human_researched",
     "source_url": "https://www.census.gov/",
@@ -48,6 +49,24 @@ def test_pipeline_source_requires_a_url_and_type(field) -> None:
     del values[field]
     with pytest.raises(ValidationError, match=field):
         Source.model_validate(values)
+
+
+def test_pipeline_source_requires_a_slug() -> None:
+    values = {key: value for key, value in CENSUS.items() if key != "slug"}
+    with pytest.raises(ValidationError, match="slug"):
+        Source.model_validate(values)
+
+
+def test_pipeline_source_slug_is_lowercase_words_joined_by_underscores() -> None:
+    with pytest.raises(ValidationError, match="slug"):
+        Source.model_validate({**CENSUS, "slug": "Census Bureau"})
+
+
+def test_pipeline_sourcing_keys_each_source_by_its_slug() -> None:
+    with pytest.raises(ValidationError, match="stored under key"):
+        Sourcing.model_validate(
+            {"sources": {"other": CENSUS}, "fields": {"name": ["other"]}}
+        )
 
 
 def test_pipeline_source_requires_a_license() -> None:

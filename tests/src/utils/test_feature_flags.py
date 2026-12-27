@@ -35,6 +35,7 @@ def _sourcing() -> Sourcing:
     sourcing.add(
         "name",
         Source(
+            slug="census_gus_2026",
             source_name="U.S. Census Bureau",
             source_type=SourceType.SCRAPED,
             license="public-domain",

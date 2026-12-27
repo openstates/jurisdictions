@@ -12,9 +12,10 @@
 #   chamber  upper, lower, or unicameral
 #   seats    the seat designations, in order
 #   reason   what the source says
-#   source   the source, as a Source: source_name, source_type, license,
-#            license_url, credit, source_url, source_description, dataset,
-#            release, publication_date, retrieval_date
+#   source   the source, as a Source: slug, source_name, source_type,
+#            license, license_url, credit, source_url, source_description,
+#            dataset, release, publication_date, retrieval_date. The slug
+#            keys the source in a record's sourcing.
 
 seated_districts:
   - state: id
@@ -25,6 +26,7 @@ seated_districts:
       state designates each district's seats Position A and Position B, and
       each position is placed separately on the ballot.
     source:
+      slug: idaho_code_34_614a
       source_name: Idaho Legislature
       source_type: human_researched
       license: public-domain

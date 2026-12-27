@@ -15,8 +15,9 @@ from src.normalize_government import GovernmentRecord, GovernmentType
 from src.resolve_government import CensusDivisionRecord
 
 
-def _source(dataset: str) -> Source:
+def _source(dataset: str, slug: str) -> Source:
     return Source(
+        slug=slug,
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",
@@ -27,9 +28,10 @@ def _source(dataset: str) -> Source:
     )
 
 
-SURVEY = _source("Government Units Survey")
-TIGER = _source("TIGER/Line")
+SURVEY = _source("Government Units Survey", "census_gus_2026")
+TIGER = _source("TIGER/Line", "census_tiger_2026")
 TEXAS_GOV = Source(
+    slug="texas_gov",
     source_name="Texas.gov",
     source_type=SourceType.HUMAN,
     license="unknown",

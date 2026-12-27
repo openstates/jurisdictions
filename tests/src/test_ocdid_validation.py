@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -222,6 +223,7 @@ def test_a_canonical_id_carries_its_local_aliases():
             "canonical": "ocd-division/country:us/state:tn/county:davidson",
             "reason": "Open Civic Data advises the county ID for the government.",
             "source": {
+                "slug": "ocd_census_whitelist",
                 "source_name": "Open Civic Data",
                 "source_type": "human_researched",
                 "license": "CC0-1.0",
@@ -392,6 +394,7 @@ def _source(
     release: str,
 ) -> Source:
     return Source(
+        slug="_".join(re.findall(r"[a-z0-9]+", f"census {dataset} {release}".lower())),
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",

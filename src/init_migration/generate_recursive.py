@@ -123,6 +123,7 @@ def _write_stub_division(
     """Write a placeholder Division YAML and return the file path."""
     jur_part = ancestor.raw_ocdid.replace("ocd-division/", "")
     stub_source = Source(
+        slug="ocd_division_ids",
         source_name="ocdid_recursive_stub",
         source_url=_OCD_REPO_URL,
         source_type=SourceType.SCRAPED,
@@ -208,6 +209,7 @@ def _write_stub_jurisdiction(
     jur_ocdid = f"ocd-jurisdiction/{div_part}/government"
 
     jur_source = Source(
+        slug="ocd_division_ids",
         source_name="ocdid_recursive_stub",
         source_url=_OCD_REPO_URL,
         source_type=SourceType.HUMAN,

@@ -67,6 +67,7 @@ logger = getLogger(__name__)
 
 SOURCE = "ocd_master"
 SOURCE_NAME = "Open Civic Data"
+SLUG = "ocd_division_ids"
 DATASET_MASTER = "ocd-division-ids/identifiers/country-us.csv"
 DATASET_LOCAL = "ocd-division-ids/identifiers/country-us/state-{state}-local_gov.csv"
 DEFAULT_RELEASE = "master"
@@ -628,6 +629,7 @@ class OCDMasterIndex:
         """Provenance for values taken from this roster."""
         return source_from_snapshot(
             self.metadata,
+            slug=SLUG,
             source_type=source_type,
             source_description=source_description,
         )

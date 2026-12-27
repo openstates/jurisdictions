@@ -359,12 +359,20 @@ async def check_websites(
     return WebsiteChecks.from_checks(checks)
 
 
+def website_slug(host: str) -> str:
+    """A website source's slug: its host without ``www.``, e.g. ``traviscountytx_gov``."""
+    words = re.split(r"[^a-z0-9]+", host.lower().removeprefix("www."))
+    return "_".join(word for word in words if word)
+
+
 def website_source(check: WebsiteCheck) -> Source:
     """The citation for a website that loaded: its final address, read at the check time."""
     if not check.loads or check.final_url is None:
         raise ValueError(f"{check.requested_url} did not load; it has no source")
+    host = urlsplit(check.final_url).hostname or check.final_url
     return Source(
-        source_name=urlsplit(check.final_url).hostname or check.final_url,
+        slug=website_slug(host),
+        source_name=host,
         source_type=SourceType.SCRAPED,
         source_url=check.final_url,
         source_description=f"Requested {check.requested_url}; it loaded at this address.",

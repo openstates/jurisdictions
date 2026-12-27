@@ -153,6 +153,7 @@ def test_the_fixture_lists_texas_and_the_district_each_cited_to_its_page() -> No
     assert texas.website == "https://www.texas.gov/"
     source = websites.source_for(texas)
     assert str(source.source_url) == "https://www.usa.gov/states/texas"
+    assert source.slug == "usagov_state_directory"
     assert source.source_name == "USA.gov"
     assert source.source_type == SourceType.SCRAPED
     assert source.license == "public-domain"

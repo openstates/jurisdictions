@@ -12,9 +12,12 @@
 #                 another kind
 #     url         the page's address
 #     source      the source that shows what the page is, as a Source:
-#                 source_name, source_type, license, license_url, credit,
-#                 source_url, source_description, dataset, release,
-#                 publication_date, retrieval_date (required)
+#                 slug, source_name, source_type, license, license_url,
+#                 credit, source_url, source_description, dataset, release,
+#                 publication_date, retrieval_date (required). The slug keys
+#                 the source in a record's sourcing; a source listed in
+#                 several config files with the same fields keeps the same
+#                 slug.
 
 jurisdiction_urls:
   - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
@@ -22,6 +25,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.sausalito.gov/government/city_council/index.php
         source:
+          slug: sausalito_city_council
           source_name: Sausalito City Council
           source_type: human_researched
           license: unknown
@@ -30,6 +34,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
         source:
+          slug: sausalito_city_council_meetings
           source_name: Sausalito City Council Meetings and Agendas
           source_type: human_researched
           license: unknown
@@ -41,6 +46,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://tacoma.gov/government/departments/city-council/
         source:
+          slug: tacoma_city_council
           source_name: Tacoma Council
           source_type: human_researched
           license: unknown
@@ -49,6 +55,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://cityoftacoma.legistar.com/Calendar.aspx
         source:
+          slug: tacoma_legistar_calendar
           source_name: City of Tacoma Legistar
           source_type: human_researched
           license: unknown
@@ -60,6 +67,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.austintexas.gov/council
         source:
+          slug: austin_city_council
           source_name: Austin City Council
           source_type: human_researched
           license: unknown
@@ -68,6 +76,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://www.austintexas.gov/council/meetings
         source:
+          slug: austin_city_council_meetings
           source_name: Austin Council Meeting Information Center
           source_type: human_researched
           license: unknown
@@ -79,6 +88,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.seattle.gov/council/members
         source:
+          slug: seattle_city_council_members
           source_name: Seattle City Council Members
           source_type: human_researched
           license: unknown
@@ -87,6 +97,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
         source:
+          slug: seattle_city_council_agendas
           source_name: Seattle City Clerk Agendas
           source_type: human_researched
           license: unknown
@@ -98,6 +109,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.traviscountytx.gov/commissioners-court
         source:
+          slug: travis_county_commissioners_court
           source_name: Travis County Commissioners Court
           source_type: human_researched
           license: unknown
@@ -106,6 +118,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
         source:
+          slug: travis_county_commissioners_court_meetings
           source_name: Travis County Clerk Commissioners Court
           source_type: human_researched
           license: unknown
@@ -117,6 +130,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.austinisd.org/board/members
         source:
+          slug: austin_isd_board_members
           source_name: Austin ISD Board Members
           source_type: human_researched
           license: unknown
@@ -125,6 +139,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://www.austinisd.org/board/meetings
         source:
+          slug: austin_isd_board_meetings
           source_name: Austin ISD Board Meetings
           source_type: human_researched
           license: unknown
@@ -136,6 +151,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://www.marincitycsd.com/board-members
         source:
+          slug: marin_city_csd_board_members
           source_name: Marin City CSD Board Members
           source_type: human_researched
           license: unknown
@@ -144,6 +160,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://www.marincitycsd.com/board-meetings
         source:
+          slug: marin_city_csd_board_meetings
           source_name: Marin City CSD Board Meetings
           source_type: human_researched
           license: unknown
@@ -155,6 +172,7 @@ jurisdiction_urls:
       - url_type: people
         url: https://dccouncil.gov/councilmembers/
         source:
+          slug: dc_councilmembers
           source_name: Council of the District of Columbia
           source_type: human_researched
           license: unknown
@@ -163,6 +181,7 @@ jurisdiction_urls:
       - url_type: meetings
         url: https://dccouncil.gov/hearings/
         source:
+          slug: dc_council_hearings
           source_name: DC Council Hearings
           source_type: human_researched
           license: unknown

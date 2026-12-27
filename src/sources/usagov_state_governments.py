@@ -51,6 +51,8 @@ SOURCE = "usagov"
 SOURCE_NAME = "USA.gov"
 DATASET = "State government websites"
 RELEASE = "current"
+# One record cites one state's page, so every page shares the directory's slug.
+SLUG = "usagov_state_directory"
 FILENAME = "state_government_websites.csv"
 BASE_URL = "https://www.usa.gov"
 INDEX_URL = f"{BASE_URL}/state-governments"
@@ -290,7 +292,8 @@ def parse_state_websites(text: str, source: Source | None = None) -> StateWebsit
 def parse_snapshot(snapshot: Snapshot) -> StateWebsites:
     """Read the directory snapshot, citing it as the source."""
     return parse_state_websites(
-        snapshot.read_text(encoding="utf-8"), source=source_from_snapshot(snapshot.metadata)
+        snapshot.read_text(encoding="utf-8"),
+        source=source_from_snapshot(snapshot.metadata, slug=SLUG),
     )
 
 

@@ -41,6 +41,22 @@ class GovernmentKind(str, Enum):
     PUBLIC_PENSION_SYSTEM = "public_pension_system"
 
 
+# Slug prefix by listing snapshot source key: the annual Government Units
+# Survey (``census_gus``) and the Census of Governments (``census_governments``).
+LISTING_SLUG_PREFIXES = {"census_gus": "census_gus", "census_governments": "census_cog"}
+
+
+def listing_slug(metadata: SnapshotMetadata, kind: GovernmentKind | None = None) -> str:
+    """The slug of a listing snapshot, e.g. ``census_gus_2026_general_purpose``.
+
+    A sheet excerpt is named by its sheet kind, so two sheets cited in one
+    record keep apart; the whole workbook by its release alone.
+    """
+    prefix = LISTING_SLUG_PREFIXES.get(metadata.source, metadata.source)
+    slug = f"{prefix}_{metadata.release}"
+    return f"{slug}_{kind.value}" if kind is not None else slug
+
+
 @dataclass(frozen=True, slots=True)
 class Layout:
     """How one listing's workbook is laid out.

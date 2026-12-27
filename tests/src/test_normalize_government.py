@@ -20,6 +20,7 @@ from src.sources.government_units import (
     CensusRowError,
     GovernmentKind,
     ParseResult,
+    listing_slug,
 )
 from src.sources.government_units_merge import merge
 from src.sources.snapshot import load_snapshot, source_from_snapshot
@@ -27,6 +28,7 @@ from src.sources.snapshot import load_snapshot, source_from_snapshot
 
 def _source() -> Source:
     return Source(
+        slug="census_gus_2026",
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",
@@ -217,6 +219,7 @@ def _normalize_snapshot_fixture(
 
     source = source_from_snapshot(
         parsed.metadata,
+        slug=listing_slug(parsed.metadata, kind),
         source_description="Census government normalization input",
     )
 
@@ -518,7 +521,10 @@ def test_pension_fixture_names_the_texas_state_government():
         snapshot, GovernmentKind.PUBLIC_PENSION_SYSTEM
     )
     assert parsed.metadata is not None
-    source = source_from_snapshot(parsed.metadata)
+    source = source_from_snapshot(
+        parsed.metadata,
+        slug=listing_slug(parsed.metadata, GovernmentKind.PUBLIC_PENSION_SYSTEM),
+    )
 
     [texas] = state_governments(parsed.records, source=source)
 

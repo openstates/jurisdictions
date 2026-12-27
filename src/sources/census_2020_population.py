@@ -21,6 +21,7 @@ logger = getLogger(__name__)
 
 CENSUS_DAY = "2020-04-01"
 POPULATION_FIELD = "metadata.population"
+SLUG = "census_2020_place_population"
 
 
 class DecennialPopulationTable(BaseModel):
@@ -58,6 +59,7 @@ def parse_csv_snapshot(snapshot: Snapshot) -> DecennialPopulationTable:
         counts=counts,
         source=source_from_snapshot(
             snapshot.metadata,
+            slug=SLUG,
             source_description="2020 decennial census count (POP100), Census Day 2020-04-01",
         ),
     )

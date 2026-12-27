@@ -25,6 +25,7 @@ def _sourcing(path: str) -> Sourcing:
     sourcing.add(
         path,
         Source(
+            slug="census",
             source_name="census",
             source_type=SourceType.HUMAN,
             license="public-domain",

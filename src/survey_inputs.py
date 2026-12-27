@@ -55,6 +55,7 @@ from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
     GovernmentKind,
+    listing_slug,
 )
 from src.sources.jurisdiction_websites import (
     JURISDICTION_WEBSITES_PATH,
@@ -222,18 +223,21 @@ class SurveySheet(BaseModel):
 
 
 class TigerLayers(BaseModel):
-    """TIGER records read from several layers, with each layer's snapshot."""
+    """TIGER records read from several layers, with each layer's snapshot and slug."""
 
     model_config = ConfigDict(frozen=True)
 
     records: list[InstanceOf[TigerRecord]] = []
     metadata: dict[str, InstanceOf[SnapshotMetadata]] = {}
+    slugs: dict[str, str] = {}
 
     def sources(self) -> dict[str, Source]:
         """Each layer's source, cited as resolver input."""
         return {
             layer: source_from_snapshot(
-                metadata, source_description=TIGER_SOURCE_DESCRIPTION
+                metadata,
+                slug=self.slugs[layer],
+                source_description=TIGER_SOURCE_DESCRIPTION,
             )
             for layer, metadata in self.metadata.items()
         }
@@ -292,7 +296,9 @@ def load_survey_sheet(snapshot: SurveySnapshot) -> SurveySheet:
         records=parsed.records,
         errors=parsed.errors,
         source=source_from_snapshot(
-            parsed.metadata, source_description=SURVEY_SOURCE_DESCRIPTION
+            parsed.metadata,
+            slug=listing_slug(parsed.metadata, snapshot.kind),
+            source_description=SURVEY_SOURCE_DESCRIPTION,
         ),
     )
 
@@ -324,7 +330,11 @@ def load_tiger_layers(
             )
         records.extend(parsed.records)
         metadata.setdefault(snapshot.layer, loaded.metadata)
-    return TigerLayers(records=records, metadata=metadata)
+    slugs = {
+        layer: census_tiger.tiger_slug(config, layer, layer_metadata.release)
+        for layer, layer_metadata in metadata.items()
+    }
+    return TigerLayers(records=records, metadata=metadata, slugs=slugs)
 
 
 def load_county_lookup(
@@ -350,7 +360,9 @@ def load_county_lookup(
             tiger.records,
             source=(
                 source_from_snapshot(
-                    county_metadata, source_description=COUNTY_NAMES_SOURCE_DESCRIPTION
+                    county_metadata,
+                    slug=tiger.slugs["county"],
+                    source_description=COUNTY_NAMES_SOURCE_DESCRIPTION,
                 )
                 if county_metadata is not None
                 else None

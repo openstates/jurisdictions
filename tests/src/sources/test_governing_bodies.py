@@ -15,6 +15,7 @@ TACOMA_GOV = "ocd-jurisdiction/country:us/state:wa/place:tacoma/government"
 
 def _source(**overrides) -> dict:
     return {
+        "slug": "sausalito_city_council",
         "source_name": "Sausalito City Council",
         "source_type": "human_researched",
         "license": "unknown",
@@ -52,6 +53,12 @@ def test_an_entry_requires_a_source() -> None:
 def test_every_source_requires_a_retrieval_date() -> None:
     with pytest.raises(ValidationError, match="retrieval_date"):
         GoverningBody.model_validate(_entry(sources=[_source(retrieval_date=None)]))
+
+
+def test_every_source_requires_a_slug() -> None:
+    source = {key: value for key, value in _source().items() if key != "slug"}
+    with pytest.raises(ValidationError, match="slug"):
+        GoverningBody.model_validate(_entry(sources=[source]))
 
 
 def test_the_jurisdiction_must_be_a_jurisdiction_ocdid() -> None:
@@ -98,7 +105,8 @@ def test_load_reads_a_file(tmp_path: Path) -> None:
         "    name: Sausalito City Council\n"
         "    classification: legislature\n"
         "    sources:\n"
-        "      - source_name: Sausalito City Council\n"
+        "      - slug: sausalito_city_council\n"
+        "        source_name: Sausalito City Council\n"
         "        source_type: human_researched\n"
         "        license: unknown\n"
         "        source_url: https://www.sausalito.gov/government/city_council/index.php\n"

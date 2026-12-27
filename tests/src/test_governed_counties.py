@@ -15,6 +15,7 @@ ROSTER = Path("tests/fixtures/ocd_master/country-us-aliases.csv")
 
 def _source() -> Source:
     return Source(
+        slug="census_tiger_county_2025",
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",

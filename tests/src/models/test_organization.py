@@ -14,6 +14,7 @@ ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 SAUSALITO = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
 DC_GOV = "ocd-jurisdiction/country:us/district:dc/government"
 CITY_SITE = {
+    "slug": "city_of_sausalito",
     "source_name": "City of Sausalito",
     "source_type": "human_researched",
     "license": "unknown",

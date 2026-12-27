@@ -1,3 +1,4 @@
+import re
 import socket
 from datetime import UTC, datetime
 from pathlib import Path
@@ -32,7 +33,7 @@ from src.resolve_government import CensusDivisionRecord, DivisionCounties
 from src.sources import census_2020_population, census_governments, census_gus
 from src.sources.census_2020_population import DecennialPopulationTable
 from src.sources.division_relationships import load_division_relationships
-from src.sources.government_units import GovernmentKind
+from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.government_units_merge import merge
 from src.sources.jurisdiction_urls import JurisdictionUrls
 from src.sources.jurisdiction_websites import JurisdictionWebsites
@@ -51,8 +52,13 @@ CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 NO_RESEARCHED_WEBSITES = JurisdictionWebsites()
 
 
+def _slug(text: str) -> str:
+    return "_".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
 def _source(*, dataset: str) -> Source:
     return Source(
+        slug=_slug(f"census {dataset} 2026"),
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",
@@ -446,6 +452,7 @@ SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government
 
 def _page_source(name: str, url: str) -> dict:
     return {
+        "slug": _slug(name),
         "source_name": name,
         "source_type": "human_researched",
         "license": "unknown",
@@ -1850,7 +1857,10 @@ def _benchmark_sausalito() -> GovernmentRecord:
     parsed = _listing(BENCHMARK_GENERAL_PURPOSE, census_governments)
     assert parsed.metadata is not None
     return _sausalito_from(
-        normalize_records(parsed.records, source=source_from_snapshot(parsed.metadata))
+        normalize_records(
+            parsed.records,
+            source=source_from_snapshot(parsed.metadata, slug=listing_slug(parsed.metadata)),
+        )
     )
 
 

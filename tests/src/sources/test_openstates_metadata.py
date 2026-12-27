@@ -90,6 +90,7 @@ def test_an_unknown_state_is_an_error():
 def test_the_source_names_the_package_release():
     provenance = source(retrieved_at=RETRIEVED_AT)
 
+    assert provenance.slug == "openstates_metadata"
     assert provenance.source_name == "Open States"
     assert provenance.source_type == SourceType.SCRAPED
     assert provenance.dataset == "openstates-metadata"

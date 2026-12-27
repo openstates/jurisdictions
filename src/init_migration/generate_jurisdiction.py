@@ -163,6 +163,7 @@ class JurGenerator:
             metadata: dict = {"urls": []}
 
             division_source = Source(
+                slug="this_repository_division",
                 source_name="derived_from_division",
                 source_url=f"https://github.com/openstates/jurisdictions/blob/main/divisions/{division.ocdid}",
                 source_type=SourceType.HUMAN,

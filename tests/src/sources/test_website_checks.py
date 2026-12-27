@@ -368,6 +368,7 @@ def test_a_loaded_website_is_cited_to_its_final_address_at_the_check_time() -> N
         )
     )
 
+    assert source.slug == "traviscountytx_gov"
     assert source.source_name == "www.traviscountytx.gov"
     assert source.source_type == SourceType.SCRAPED
     assert str(source.source_url) == "https://www.traviscountytx.gov/"

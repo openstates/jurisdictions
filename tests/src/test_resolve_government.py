@@ -18,6 +18,7 @@ from src.sources.census_tiger import (
     TigerRecord,
     load_tiger_config,
     parse_csv_snapshot,
+    tiger_slug,
 )
 from src.sources.consolidated_governments import Consolidations
 from src.sources.county_links import (
@@ -32,6 +33,7 @@ from src.sources.snapshot import load_snapshot, source_from_snapshot
 
 def _source() -> Source:
     return Source(
+        slug="census_tiger_2025",
         source_name="Census TIGER/Line",
         source_type=SourceType.SCRAPED,
         license="public-domain",
@@ -382,6 +384,7 @@ def _fixture_governments() -> list[GovernmentRecord]:
 
     source = source_from_snapshot(
         parsed.metadata,
+        slug="census_gus_2026_general_purpose",
         source_description="Census government resolver input",
     )
     normalized = normalize_records(
@@ -404,6 +407,7 @@ def _fixture_tiger(layer_key: str, filename: str):
 
     source = source_from_snapshot(
         parsed.metadata,
+        slug=tiger_slug(config, layer_key, parsed.metadata.release),
         source_description="TIGER geography resolver input",
     )
     return config, parsed.records, source
@@ -629,6 +633,7 @@ def _fixture_school_governments() -> list[GovernmentRecord]:
 
     source = source_from_snapshot(
         parsed.metadata,
+        slug="census_gus_2026_school_district",
         source_description="Census school-government resolver input",
     )
     normalized = normalize_records(
@@ -1203,6 +1208,7 @@ def _jacksonville_consolidation(census_government_id: str = "101942") -> Consoli
                     "name": "CITY OF JACKSONVILLE",
                     "reason": "Duval County and the city of Jacksonville are one government.",
                     "source": {
+                        "slug": "census_cog_2022_isd_florida",
                         "source_name": "U.S. Census Bureau",
                         "source_type": "human_researched",
                         "license": "public-domain",
@@ -1346,6 +1352,7 @@ def _indianapolis_consolidation(**overrides) -> Consolidations:
         "name": "CITY OF INDIANAPOLIS",
         "reason": "Marion County and the city of Indianapolis are one government.",
         "source": {
+            "slug": "census_cog_2022_isd_indiana",
             "source_name": "U.S. Census Bureau",
             "source_type": "human_researched",
             "license": "public-domain",

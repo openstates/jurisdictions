@@ -13,10 +13,11 @@
 #                      within the target
 #   target             the Census GEOIDFQ of the other division
 #   reason             what the source says
-#   source             the source, as a Source: source_name, source_type,
-#                      license, license_url, credit, source_url,
-#                      source_description, dataset, release,
-#                      publication_date, retrieval_date
+#   source             the source, as a Source: slug, source_name,
+#                      source_type, license, license_url, credit,
+#                      source_url, source_description, dataset, release,
+#                      publication_date, retrieval_date. The slug keys the
+#                      source in a record's sourcing.
 
 relationships:
   - holder: "1600000US4260000"
@@ -26,6 +27,7 @@ relationships:
       Philadelphia city and Philadelphia County cover the same area: every
       municipality in the county was consolidated with the city in 1854.
     source:
+      slug: phmc_philadelphia_incorporation_dates
       source_name: Pennsylvania Historical and Museum Commission
       source_type: human_researched
       license: unknown
@@ -44,6 +46,7 @@ relationships:
     target: "1600000US3651000"
     reason: Bronx County is one of the five counties that make up New York city.
     source: &new_york_counties
+      slug: census_cog_2022_isd_new_york
       source_name: U.S. Census Bureau
       source_type: human_researched
       license: public-domain

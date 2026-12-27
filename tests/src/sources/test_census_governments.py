@@ -20,7 +20,7 @@ from src.sources.census_governments import (
     parse_sheet_snapshot,
     parse_snapshot,
 )
-from src.sources.government_units import GovernmentKind
+from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 
 FIXTURES = Path("tests/fixtures/census_governments")
@@ -144,7 +144,10 @@ class TestFixtureProvenance:
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT])
     def test_source_from_fixture_snapshot(self, path):
         snapshot = load_snapshot(path)
-        source = source_from_snapshot(snapshot.metadata)
+        source = source_from_snapshot(
+            snapshot.metadata, slug=listing_slug(snapshot.metadata)
+        )
+        assert source.slug == "census_cog_2022"
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2022"
@@ -260,5 +263,5 @@ class TestFetch:
         assert result.records[0].legacy_id == "05402150200000"
         assert result.metadata.release == "2022"
         assert result.metadata.retrieved_at == RETRIEVED_AT
-        source = source_from_snapshot(result.metadata)
+        source = source_from_snapshot(result.metadata, slug=listing_slug(result.metadata))
         assert str(source.source_url) == census_of_governments_url(2022)

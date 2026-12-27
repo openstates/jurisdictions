@@ -26,6 +26,7 @@ from src.sources.census_tiger import (
     series_asof,
     tiger_line_spec,
     tiger_line_url,
+    tiger_slug,
     tigerweb_query_url,
     tigerweb_service_url,
 )
@@ -274,6 +275,18 @@ class TestTigerWebUrls:
             == "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer"
         )
 
+    @pytest.mark.parametrize(
+        "layer, slug",
+        [
+            ("place", "census_tiger_place_2025"),
+            ("census_designated_place", "census_tiger_place_2025"),
+            ("school_district_unified", "census_tiger_unsd_2025"),
+            ("state_legislative_district_upper", "census_tiger_sldu_2025"),
+        ],
+    )
+    def test_a_layer_slug_names_its_tiger_line_file(self, config, layer, slug):
+        assert tiger_slug(config, layer, 2025) == slug
+
 
 class TestFixtures:
     @pytest.mark.parametrize(
@@ -428,7 +441,11 @@ class TestFixtures:
 
     def test_fixture_provenance(self, config):
         snapshot = load_snapshot(FIXTURES / "tl_2025_place.csv")
-        source = source_from_snapshot(snapshot.metadata)
+        source = source_from_snapshot(
+            snapshot.metadata,
+            slug=tiger_slug(config, "place", snapshot.metadata.release),
+        )
+        assert source.slug == "census_tiger_place_2025"
         assert source.source_name == "Census TIGER/Line"
         assert source.release == "2025"
         assert (

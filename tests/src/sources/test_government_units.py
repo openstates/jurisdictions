@@ -13,6 +13,7 @@ from src.sources.government_units import (
     GovernmentKind,
     Layout,
     cell_text,
+    listing_slug,
     parse_csv,
     parse_row,
     parse_workbook,
@@ -306,12 +307,28 @@ class TestWorkbook:
         )
 
 
-def _metadata(filename: str) -> SnapshotMetadata:
+@pytest.mark.parametrize(
+    "source, release, kind, slug",
+    [
+        ("census_gus", "2026", GovernmentKind.GENERAL_PURPOSE, "census_gus_2026_general_purpose"),
+        ("census_gus", "2026", None, "census_gus_2026"),
+        ("census_governments", "2022", GovernmentKind.SCHOOL_DISTRICT, "census_cog_2022_school_district"),
+    ],
+)
+def test_a_listing_slug_names_the_listing_its_release_and_sheet(
+    source, release, kind, slug
+) -> None:
+    metadata = _metadata("units.csv", source=source, release=release)
+
+    assert listing_slug(metadata, kind) == slug
+
+
+def _metadata(filename: str, *, source: str = "x", release: str = "1") -> SnapshotMetadata:
     return SnapshotMetadata(
-        source="x",
+        source=source,
         source_name="x",
         dataset="x",
-        release="1",
+        release=release,
         filename=filename,
         url="https://example.com/" + filename,
         sha256="0" * 64,

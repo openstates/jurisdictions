@@ -145,6 +145,10 @@ def test_each_place_cites_the_file_of_its_state_and_chamber() -> None:
     [austin_lower] = districts.for_place("4805000", Chamber.LOWER).sources
     assert str(sausalito_upper.source_url) == BASE_URL + "tab20_sldu202420_place20_st06.txt"
     assert str(austin_lower.source_url) == BASE_URL + "tab20_sldl202420_place20_st48.txt"
+    assert (sausalito_upper.slug, austin_lower.slug) == (
+        "census_sldu_place_2024",
+        "census_sldl_place_2024",
+    )
     assert sausalito_upper.release == "2024"
     assert sausalito_upper.license == "public-domain"
     assert sausalito_upper.dataset == (

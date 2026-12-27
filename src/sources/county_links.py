@@ -161,6 +161,7 @@ def parse_place_by_county_snapshot(snapshot: Snapshot) -> CountyLinks:
         update={
             "source": source_from_snapshot(
                 snapshot.metadata,
+                slug=f"census_fips_place_by_county_{snapshot.metadata.release}",
                 source_description="Counties each Census place lies in",
             )
         }
@@ -245,6 +246,7 @@ def parse_lea_county_snapshot(snapshot: Snapshot) -> CountyLinks:
         update={
             "source": source_from_snapshot(
                 snapshot.metadata,
+                slug=f"nces_edge_lea_county_{snapshot.metadata.release}",
                 source_description="Counties each school district lies in",
             )
         }

@@ -231,12 +231,15 @@ def load_snapshot(path: Path, *, verify: bool = True) -> Snapshot:
 def source_from_snapshot(
     metadata: SnapshotMetadata,
     *,
+    slug: str,
     source_type: SourceType = SourceType.SCRAPED,
     source_description: str | None = None,
     license: SourceLicense | None = None,
 ) -> Source:
     """Build the provenance record for data taken from a snapshot.
 
+    ``slug`` is the source's short readable name, chosen by the adapter
+    that reads the snapshot; a record's sourcing keys the source by it.
     ``release`` is the provider's release label, ``publication_date`` is
     when the provider published it, and ``retrieval_date`` is when this
     pipeline fetched it. None of these describes real-world validity. The
@@ -246,6 +249,7 @@ def source_from_snapshot(
     """
     terms = license or license_for(metadata.source)
     return Source(
+        slug=slug,
         source_name=metadata.source_name,
         source_type=source_type,
         source_url=metadata.url,

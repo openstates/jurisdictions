@@ -116,6 +116,7 @@ def source(*, retrieved_at: datetime) -> Source:
     """Provenance for values taken from the installed package release."""
     release = version(PACKAGE)
     return Source(
+        slug="openstates_metadata",
         source_name=SOURCE_NAME,
         source_type=SourceType.SCRAPED,
         source_url=f"https://pypi.org/project/{PACKAGE}/{release}/",

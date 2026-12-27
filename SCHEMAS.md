@@ -51,8 +51,8 @@ package's own:
   Jurisdiction OCD ID, not a UUID.
 - **Fields the package leaves optional are required**: `created_at` on every
   record; `country` and `accurate_asof` on a Division; `classification` and
-  `accurate_asof` on a Jurisdiction; `classification` on a Post; a
-  `source_url`, one of the package's `source_type` values, and a `license`
+  `accurate_asof` on a Jurisdiction; `classification` on a Post; a `slug`,
+  a `source_url`, one of the package's `source_type` values, and a `license`
   on every Source (`unknown` when it was looked for and not found);
   `reviewer`, `reviewer_type`, and `created_at` on every Review; and a
   `license` on every Image.
@@ -67,9 +67,9 @@ package's own:
   point at the old id.
 - **Every citation is checked.** Each `sourcing` path, and each review's
   `field`, names a field the record has, including identifier and geometry
-  items that exist. Every source is cited by at least one path. A
-  Jurisdiction's Organizations are cited in their own `sourcing`, not the
-  Jurisdiction's.
+  items that exist. Every source is cited by at least one path and is
+  stored under its own `slug`. A Jurisdiction's Organizations are cited in
+  their own `sourcing`, not the Jurisdiction's.
 - **One geometry series per Division.** Every geometry in a Division file
   comes from the same Census series and shares one validity window. Boundary
   history is kept by versioning files, not by adding geometries to a record.
@@ -459,6 +459,15 @@ other_names:
 [Provenance](schemas/docs/how_to_use_this_package.md#provenance-sourcing).
 In pipeline output every path must exist on the model and every source must
 be cited (see [Rules on pipeline output](#rules-on-pipeline-output)).
+Every source has a `slug`, and `sourcing.sources` keys the source by it. The
+adapter that reads a source names it: a snapshot source by provider, product,
+layer or sheet, and release (`census_tiger_place_2025`,
+`census_gus_2026_general_purpose`, `census_sldu_place_2024`); a checked
+website by its host without `www.` (`traviscountytx_gov`); and an entry in a
+`config/` file by the `slug` the entry lists. The long file name stays in
+`source_url`. Two different sources cannot share a slug in one record; a
+source listed with the same fields in several config files keeps one slug,
+so a record cites it once.
 `publication_date` and `retrieval_date` are when the source was published and
 when the pipeline fetched it. Real-world validity lives on the record
 (`Geometry.valid_from` / `valid_to`, `Division.valid_from` / `valid_to`).
@@ -472,7 +481,8 @@ reads (`src/sources/licenses.py`): works of the U.S. federal government are
 ```yaml
 sourcing:
   sources:
-    census_bureau_tiger_line_shapefiles_2024:
+    census_tiger_place_2024:
+      slug: "census_tiger_place_2024"
       source_name: "Census Bureau"
       source_type: "programmatically_generated"
       license: "public-domain"
@@ -484,12 +494,13 @@ sourcing:
       publication_date: "2024-09-15T00:00:00Z"
       retrieval_date: "2026-08-01T14:30:05Z"
     austin_code_of_ordinances:
+      slug: "austin_code_of_ordinances"
       source_name: "Austin Code of Ordinances"
       source_type: "human_researched"
       license: "unknown"
       source_url: "https://library.municode.com/tx/austin/codes/code_of_ordinances?nodeId=CH_ARTIITHCO_S5TELI"
   fields:
-    geometries: ["census_bureau_tiger_line_shapefiles_2024"]
+    geometries: ["census_tiger_place_2024"]
     governing_charter: ["austin_code_of_ordinances"]
 ```
 

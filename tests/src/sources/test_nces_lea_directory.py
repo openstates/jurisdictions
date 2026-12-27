@@ -66,5 +66,6 @@ def test_a_zip_snapshot_is_read_from_its_csv_member(tmp_path) -> None:
 
     assert directory.entry_for("4808940").website == "http://www.austinisd.org"
     assert directory.source is not None
+    assert directory.source.slug == "nces_ccd_lea_2024_2025"
     assert directory.source.source_name == "NCES Common Core of Data"
     assert directory.source.license == "public-domain"

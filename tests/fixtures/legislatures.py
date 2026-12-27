@@ -1,5 +1,6 @@
 """Builders for Open States legislatures, Census districts and roster entries in tests."""
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -75,6 +76,7 @@ def census(layer: str, statefp: str, code: str, name: str) -> TigerRecord:
 
 def source(name: str, dataset: str, license: str = "public-domain") -> Source:
     return Source(
+        slug="_".join(re.findall(r"[a-z0-9]+", f"{name} {dataset} 2025".lower())),
         source_name=name,
         source_type=SourceType.SCRAPED,
         source_url="https://example.org/",
@@ -96,6 +98,7 @@ def idaho_house_seats() -> LegislativeSeats:
                     "seats": ["A", "B"],
                     "reason": "Each district's seats are Position A and Position B.",
                     "source": {
+                        "slug": "idaho_code_34_614a",
                         "source_name": "Idaho Legislature",
                         "source_type": "human_researched",
                         "source_url": "https://legislature.idaho.gov/",

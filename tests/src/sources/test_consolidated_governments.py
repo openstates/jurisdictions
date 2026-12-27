@@ -16,6 +16,7 @@ def _entry(**overrides) -> dict:
         "name": "CITY OF JACKSONVILLE",
         "reason": "Duval County and the city of Jacksonville are one government.",
         "source": {
+            "slug": "census_cog_2022_isd_florida",
             "source_name": "U.S. Census Bureau",
             "source_type": "human_researched",
             "license": "public-domain",

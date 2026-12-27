@@ -22,6 +22,7 @@ def _cited(*paths: str) -> Sourcing:
         sourcing.add(
             path,
             Source(
+                slug="tiger",
                 source_name="Census TIGER/Line",
                 source_url="https://example.test/tiger",
                 source_type=SourceType.HUMAN,
@@ -105,6 +106,7 @@ def test_division_rejects_a_source_no_field_cites() -> None:
             sourcing={
                 "sources": {
                     "tiger": {
+                        "slug": "tiger",
                         "source_name": "Census TIGER/Line",
                         "source_url": "https://example.test/tiger",
                         "source_type": "human_researched",

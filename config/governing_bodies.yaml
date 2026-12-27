@@ -15,9 +15,12 @@
 #   term_rules      how members are elected and how long they serve, in the
 #                   source's words (optional)
 #   sources         the publications that state these facts, each a Source:
-#                   source_name, source_type, license, license_url, credit,
-#                   source_url, source_description, dataset, release,
-#                   publication_date, retrieval_date (required)
+#                   slug, source_name, source_type, license, license_url,
+#                   credit, source_url, source_description, dataset, release,
+#                   publication_date, retrieval_date (required). The slug
+#                   keys the source in a record's sourcing; a source listed
+#                   in several config files with the same fields keeps the
+#                   same slug.
 
 governing_bodies:
   - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
@@ -29,7 +32,8 @@ governing_bodies:
       staggered four-year terms. Each year the Council elects one
       councilmember to serve as mayor and one to serve as vice mayor.
     sources:
-      - source_name: Sausalito City Council
+      - slug: sausalito_city_council
+        source_name: Sausalito City Council
         source_type: human_researched
         license: unknown
         source_url: https://www.sausalito.gov/government/city_council/index.php
@@ -46,12 +50,14 @@ governing_bodies:
       consecutive years on the council, as councilmember, mayor, or both (City
       Charter §2.3.5).
     sources:
-      - source_name: Tacoma City Charter
+      - slug: tacoma_city_charter
+        source_name: Tacoma City Charter
         source_type: human_researched
         license: public-domain
         source_url: https://cms.tacoma.gov/cityclerk/Files/Documents/CityCharter.pdf
         retrieval_date: 2026-12-27
-      - source_name: Tacoma Council
+      - slug: tacoma_city_council
+        source_name: Tacoma Council
         source_type: human_researched
         license: unknown
         source_url: https://tacoma.gov/government/departments/city-council/
@@ -74,7 +80,8 @@ governing_bodies:
       by at least five per cent of the qualified voters of the territory from
       which the office is elected (Art. II §5).
     sources:
-      - source_name: Austin City Charter
+      - slug: austin_city_charter
+        source_name: Austin City Charter
         source_type: human_researched
         license: public-domain
         source_url: https://services.austintexas.gov/edims/document.cfm?id=426975
@@ -82,7 +89,8 @@ governing_bodies:
           City of Austin charter review document that reproduces the City
           Charter (Supp. No. 162); Art. II §§1, 5 and Art. III §2.
         retrieval_date: 2026-12-27
-      - source_name: Austin City Council
+      - slug: austin_city_council
+        source_name: Austin City Council
         source_type: human_researched
         license: unknown
         source_url: https://www.austintexas.gov/council
@@ -99,14 +107,16 @@ governing_bodies:
       the same election cycle as the Mayor and City Attorney; positions 1
       through 7 are elected two years later.
     sources:
-      - source_name: Seattle City Charter Amendment 19
+      - slug: seattle_charter_amendment_19
+        source_name: Seattle City Charter Amendment 19
         source_type: human_researched
         license: public-domain
         source_url: https://aqua.kingcounty.gov/elections/2013nov-general/docs/measures/seattle31464.pdf
         source_description: >-
           Resolution 31464, Attachment A: Art. IV §2 as amended in 2013.
         retrieval_date: 2026-12-27
-      - source_name: Seattle City Clerk
+      - slug: seattle_find_your_council_district
+        source_name: Seattle City Clerk
         source_type: human_researched
         license: unknown
         source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/find-your-council-district
@@ -124,13 +134,15 @@ governing_bodies:
       years (Texas Constitution Art. V §§15, 18; Local Government Code
       §81.001).
     sources:
-      - source_name: Texas Constitution, Article 5
+      - slug: texas_constitution_article_5
+        source_name: Texas Constitution, Article 5
         source_type: human_researched
         license: unknown
         source_url: https://statutes.capitol.texas.gov/Docs/CN/htm/CN.5.htm
         source_description: Art. V §15 (county judge) and §18 (commissioners court).
         retrieval_date: 2026-12-27
-      - source_name: Texas Local Government Code, Chapter 81
+      - slug: texas_local_government_code_chapter_81
+        source_name: Texas Local Government Code, Chapter 81
         source_type: human_researched
         license: unknown
         source_url: https://statutes.capitol.texas.gov/Docs/LG/htm/LG.81.htm
@@ -149,12 +161,14 @@ governing_bodies:
       the other at-large member in 2020, 2024, 2028 and every four years after
       (Board Policy BBB(LOCAL)).
     sources:
-      - source_name: Austin ISD Board Policy BBB(LOCAL)
+      - slug: austin_isd_policy_bbb_local
+        source_name: Austin ISD Board Policy BBB(LOCAL)
         source_type: human_researched
         license: unknown
         source_url: https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
         retrieval_date: 2026-12-27
-      - source_name: Austin ISD Board of Trustees
+      - slug: austin_isd_board
+        source_name: Austin ISD Board of Trustees
         source_type: human_researched
         license: unknown
         source_url: https://www.austinisd.org/board
@@ -168,18 +182,21 @@ governing_bodies:
       The District is governed by a five-member Board of Directors elected to
       four-year terms (Government Code §§61040, 61042).
     sources:
-      - source_name: Marin LAFCO
+      - slug: marin_lafco_marin_city_csd
+        source_name: Marin LAFCO
         source_type: human_researched
         license: unknown
         source_url: https://www.marinlafco.org/marin-city-community-services-district
         retrieval_date: 2026-12-27
-      - source_name: California Government Code §61040
+      - slug: california_government_code_61040
+        source_name: California Government Code §61040
         source_type: human_researched
         license: unknown
         source_url: https://www.leginfo.ca.gov/pub/13-14/bill/asm/ab_2451-2500/ab_2455_bill_20140920_chaptered.htm
         source_description: AB 2455 (Stats. 2014, ch. 505), chaptered text of §61040.
         retrieval_date: 2026-12-27
-      - source_name: California Government Code §61042
+      - slug: california_government_code_61042
+        source_name: California Government Code §61042
         source_type: human_researched
         license: unknown
         source_url: https://www.leginfo.ca.gov/pub/05-06/bill/sen/sb_0101-0150/sb_135_bill_20050922_chaptered.html
@@ -198,12 +215,14 @@ governing_bodies:
       serving at large, including the Chairman, may be affiliated with the
       same political party (D.C. Code §1-204.01).
     sources:
-      - source_name: D.C. Code §1-204.01
+      - slug: dc_code_1_204_01
+        source_name: D.C. Code §1-204.01
         source_type: human_researched
         license: public-domain
         source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-204.01
         retrieval_date: 2026-12-27
-      - source_name: Council of the District of Columbia
+      - slug: dc_councilmembers
+        source_name: Council of the District of Columbia
         source_type: human_researched
         license: unknown
         source_url: https://dccouncil.gov/councilmembers/

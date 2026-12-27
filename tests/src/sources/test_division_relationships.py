@@ -26,6 +26,7 @@ def _entry(**overrides) -> dict:
         "target": PHILADELPHIA_COUNTY,
         "reason": "The city and county have been one area since 1854.",
         "source": {
+            "slug": "phmc_philadelphia_incorporation_dates",
             "source_name": "Pennsylvania Historical and Museum Commission",
             "source_type": "human_researched",
             "license": "unknown",

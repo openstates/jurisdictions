@@ -19,6 +19,7 @@ from src.sources.census_tiger import TigerRecord
 
 def _source() -> Source:
     return Source(
+        slug="census_test_2026",
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
         license="public-domain",

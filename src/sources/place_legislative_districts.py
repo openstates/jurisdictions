@@ -98,6 +98,14 @@ def place_districts_spec(
     )
 
 
+def place_districts_slug(chamber: Chamber, plan_year: str = DEFAULT_PLAN_YEAR) -> str:
+    """The slug of a chamber's relationship files, e.g. ``census_sldu_place_2024``.
+
+    A place lies in one state, so one record cites one file of a chamber.
+    """
+    return f"census_sld{CHAMBER_CODES[chamber]}_place_{plan_year}"
+
+
 class PlaceDistrictsRowError(BaseModel):
     """A row that could not be read as a link between a district and a place."""
 
@@ -225,7 +233,9 @@ def parse_place_districts_snapshot(
     parsed = parsed.model_copy(
         update={
             "source": source_from_snapshot(
-                snapshot.metadata, source_description=SOURCE_DESCRIPTION
+                snapshot.metadata,
+                slug=place_districts_slug(chamber, plan_year),
+                source_description=SOURCE_DESCRIPTION,
             )
         }
     )

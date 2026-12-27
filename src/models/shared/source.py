@@ -1,9 +1,9 @@
 """Provenance as this pipeline writes it.
 
-Unknown keys are rejected, every source names its URL, one of the
-package's source types, and its license ('unknown' when it was looked for
-and not found), and every source in a record's sourcing must be cited by at
-least one field.
+Unknown keys are rejected, every source names its slug (the key a
+record's sourcing stores it under), its URL, one of the package's source
+types, and its license ('unknown' when it was looked for and not found),
+and every source in a record's sourcing must be cited by at least one field.
 """
 
 from typing import Annotated, ClassVar
@@ -27,6 +27,9 @@ from src.models.shared.fields import narrowed
 class Source(source.Source):
     model_config = ConfigDict(extra="forbid")
 
+    slug: Annotated[str, *source.Source.model_fields["slug"].metadata] = narrowed(
+        source.Source, "slug"
+    )
     source_type: SourceType = narrowed(source.Source, "source_type")
     source_url: Annotated[
         HttpUrl | FtpUrl | FileUrl, BeforeValidator(add_https)

@@ -16,6 +16,7 @@ COUNCIL_PAGE = "https://www.sausalito.gov/government/city_council/index.php"
 
 def _source(**overrides) -> dict:
     return {
+        "slug": "sausalito_city_council",
         "source_name": "Sausalito City Council",
         "source_type": "human_researched",
         "license": "unknown",
@@ -61,6 +62,14 @@ def test_every_source_requires_a_retrieval_date() -> None:
         )
 
 
+def test_every_source_requires_a_slug() -> None:
+    source = {key: value for key, value in _source().items() if key != "slug"}
+    with pytest.raises(ValidationError, match="slug"):
+        ListedUrls.model_validate(
+            _entry(urls=[{"url_type": "people", "url": COUNCIL_PAGE, "source": source}])
+        )
+
+
 def test_the_jurisdiction_must_be_a_jurisdiction_ocdid() -> None:
     with pytest.raises(ValidationError, match="jurisdiction"):
         ListedUrls.model_validate(
@@ -101,6 +110,7 @@ def test_load_reads_a_file(tmp_path: Path) -> None:
         "      - url_type: meetings\n"
         "        url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php\n"
         "        source:\n"
+        "          slug: sausalito_city_council_meetings\n"
         "          source_name: Sausalito City Council Meetings and Agendas\n"
         "          source_type: human_researched\n"
         "          license: unknown\n"

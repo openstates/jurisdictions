@@ -10,15 +10,17 @@
 # Fields:
 #   jurisdiction  the Jurisdiction's OCD ID
 #   url           the official website's address
-#   source        the page itself, as a Source: source_name, source_type
-#                 (human_researched), license, license_url, credit,
-#                 source_url, source_description, dataset, release,
-#                 publication_date, retrieval_date (required)
+#   source        the page itself, as a Source: slug, source_name,
+#                 source_type (human_researched), license, license_url,
+#                 credit, source_url, source_description, dataset, release,
+#                 publication_date, retrieval_date (required). The slug keys
+#                 the source in a record's sourcing.
 
 jurisdiction_websites:
   - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
     url: https://www.sausalito.gov/
     source:
+      slug: sausalito_official_site
       source_name: City of Sausalito
       source_type: human_researched
       license: unknown
@@ -31,6 +33,7 @@ jurisdiction_websites:
   - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government
     url: https://www.austintexas.gov/
     source:
+      slug: austin_official_site
       source_name: City of Austin
       source_type: human_researched
       license: unknown
@@ -43,6 +46,7 @@ jurisdiction_websites:
   - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:seattle/government
     url: https://www.seattle.gov/
     source:
+      slug: seattle_official_site
       source_name: City of Seattle
       source_type: human_researched
       license: unknown

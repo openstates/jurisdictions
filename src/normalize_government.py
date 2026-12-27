@@ -18,6 +18,7 @@ from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
     GovernmentKind,
+    listing_slug,
 )
 from src.sources.government_units_merge import MergeResult, MergeStatus
 from src.sources.snapshot import source_from_snapshot
@@ -231,10 +232,14 @@ def normalize_merge(
     """
 
     annual = source_from_snapshot(
-        result.annual, source_description=source_description
+        result.annual,
+        slug=listing_slug(result.annual),
+        source_description=source_description,
     )
     benchmark = source_from_snapshot(
-        result.benchmark, source_description=source_description
+        result.benchmark,
+        slug=listing_slug(result.benchmark),
+        source_description=source_description,
     )
     return NormalizationResult(
         records=[

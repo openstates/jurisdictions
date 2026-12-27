@@ -97,6 +97,7 @@ class TestFixtureIndex:
 
     def test_source_from_fixture_metadata(self, fixture_index):
         source = fixture_index.source()
+        assert source.slug == "ocd_division_ids"
         assert source.source_name == "Open Civic Data"
         assert source.source_type == SourceType.SCRAPED
         assert source.dataset == "ocd-division-ids/identifiers/country-us.csv"
@@ -246,6 +247,7 @@ def _local_alias(alias: str = NASHVILLE, canonical: str = DAVIDSON) -> OCDAlias:
             "canonical": canonical,
             "reason": "Open Civic Data advises the county ID for the government.",
             "source": {
+                "slug": "ocd_census_whitelist",
                 "source_name": "Open Civic Data",
                 "source_type": "human_researched",
                 "license": "CC0-1.0",

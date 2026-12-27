@@ -27,7 +27,7 @@ from src.sources.census_gus import (
     pension_systems,
     records_to_csv,
 )
-from src.sources.government_units import GovernmentKind, ParseResult
+from src.sources.government_units import GovernmentKind, ParseResult, listing_slug
 from src.sources.snapshot import (
     SnapshotStore,
     load_snapshot,
@@ -175,7 +175,9 @@ class TestFixtures:
 
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT, PENSION])
     def test_provenance(self, path):
-        source = source_from_snapshot(load_snapshot(path).metadata)
+        metadata = load_snapshot(path).metadata
+        source = source_from_snapshot(metadata, slug=listing_slug(metadata))
+        assert source.slug == "census_gus_2026"
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2026"

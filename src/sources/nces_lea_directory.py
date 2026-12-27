@@ -114,7 +114,15 @@ def _csv_text(snapshot: Snapshot) -> tuple[str, str]:
         return archive.read(member).decode("utf-8-sig"), member
 
 
+def lea_directory_slug(release: str) -> str:
+    """The directory source's slug, e.g. ``nces_ccd_lea_2024_2025``."""
+    return f"nces_ccd_lea_{release.replace('-', '_')}"
+
+
 def parse_snapshot(snapshot: Snapshot) -> LeaDirectory:
     """Read the directory snapshot, citing it as the source."""
     text, file = _csv_text(snapshot)
-    return parse_lea_directory(text, file, source=source_from_snapshot(snapshot.metadata))
+    source = source_from_snapshot(
+        snapshot.metadata, slug=lea_directory_slug(snapshot.metadata.release)
+    )
+    return parse_lea_directory(text, file, source=source)

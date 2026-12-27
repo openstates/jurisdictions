@@ -19,10 +19,11 @@
 #   name                     the government's name in the Government Units
 #                            listing
 #   reason                   what the publication says
-#   source                   the publication, as a Source: source_name,
+#   source                   the publication, as a Source: slug, source_name,
 #                            source_type, license, license_url, credit,
 #                            source_url, source_description, dataset,
-#                            release, publication_date, retrieval_date
+#                            release, publication_date, retrieval_date. The
+#                            slug keys the source in a record's sourcing.
 
 consolidations:
   - county_geoid: "18097"
@@ -36,6 +37,7 @@ consolidations:
       of Indianapolis city (balance), 36003; TIGER's consolidated city
       Indianapolis city is 1836000.
     source:
+      slug: census_cog_2022_isd_indiana
       source_name: U.S. Census Bureau
       source_type: human_researched
       license: public-domain
@@ -58,6 +60,7 @@ consolidations:
       municipal government. Its political code is CITY, and its place
       (Jacksonville city, 35000) is an ordinary incorporated place.
     source:
+      slug: census_cog_2022_isd_florida
       source_name: U.S. Census Bureau
       source_type: human_researched
       license: public-domain

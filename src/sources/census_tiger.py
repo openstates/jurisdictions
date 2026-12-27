@@ -243,6 +243,16 @@ async def fetch_tiger_line(
     )
 
 
+def tiger_slug(config: TigerConfig, layer_key: str, year: int | str) -> str:
+    """The slug of a layer's TIGER/Line source, e.g. ``census_tiger_place_2025``.
+
+    Layers read from one TIGER/Line file (places and census designated
+    places) share it.
+    """
+    directory = config.layer(layer_key).tiger_line.directory.lower()
+    return f"census_tiger_{directory}_{int(year)}"
+
+
 def tigerweb_service_url(config: TigerConfig, layer_key: str) -> str:
     """The MapServer a layer is served from; the URL cited as a geometry's source."""
     layer = config.layer(layer_key)

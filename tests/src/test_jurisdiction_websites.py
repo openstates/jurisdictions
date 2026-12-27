@@ -16,8 +16,9 @@ from src.sources.website_checks import WebsiteCheck, WebsiteChecks, website_sour
 CHECKED_AT = datetime(2026, 12, 27, 6, 0, tzinfo=UTC)
 
 
-def _source(name: str) -> Source:
+def _source(name: str, slug: str) -> Source:
     return Source(
+        slug=slug,
         source_name=name,
         source_type=SourceType.SCRAPED,
         license="public-domain",
@@ -26,9 +27,9 @@ def _source(name: str) -> Source:
     )
 
 
-SURVEY = _source("Government Units Survey")
-TIGER = _source("TIGER/Line")
-NCES = _source("NCES Common Core of Data")
+SURVEY = _source("Government Units Survey", "census_gus_2026")
+TIGER = _source("TIGER/Line", "census_tiger_2025")
+NCES = _source("NCES Common Core of Data", "nces_ccd_lea_2024_2025")
 
 
 def _government(
@@ -158,6 +159,7 @@ TEXAS_GOV = "ocd-jurisdiction/country:us/state:tx/government"
 DC_GOV = "ocd-jurisdiction/country:us/district:dc/government"
 TRAVIS_GOV = "ocd-jurisdiction/country:us/state:tx/county:travis/government"
 RESEARCHED = Source(
+    slug="sausalito_official_site",
     source_name="City of Sausalito",
     source_type=SourceType.HUMAN,
     license="unknown",
@@ -197,7 +199,7 @@ STATE_WEBSITES = StateWebsites(
             website="https://dc.gov/",
         ),
     },
-    source=source_from_snapshot(USAGOV_METADATA),
+    source=source_from_snapshot(USAGOV_METADATA, slug="usagov_state_directory"),
 )
 
 
