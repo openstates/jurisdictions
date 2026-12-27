@@ -12,6 +12,7 @@ from src.normalize_government import (
     normalize_name,
     normalize_record,
     normalize_records,
+    state_governments,
 )
 from src.sources import census_governments, census_gus
 from src.sources.government_units import (
@@ -428,3 +429,101 @@ def test_merged_listing_cites_benchmark_for_governments_only_in_benchmark():
     assert benchmark.metadata is not None
     assert sausalito.source.dataset == benchmark.metadata.dataset
     assert sausalito.source.release == "2022"
+
+
+def _state_unit(**overrides) -> CensusGovernmentRecord:
+    values = {
+        "census_id": "226296",
+        "name": "TX EMPLOYEES RETIREMENT SYSTEM",
+        "kind": GovernmentKind.PUBLIC_PENSION_SYSTEM,
+        "state": "TX",
+        "fips_state": "48",
+        "is_active": True,
+        "unit_type": "0 - STATE",
+        "parent_census_id": "227541",
+        "parent_name": "TEXAS",
+    }
+    values.update(overrides)
+    return CensusGovernmentRecord(**values)
+
+
+def test_state_government_is_named_by_its_state_units_parent():
+    [texas] = state_governments([_state_unit()], source=_source())
+
+    assert texas.census_government_id == "227541"
+    assert texas.name == "TEXAS"
+    assert texas.normalized_name == "texas"
+    assert texas.government_type is GovernmentType.STATE
+    assert texas.government_subtype == "0 - STATE"
+    assert (texas.state, texas.state_fips) == ("TX", "48")
+    assert (texas.county_fips, texas.place_fips, texas.website) == (None, None, None)
+    assert texas.is_active is True
+    assert texas.source == _source()
+
+
+def test_state_units_with_one_parent_make_one_state_government():
+    units = [
+        _state_unit(),
+        _state_unit(census_id="227731", name="TEACHER RETIREMENT SYSTEM OF TX"),
+    ]
+
+    assert [g.census_government_id for g in state_governments(units, source=_source())] == [
+        "227541"
+    ]
+
+
+def test_only_state_units_name_a_state_government():
+    units = [
+        _record(
+            census_id="113725",
+            kind=GovernmentKind.PUBLIC_PENSION_SYSTEM,
+            unit_type="2 - MUNICIPAL",
+            parent_census_id="176394",
+            parent_name="AUSTIN",
+        ),
+        _state_unit(parent_census_id=None, parent_name=None),
+    ]
+
+    assert state_governments(units, source=_source()) == []
+
+
+def test_state_government_is_inactive_only_when_every_state_unit_is():
+    assert state_governments(
+        [_state_unit(is_active=False)], source=_source()
+    )[0].is_active is False
+    assert state_governments(
+        [_state_unit(is_active=False), _state_unit(census_id="227731")],
+        source=_source(),
+    )[0].is_active is True
+
+
+@pytest.mark.parametrize(
+    "conflict", [{"parent_name": "STATE OF TEXAS"}, {"state": "OK", "fips_state": "40"}]
+)
+def test_state_government_named_two_ways_is_rejected(conflict):
+    units = [_state_unit(), _state_unit(census_id="227731", **conflict)]
+
+    with pytest.raises(ValueError, match="227541"):
+        state_governments(units, source=_source())
+
+
+def test_pension_fixture_names_the_texas_state_government():
+    snapshot = load_snapshot(
+        FIXTURE_ROOT
+        / "census_gus"
+        / "gov_units_2026_public_pension_system.csv"
+    )
+    parsed = census_gus.parse_sheet_snapshot(
+        snapshot, GovernmentKind.PUBLIC_PENSION_SYSTEM
+    )
+    assert parsed.metadata is not None
+    source = source_from_snapshot(parsed.metadata)
+
+    [texas] = state_governments(parsed.records, source=source)
+
+    assert (texas.census_government_id, texas.name, texas.state) == (
+        "227541",
+        "TEXAS",
+        "TX",
+    )
+    assert texas.source == source

@@ -152,6 +152,58 @@ def normalize_record(
     )
 
 
+STATE_UNIT_TYPE_CODE = "0"
+STATE_UNIT_TYPE = "0 - STATE"
+
+
+def state_governments(
+    records: Iterable[CensusGovernmentRecord],
+    *,
+    source: Source,
+) -> list[GovernmentRecord]:
+    """The state governments the listing names as parents of state units.
+
+    The Government Units listing has no row for a state government. A unit
+    whose ``UNIT_TYPE`` is ``0 - STATE`` (a state charter school or pension
+    system) names its state government in ``PARENT_CENSUS_ID_PID6`` and
+    ``PARENT_UNIT_NAME``. Each parent becomes one record in the units'
+    state, active while any of its units is. A parent id given two names or
+    two states raises ``ValueError``.
+    """
+    units: dict[str, list[CensusGovernmentRecord]] = {}
+    for record in records:
+        if (
+            _unit_type_code(record.unit_type) == STATE_UNIT_TYPE_CODE
+            and record.parent_census_id
+            and record.parent_name
+        ):
+            units.setdefault(record.parent_census_id, []).append(record)
+
+    governments: list[GovernmentRecord] = []
+    for census_id in sorted(units):
+        listed = units[census_id]
+        identities = {(u.parent_name, u.state, u.fips_state) for u in listed}
+        if len(identities) > 1:
+            raise ValueError(
+                f"state government {census_id} is named {sorted(identities)}"
+            )
+        [(name, state, fips_state)] = identities
+        governments.append(
+            GovernmentRecord(
+                census_government_id=census_id,
+                name=name,
+                normalized_name=normalize_name(name),
+                government_type=GovernmentType.STATE,
+                government_subtype=STATE_UNIT_TYPE,
+                state_fips=fips_state,
+                state=state,
+                is_active=any(u.is_active for u in listed),
+                source=source,
+            )
+        )
+    return governments
+
+
 def normalize_records(
     records: Iterable[CensusGovernmentRecord],
     *,
