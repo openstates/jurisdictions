@@ -11,6 +11,8 @@ geometries:
   boundary:
     centroid: null
     extent: null
+  land_area_m2: 32993119
+  water_area_m2: 22496559
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer/2/query?where=GEOID%3D%270636000%27&outFields=*&outSR=4326&f=geojson
 valid_from: null
 valid_to: null

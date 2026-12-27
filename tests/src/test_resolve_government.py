@@ -320,6 +320,33 @@ def test_resolved_division_carries_tiger_source_provenance():
     assert result.division.geometry_source == source
 
 
+def test_resolved_division_carries_the_tiger_land_and_water_area():
+    result = resolve_government(
+        _government(),
+        [_tiger(aland=4568670, awater=1279706)],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.division is not None
+    assert (result.division.land_area_m2, result.division.water_area_m2) == (
+        4568670,
+        1279706,
+    )
+
+
+def test_resolved_division_carries_the_gnis_id():
+    result = resolve_government(
+        _government(),
+        [_tiger(gnis="02411834")],
+        config=load_tiger_config(),
+        tiger_source=_source(),
+    )
+
+    assert result.division is not None
+    assert result.division.gnis == "02411834"
+
+
 def test_wrong_geography_type_is_not_considered_a_match():
     county_shaped_record = _tiger(
         layer="county",

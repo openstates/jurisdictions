@@ -76,6 +76,9 @@ LEGISLATIVE_DISTRICT_NAME_FORMS: dict[str, tuple[str, str]] = {
 # The district code Census gives area where no district is defined.
 UNDEFINED_DISTRICT_CODE = "ZZZ"
 LEA_COLUMNS = ("UNSDLEA", "SCSDLEA", "ELSDLEA")
+NS_COLUMNS = ("STATENS", "COUNTYNS", "COUSUBNS", "PLACENS", "CONCTYNS")
+_GNIS = re.compile(r"^\d{1,8}$")
+GNIS_ID_LENGTH = 8
 CDP_CLASS_CODES = frozenset({"U1", "U2"})
 CDP_LSAD = "57"
 # A county whose government functions are part of a municipal government.
@@ -283,6 +286,9 @@ class TigerRecord:
     classfp: str | None = None
     funcstat: str | None = None
     mtfcc: str | None = None
+    aland: int | None = None
+    awater: int | None = None
+    gnis: str | None = None
     attributes: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -316,7 +322,10 @@ NAMED_COLUMNS = frozenset(
         "CLASSFP",
         "FUNCSTAT",
         "MTFCC",
+        "ALAND",
+        "AWATER",
         *LEA_COLUMNS,
+        *NS_COLUMNS,
     }
 )
 
@@ -330,6 +339,25 @@ def _code(
         problems.append(f"{column} is malformed: {value!r}")
         return None
     return value
+
+
+def _area(cells: Mapping[str, str], column: str, problems: list[str]) -> int | None:
+    """A whole number of square meters (ALAND, AWATER), or None when blank."""
+    value = _code(cells.get(column, ""), _DIGITS, column, problems)
+    return int(value) if value is not None else None
+
+
+def _gnis(cells: Mapping[str, str], problems: list[str]) -> str | None:
+    """The row's GNIS id from its NS column, as 8-digit text with leading zeros.
+
+    TIGER/Line publishes it padded; a value that lost its leading zeros is
+    padded back. None when the file has no NS column.
+    """
+    for column in NS_COLUMNS:
+        if cells.get(column):
+            value = _code(cells[column], _GNIS, column, problems)
+            return value.zfill(GNIS_ID_LENGTH) if value is not None else None
+    return None
 
 
 def _legislative_district_name(
@@ -386,6 +414,9 @@ def parse_row(
     for column in LEA_COLUMNS:
         if cells.get(column):
             lea = _code(cells[column], _FIVE_DIGITS, column, problems)
+    aland = _area(cells, "ALAND", problems)
+    awater = _area(cells, "AWATER", problems)
+    gnis = _gnis(cells, problems)
     if problems:
         return TigerRowError(
             file=file, line=line, geoid=geoid, reason="; ".join(problems)
@@ -407,6 +438,9 @@ def parse_row(
         classfp=cells.get("CLASSFP") or None,
         funcstat=cells.get("FUNCSTAT") or None,
         mtfcc=cells.get("MTFCC") or None,
+        aland=aland,
+        awater=awater,
+        gnis=gnis,
         attributes={k: v for k, v in cells.items() if k not in NAMED_COLUMNS},
     )
 

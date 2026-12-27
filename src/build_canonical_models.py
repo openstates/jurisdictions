@@ -136,6 +136,7 @@ def _division_identifiers(
         ("census", "cousubfp", division.cousub_fips),
         ("census", "concityfp", division.concity_fips),
         ("nces", "lea", division.lea),
+        ("usgs", "gnis", division.gnis),
         ("census", "lsad", division.lsad),
         ("census", "classfp", division.classfp),
         ("census", "mtfcc", division.mtfcc),
@@ -223,6 +224,8 @@ def build_division(
     geometry = Geometry(
         valid_from=series_asof(release) if release else None,
         boundary=Boundary(),
+        land_area_m2=division.land_area_m2,
+        water_area_m2=division.water_area_m2,
         url=division.geometry_url,
     )
 

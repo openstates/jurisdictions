@@ -230,6 +230,36 @@ def test_geometry_json_round_trip_is_lossless() -> None:
     assert restored.valid_to == geometry.valid_to
 
 
+def test_geometry_area_is_optional() -> None:
+    geometry = Geometry(boundary=Boundary())
+
+    assert geometry.land_area_m2 is None
+    assert geometry.water_area_m2 is None
+
+
+def test_geometry_area_round_trips() -> None:
+    geometry = Geometry(
+        boundary=Boundary(), land_area_m2=4568670, water_area_m2=1279706
+    )
+
+    restored = Geometry.model_validate_json(geometry.model_dump_json())
+
+    assert (restored.land_area_m2, restored.water_area_m2) == (4568670, 1279706)
+
+
+def test_geometry_area_accepts_zero() -> None:
+    geometry = Geometry(boundary=Boundary(), land_area_m2=1390167, water_area_m2=0)
+
+    assert geometry.water_area_m2 == 0
+
+
+@pytest.mark.parametrize("field", ["land_area_m2", "water_area_m2"])
+@pytest.mark.parametrize("value", [-1, 12.5])
+def test_geometry_area_is_a_whole_non_negative_number(field: str, value: float) -> None:
+    with pytest.raises(ValidationError):
+        Geometry(boundary=Boundary(), **{field: value})
+
+
 def test_geometry_validity_window_accepts_none() -> None:
     """Open-ended validity ranges are legal on both ends."""
     geometry = Geometry(boundary=Boundary())

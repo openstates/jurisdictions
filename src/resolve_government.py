@@ -78,6 +78,9 @@ class CensusDivisionRecord(BaseModel):
 
     geometry_source: Source
     geometry_url: str
+    land_area_m2: int | None = None
+    water_area_m2: int | None = None
+    gnis: str | None = None
 
 
 class ResolutionResult(BaseModel):
@@ -286,6 +289,9 @@ def _division(
         funcstat=record.funcstat,
         geometry_source=tiger_source,
         geometry_url=tiger_geometry_url(config, record),
+        land_area_m2=record.aland,
+        water_area_m2=record.awater,
+        gnis=record.gnis,
     )
 
 

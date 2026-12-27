@@ -10,6 +10,8 @@ geometries:
   boundary:
     centroid: null
     extent: null
+  land_area_m2: 72854221
+  water_area_m2: 0
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/1/query?where=GEOID%3D%272709902926%27&outFields=*&outSR=4326&f=geojson
 valid_from: null
 valid_to: null
@@ -26,6 +28,9 @@ identifiers:
 - authority: census
   id_type: statefp
   value: '27'
+- authority: usgs
+  id_type: gnis
+  value: '00663483'
 - authority: census
   id_type: lsad
   value: '44'
