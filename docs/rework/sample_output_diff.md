@@ -115,3 +115,19 @@ no golden counterpart.
   filename slug. Regenerating the golden files from pipeline output today
   would drop researched content (organizations, official URLs, readable
   names) and leave sixteen of the twenty golden Division and Jurisdiction records with no producer.
+
+## Decision (2026-12-26)
+
+The maintainer kept the golden files as the target: pipeline output must
+converge on them, and they are not regenerated from it. The regressions
+are filed:
+
+| Difference | Issue |
+| --- | --- |
+| Jurisdiction `name` in survey capitals | #293 |
+| Jurisdiction `url` from the survey's out-of-date website field | #294 |
+| No governing-body Organization | #295 |
+| No `metadata.urls` | #296 |
+| No `sldust` / `sldlst` on place Divisions | #297 |
+
+The place display name and the filename slug stay open as decisions.

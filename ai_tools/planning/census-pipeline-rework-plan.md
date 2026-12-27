@@ -651,8 +651,12 @@ no unexplained difference. The pipeline renders only Sausalito, Tacoma,
 and DC from the controlled fixtures; against the golden files it shows
 seven `REGRESSION`s or decisions (place display name, `sldust`/`sldlst`,
 Jurisdiction name and URL from the Government Units Survey, organizations,
-`metadata.urls`, filename slug). They are maintainer decisions before Task
-11.3.
+`metadata.urls`, filename slug). Maintainer decision (2026-12-26): the
+golden files stay the target and are not regenerated from pipeline output;
+the regressions are filed as #293 (Jurisdiction name), #294 (Jurisdiction
+url), #295 (governing-body Organization), #296 (`metadata.urls`), and #297
+(state legislative district links). The place display name and filename
+slug remain open.
 
 ### Task 11.2 — Verify changed facts
 Use authoritative source per field. 100% factual changes verified.
