@@ -197,11 +197,14 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
     names = sorted(j.name for j in load_jurisdiction_fixtures())
     assert names == [
         "ANC 1A Government",
+        "Austin Independent School District",
         "City of Austin",
         "Marin City Community Services District Governing Board",
         "Sausalito City Government",
         "Seattle City Government",
+        "State of Texas",
         "Tacoma City Government",
+        "Travis County",
     ]
 
 
@@ -363,10 +366,11 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
     assert dc.canonical_ocdid == "ocd-division/country:us/district:dc"
     assert dc.aliases == ("ocd-division/country:us/state:dc",)
 
-    assert results["176394"].status.value == "QUARANTINED"
-    assert results["184255"].status.value == "QUARANTINED"
+    austin = results["176394"]
+    assert austin.status.value == "VERIFIED"
+    assert austin.canonical_ocdid == "ocd-division/country:us/state:tx/place:austin"
 
-    assert results["176394"].canonical_ocdid is None
+    assert results["184255"].status.value == "QUARANTINED"
     assert results["184255"].canonical_ocdid is None
 
     by_census_id = {
@@ -374,15 +378,7 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
         for record in quarantines
     }
 
-    assert set(by_census_id) == {"176394", "184255"}
-
-    austin = by_census_id["176394"]
-    assert austin.candidate.value == (
-        "ocd-division/country:us/state:tx/place:austin"
-    )
-    assert austin.reason == "not_in_canonical_corpus"
-    assert austin.review.status.value == "pending"
-    assert austin.review.canonical_ocdid is None
+    assert set(by_census_id) == {"184255"}
 
     seattle = by_census_id["184255"]
     assert seattle.candidate.value == (

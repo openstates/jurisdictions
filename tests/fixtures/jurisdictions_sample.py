@@ -46,6 +46,13 @@ MARIN_CITY_CSD_JURISDICTION = _BY_OCDID[
     "ocd-jurisdiction/country:us/state:ca/cdp:marin_city"
     "/special_district:marin_city_community_services_district/special_purpose_district"
 ]
+TEXAS_JURISDICTION = _BY_OCDID["ocd-jurisdiction/country:us/state:tx/government"]
+TRAVIS_COUNTY_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:tx/county:travis/government"
+]
+AUSTIN_ISD_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system"
+]
 
 jur_list = [
     SEATTLE_JURISDICTION,
@@ -54,4 +61,7 @@ jur_list = [
     ANC_1A_JURISDICTION,
     SAUSALITO_JURISDICTION,
     MARIN_CITY_CSD_JURISDICTION,
+    TEXAS_JURISDICTION,
+    TRAVIS_COUNTY_JURISDICTION,
+    AUSTIN_ISD_JURISDICTION,
 ]

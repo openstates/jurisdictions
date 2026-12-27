@@ -131,3 +131,49 @@ are filed:
 | No `sldust` / `sldlst` on place Divisions | #297 |
 
 The place display name and the filename slug stay open as decisions.
+
+## Texas golden set (2026-12-26, #298)
+
+Eight records were added, one per government level around Austin. Each is
+the canonical path's output from the controlled fixtures, with the
+researched corrections below, and the maintainer approved them before they
+were written. `tests/integration/golden/test_golden_texas.py` compares each
+one with the pipeline's record. A comparison expected to fail is marked
+`xfail(strict=True)` and names its issue.
+
+Fixture additions: the Texas rows in
+`tests/fixtures/ocd_master/country-us-canonical.csv` (state, Travis County,
+Austin ISD, Austin, `sldu:14`, `sldl:49`); TIGER SLDU and SLDL excerpts
+(`tl_2025_sldu.csv`, `tl_2025_sldl.csv`); and the Employees Retirement
+System row in the pension-system sheet, which names the State of Texas
+(227541) as its parent. The Government Units Survey has no state government
+rows, so the state record is built from that parent reference.
+
+Austin TX (176394) now verifies on the canonical path, because the roster
+fixture has its `place:austin` row. Seattle (184255) is still quarantined.
+The Austin city Division and Jurisdiction differ from their golden files
+only as recorded in §B and the Decision table above.
+
+| Golden record | Pipeline | Corrected in the golden file (source) | Comparison |
+| --- | --- | --- | --- |
+| `state:tx` Division | state path (`state_governments`, `build_state_models`) | none | passes |
+| `state:tx/government` Jurisdiction, with the Texas Legislature, Senate, House and the SD 14 / HD 49 Posts (Open States) | state path | `name` `TEXAS` → `State of Texas`; `url` empty but cited → `https://www.texas.gov/` (texas.gov) | xfail #293, #294 |
+| `sldu:14` Division | state path, TIGER SLDU | none | passes |
+| `sldl:49` Division | state path, TIGER SLDL | none | passes |
+| `county:travis` Division | county path | none | passes |
+| `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County`; `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (county site) | xfail #293, #294 |
+| `county:travis/school_district:austin_isd` Division | quarantined: the candidate `…/school_district:austin_independent_school_district` is not in the roster | `display_name` `austin isd` → `Austin Independent School District` (TIGER UNSD `NAME`) | xfail #300, #301 |
+| `…/school_district:austin_isd/school_system` Jurisdiction | quarantined, as above | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District`; `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (district site) | xfail #300, #293, #294 |
+
+The school district Division and Jurisdiction were previewed by matching the
+roster's `census_geoid` (4808940) to the TIGER GEOID by hand, which is the
+fix #300 tracks. The Jurisdiction filenames follow the corrected names, so the
+pipeline's paths differ until #293 is fixed.
+
+Not in this set: the Commissioners Court and the Board of Trustees (#295);
+the congressional district, Railroad Commission, Supreme Court and District
+Attorney (#299).
+
+Gaps found: no `src` loader for the school finance crosswalk (PID6 → NCES
+id), which the harness reads from `elsec24t_2024.csv`, and no `src` caller of
+`build_state_models`; the harness is the only one.

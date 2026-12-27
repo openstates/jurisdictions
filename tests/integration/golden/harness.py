@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import csv
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ import yaml
 
 from civic_schemas.shared.ocdid import OCDIdParsed
 from src.build_canonical_models import CanonicalModels, build_canonical_models
+from src.build_state_models import build_state_models
 from src.governed_counties import verify_governed_counties
 from src.init_migration.generate_pipeline import GeneratePipeline
 from src.init_migration.pipeline_models import (
@@ -41,9 +42,11 @@ from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.shared.source import Source
 from src.normalize_government import (
+    GovernmentRecord,
     GovernmentType,
     NormalizationResult,
     normalize_records,
+    state_governments,
 )
 from src.ocdid_rule_engine import generate_candidate
 from src.ocdid_validation import (
@@ -69,7 +72,7 @@ from src.resolve_government import (
     resolve_governed_counties,
     resolve_government,
 )
-from src.sources import census_gus, census_tiger
+from src.sources import census_gus, census_tiger, openstates_metadata
 from src.sources.census_tiger import TigerRecord, load_tiger_config
 from src.sources.consolidated_governments import load_consolidations
 from src.sources.county_links import (
@@ -589,6 +592,184 @@ def render_canonical_golden_fixtures(
         )
 
     return models, quarantines, unresolved, written
+
+
+# ---------------------------------------------------------------------- texas
+
+TEXAS_STATE = "TX"
+# The date the installed Open States metadata release was read for the Texas
+# golden records.
+OPENSTATES_RETRIEVED_AT = datetime(2026, 12, 27, tzinfo=UTC)
+TEXAS_GOVERNMENT_FIXTURES = (
+    ("gov_units_2026_general_purpose.csv", GovernmentKind.GENERAL_PURPOSE),
+    ("gov_units_2026_school_district.csv", GovernmentKind.SCHOOL_DISTRICT),
+)
+TEXAS_STATE_GOVERNMENT_FIXTURE = "gov_units_2026_public_pension_system.csv"
+TEXAS_TIGER_LAYER_FIXTURES = (
+    ("state", "tl_2025_us_state.csv"),
+    ("county", "tl_2025_us_county.csv"),
+    ("place", "tl_2025_place.csv"),
+    ("school_district_unified", "tl_2025_unsd.csv"),
+    ("state_legislative_district_upper", "tl_2025_sldu.csv"),
+    ("state_legislative_district_lower", "tl_2025_sldl.csv"),
+)
+LEGISLATIVE_DISTRICT_LAYERS = frozenset(
+    {"state_legislative_district_upper", "state_legislative_district_lower"}
+)
+SCHOOL_CROSSWALK_CSV = FIXTURES_ROOT / "census_school_finance" / "elsec24t_2024.csv"
+
+
+def _gus_sheet(filename: str, kind: GovernmentKind):
+    parsed = census_gus.parse_sheet_snapshot(
+        load_snapshot(FIXTURES_ROOT / "census_gus" / filename), kind
+    )
+    if parsed.metadata is None:
+        raise ValueError(f"Census fixture {filename} did not carry snapshot metadata")
+    return parsed, source_from_snapshot(
+        parsed.metadata,
+        source_description="Census government normalization input",
+    )
+
+
+def load_texas_government_fixtures() -> list[GovernmentRecord]:
+    """Every normalized government in the Census fixtures, the state governments included."""
+    governments: list[GovernmentRecord] = []
+    for filename, kind in TEXAS_GOVERNMENT_FIXTURES:
+        parsed, source = _gus_sheet(filename, kind)
+        governments += normalize_records(
+            parsed.records, source=source, source_errors=parsed.errors
+        ).records
+    parsed, source = _gus_sheet(
+        TEXAS_STATE_GOVERNMENT_FIXTURE, GovernmentKind.PUBLIC_PENSION_SYSTEM
+    )
+    governments += state_governments(parsed.records, source=source)
+    return governments
+
+
+def load_texas_tiger_records() -> tuple[list[TigerRecord], dict[str, Source]]:
+    """TIGER records for every Texas golden level, with each layer's source."""
+    config = load_tiger_config()
+    records: list[TigerRecord] = []
+    layer_sources: dict[str, Source] = {}
+    for layer, filename in TEXAS_TIGER_LAYER_FIXTURES:
+        parsed = census_tiger.parse_csv_snapshot(
+            load_snapshot(FIXTURES_ROOT / "tiger" / filename), config, layer
+        )
+        if parsed.metadata is None:
+            raise ValueError(f"TIGER {layer} fixture did not carry snapshot metadata")
+        if parsed.errors:
+            raise ValueError(f"TIGER {layer} fixture carried row errors: {parsed.errors}")
+        records.extend(parsed.records)
+        layer_sources[layer] = source_from_snapshot(
+            parsed.metadata,
+            source_description="TIGER geography resolver input",
+        )
+    return records, layer_sources
+
+
+def load_school_crosswalk() -> dict[str, str]:
+    """Census government id to NCES district id, from the school finance fixture."""
+    rows = csv.DictReader(load_snapshot(SCHOOL_CROSSWALK_CSV).read_text().splitlines())
+    return {row["PID6"]: row["NCESID"] for row in rows}
+
+
+def canonicalize_texas_golden_fixtures() -> tuple[
+    dict[str, list[Division | Jurisdiction]],
+    list[OCDIDQuarantineRecord],
+]:
+    """Build the Texas state, county and school district records from the fixtures.
+
+    The city of Austin is built by the municipal path.
+    """
+    governments = load_texas_government_fixtures()
+    records, layer_sources = load_texas_tiger_records()
+    geographies = [r for r in records if r.layer not in LEGISLATIVE_DISTRICT_LAYERS]
+    districts = [r for r in records if r.layer in LEGISLATIVE_DISTRICT_LAYERS]
+    config = load_tiger_config()
+    county_lookup = load_golden_county_lookup()
+    crosswalk = load_school_crosswalk()
+    canonical = load_golden_canonical_index()
+    division_relationships = load_division_relationships()
+
+    models: dict[str, list[Division | Jurisdiction]] = {}
+    quarantines: list[OCDIDQuarantineRecord] = []
+    for government in governments:
+        if government.state != TEXAS_STATE or government.government_type not in (
+            GovernmentType.STATE,
+            GovernmentType.COUNTY,
+            GovernmentType.SCHOOL_DISTRICT,
+        ):
+            continue
+        resolution = resolve_government(
+            government,
+            geographies,
+            config=config,
+            tiger_source=layer_sources["place"],
+            school_nces_ids=crosswalk,
+            county_lookup=county_lookup,
+            governments=governments,
+            layer_sources=layer_sources,
+        )
+        if resolution.division is None:
+            raise ValueError(
+                f"{government.census_government_id}: {resolution.status.value}"
+            )
+        validation = validate_candidate(
+            generate_candidate(government, resolution.division), canonical
+        )
+        if validation.status is OCDIDValidationStatus.QUARANTINED:
+            quarantines.append(
+                build_quarantine_record(
+                    government=government,
+                    division=resolution.division,
+                    validation=validation,
+                )
+            )
+            continue
+        if government.government_type is GovernmentType.STATE:
+            state = build_state_models(
+                government=government,
+                resolved_division=resolution.division,
+                validation=validation,
+                legislature=openstates_metadata.load_legislature(government.state),
+                legislative_districts=districts,
+                index=canonical,
+                tiger_config=config,
+                geometry_sources=layer_sources,
+                openstates_source=openstates_metadata.source(
+                    retrieved_at=OPENSTATES_RETRIEVED_AT
+                ),
+            )
+            built = [state.canonical.division, state.canonical.jurisdiction]
+            built += list(state.districts)
+        else:
+            pair = build_canonical_models(
+                government=government,
+                resolved_division=resolution.division,
+                validation=validation,
+                division_relationships=division_relationships,
+            )
+            built = [pair.division, pair.jurisdiction, *pair.counties]
+        models[government.census_government_id] = built
+    return models, quarantines
+
+
+def render_texas_golden_fixtures(
+    root: Path,
+) -> tuple[
+    dict[str, list[Division | Jurisdiction]],
+    list[OCDIDQuarantineRecord],
+    list[Path],
+]:
+    """Render the Texas state, county and school district records into ``root``."""
+    refuse_golden_root(root)
+    models, quarantines = canonicalize_texas_golden_fixtures()
+    written = [
+        write_yaml_record(record, root, namespace="test")
+        for census_id in sorted(models)
+        for record in models[census_id]
+    ]
+    return models, quarantines, written
 
 
 # ------------------------------------------------------------------- pipeline

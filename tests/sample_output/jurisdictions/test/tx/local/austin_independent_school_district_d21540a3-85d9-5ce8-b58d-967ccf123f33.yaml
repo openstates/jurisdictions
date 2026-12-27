@@ -1,0 +1,66 @@
+id: d21540a3-85d9-5ce8-b58d-967ccf123f33
+ocdid: ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system
+administrative_levels:
+- administrativeArea2
+name: Austin Independent School District
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.austinisd.org/
+classification: school_system
+feature_flags:
+- identifiers
+- sourcing
+- url
+organizations: []
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '213227'
+sourcing:
+  sources:
+    u_s_census_bureau_government_units_survey_2026:
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    austin_isd_website:
+      source_name: Austin Independent School District
+      source_type: human_researched
+      source_url: https://www.austinisd.org/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-26T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    administrative_levels:
+    - u_s_census_bureau_government_units_survey_2026
+    name:
+    - austin_isd_website
+    classification:
+    - u_s_census_bureau_government_units_survey_2026
+    identifiers.census.gus_pid:
+    - u_s_census_bureau_government_units_survey_2026
+    url:
+    - austin_isd_website
+reviews: []
+metadata: null

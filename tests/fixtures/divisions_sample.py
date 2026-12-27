@@ -54,6 +54,13 @@ ANC_1A_COMMISSION_DIVISION = _BY_OCDID["ocd-division/country:us/district:dc/anc:
 ANC_1A_11_DIVISION = _BY_OCDID[
     "ocd-division/country:us/district:dc/anc:1a/council_district:11"
 ]
+TEXAS_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx"]
+TEXAS_SENATE_14_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/sldu:14"]
+TEXAS_HOUSE_49_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/sldl:49"]
+TRAVIS_COUNTY_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/county:travis"]
+AUSTIN_ISD_DIVISION = _BY_OCDID[
+    "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd"
+]
 
 div_list = [
     SEATTLE_DIVISION,
@@ -70,4 +77,9 @@ div_list = [
     SAUSALITO_MARIN_CITY_SCHOOL_DIVISION,
     ANC_1A_COMMISSION_DIVISION,
     ANC_1A_11_DIVISION,
+    TEXAS_DIVISION,
+    TEXAS_SENATE_14_DIVISION,
+    TEXAS_HOUSE_49_DIVISION,
+    TRAVIS_COUNTY_DIVISION,
+    AUSTIN_ISD_DIVISION,
 ]

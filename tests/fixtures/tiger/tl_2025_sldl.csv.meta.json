@@ -1,0 +1,12 @@
+{
+  "dataset": "TIGER/Line Shapefiles, SLDL (attribute table excerpt of tl_2025_48_sldl)",
+  "filename": "tl_2025_sldl.csv",
+  "publication_date": "2025-09-22T23:49:41+00:00",
+  "release": "2025",
+  "retrieved_at": "2026-12-27T02:18:18+00:00",
+  "sha256": "0680fd1b45bfd8e40ac0a219b67f3116681198fcd382bdb9ce818d3cc2690609",
+  "size_bytes": 202,
+  "source": "tiger",
+  "source_name": "Census TIGER/Line",
+  "url": "https://www2.census.gov/geo/tiger/TIGER2025/SLDL/"
+}
