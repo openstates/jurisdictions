@@ -35,6 +35,7 @@ from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind
 from src.sources.government_units_merge import merge
 from src.sources.snapshot import load_snapshot, source_from_snapshot
+from src.sources.website_checks import WebsiteCheck, WebsiteChecks, website_source
 from src.utils.deterministic_id import generate_id
 from src.utils.feature_flags import missing_flagged_fields
 
@@ -365,12 +366,44 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
     assert jurisdiction.classification is ClassificationEnum.GOVERNMENT
     assert jurisdiction.administrative_levels == [AdministrativeLevel.LOCALITY]
     assert jurisdiction.identifiers.get("gus_pid", "census").value == "161205"
-    assert str(jurisdiction.url) == "https://www.sausalito.gov/"
     assert "division_relationships" not in jurisdiction.model_dump()
 
     assert models.division.jurisdiction_id == jurisdiction.ocdid
     [edge_source] = models.division.sourcing.sources_for("jurisdiction_id")
     assert edge_source.dataset == "Government Units Survey"
+
+
+def test_a_listed_website_that_loads_is_the_jurisdiction_url() -> None:
+    check = WebsiteCheck(
+        requested_url="https://www.sausalito.gov/",
+        final_url="https://www.sausalito.gov/",
+        status_code=200,
+        checked_at=datetime(2026, 12, 27, tzinfo=UTC),
+    )
+
+    jurisdiction = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        website_checks=WebsiteChecks.from_checks([check]),
+    ).jurisdiction
+
+    assert str(jurisdiction.url) == "https://www.sausalito.gov/"
+    assert jurisdiction.sourcing.sources_for("url") == [
+        _government().source,
+        website_source(check),
+    ]
+
+
+def test_a_listed_website_without_a_check_that_loads_leaves_url_empty_and_uncited() -> None:
+    jurisdiction = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    ).jurisdiction
+
+    assert jurisdiction.url is None
+    assert "url" not in jurisdiction.sourcing.fields
 
 
 def test_school_government_uses_school_system_jurisdiction_classification() -> None:
@@ -587,7 +620,7 @@ def test_changed_content_advances_updated_at() -> None:
     models = build_canonical_models(
         government=_government(
             source=_rechecked("Government Units Survey"),
-            website="https://www.sausalito.gov/home",
+            name="TOWN OF SAUSALITO",
         ),
         resolved_division=_division(
             geometry_source=_rechecked("TIGER/Line"),
@@ -612,6 +645,16 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
         government=_government(),
         resolved_division=_division(),
         validation=_verified(),
+        website_checks=WebsiteChecks.from_checks(
+            [
+                WebsiteCheck(
+                    requested_url="https://www.sausalito.gov/",
+                    final_url="https://www.sausalito.gov/",
+                    status_code=200,
+                    checked_at=datetime(2026, 12, 27, tzinfo=UTC),
+                )
+            ]
+        ),
     )
 
     assert models.jurisdiction.feature_flags == [

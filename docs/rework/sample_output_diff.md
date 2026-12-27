@@ -157,19 +157,21 @@ only as recorded in §B and the Decision table above.
 | Golden record | Pipeline | Corrected in the golden file (source) | Comparison |
 | --- | --- | --- | --- |
 | `state:tx` Division | state path (`state_governments`, `build_state_models`) | none | passes |
-| `state:tx/government` Jurisdiction, with the Texas Legislature, Senate, House and the SD 14 / HD 49 Posts (Open States) | state path | `name` `TEXAS` → `State of Texas` (texas.gov; the pipeline writes it since #293); `url` empty but cited → `https://www.texas.gov/` (texas.gov) | xfail #294 |
+| `state:tx/government` Jurisdiction, with the Texas Legislature, Senate, House and the SD 14 / HD 49 Posts (Open States) | state path | `name` `TEXAS` → `State of Texas` (texas.gov; the pipeline writes it since #293); `url` empty but cited → `https://www.texas.gov/` (texas.gov); since #294 the pipeline leaves it empty and uncited | xfail #303 |
 | `sldu:14` Division | state path, TIGER SLDU | none | passes |
 | `sldl:49` Division | state path, TIGER SLDL | none | passes |
 | `county:travis` Division | county path | none | passes |
-| `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County` (TIGER county `NAMELSAD`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (county site) | xfail #294 |
+| `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County` (TIGER county `NAMELSAD`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (the pipeline writes it since #294, cited to the survey and the website check) | passes |
 | `county:travis/school_district:austin_isd` Division | school district path; verified by the roster's `census_geoid` (#300) | `display_name` `austin isd` → `Austin Independent School District` (TIGER UNSD `NAME`); the pipeline writes it since #301 | passes |
-| `…/school_district:austin_isd/school_system` Jurisdiction | school district path | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District` (TIGER UNSD `NAME`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (district site) | xfail #294 |
+| `…/school_district:austin_isd/school_system` Jurisdiction | school district path | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District` (TIGER UNSD `NAME`; the survey name in `other_names`; the pipeline writes both since #293); `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (the pipeline writes it since #294 from the NCES LEA directory, cited to the directory and the website check) | passes |
 
 The school district Division and Jurisdiction were first previewed by
 matching the roster's `census_geoid` (4808940) to the TIGER GEOID by hand.
 Since #300 the pipeline makes that match. Since #301 the Division matches its
 golden file. Since #293 the three Texas Jurisdictions, and their file paths,
-match their golden files except for `url` (#294).
+match their golden files except for `url` (#294). Since #294 the Travis
+County and Austin ISD Jurisdictions match in full; the state Jurisdiction
+differs only in `url` (#303).
 
 ### Jurisdiction names (2026-12-26, #293)
 
@@ -180,6 +182,26 @@ and Austin ISD Jurisdictions cite `name` to TIGER and keep the survey name in
 Marin City Jurisdiction is renamed from `… Governing Board` (the governing
 body is an Organization) to `Marin City Community Services District`, the
 name on the district's own site. Each renamed file's path follows its name.
+
+### Jurisdiction websites (2026-12-27, #294)
+
+The maintainer approved writing `url` only from a website check that loads
+(`src/sources/website_checks.py`, `src/jurisdiction_websites.py`), with a
+school district's listed address taken from the NCES LEA directory
+(`src/sources/nces_lea_directory.py`). Fixtures: a three-row excerpt of the
+2024-25 LEA directory (`tests/fixtures/nces_ccd/`) and one recorded check run
+of the eight listed addresses in the fixtures, made 2026-12-27 06:09:52 UTC
+(`tests/fixtures/website_checks/website_checks.csv`). The Travis County and
+Austin ISD golden Jurisdictions keep their `url` values; each is now cited to
+the source that listed the address and to the check, and the hand-researched
+website sources nothing cited any longer were removed.
+
+The recorded run: Travis County's survey address redirects to
+`https://www.traviscountytx.gov/`; Austin ISD's NCES address to
+`https://www.austinisd.org/`; Tacoma's to `https://tacoma.gov/` (a second run
+timed out); Sausalito's old domain still loads at `http://www.ci.sausalito.ca.us/`;
+Seattle's returns 403; Austin city's and Austin ISD's survey hosts do not
+resolve. These are recorded on #303.
 
 Not in this set: the Commissioners Court and the Board of Trustees (#295);
 the congressional district, Railroad Commission, Supreme Court and District

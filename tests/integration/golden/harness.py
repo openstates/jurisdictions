@@ -72,7 +72,12 @@ from src.resolve_government import (
     resolve_governed_counties,
     resolve_government,
 )
-from src.sources import census_gus, census_tiger, openstates_metadata
+from src.sources import (
+    census_gus,
+    census_tiger,
+    nces_lea_directory,
+    openstates_metadata,
+)
 from src.sources.census_tiger import TigerRecord, load_tiger_config
 from src.sources.consolidated_governments import load_consolidations
 from src.sources.county_links import (
@@ -82,9 +87,11 @@ from src.sources.county_links import (
 )
 from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind
+from src.sources.nces_lea_directory import LeaDirectory
 from src.sources.ocd_aliases import load_ocd_aliases
 from src.sources.ocd_master import OCDMasterIndex
 from src.sources.snapshot import load_snapshot, source_from_snapshot
+from src.sources.website_checks import load_website_checks
 from src.utils.deterministic_id import generate_id
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -525,6 +532,8 @@ def canonicalize_golden_government_fixtures() -> tuple[
     consolidations = load_consolidations()
     canonical = load_golden_canonical_index()
     division_relationships = load_division_relationships()
+    website_checks = load_website_checks(WEBSITE_CHECKS_CSV)
+    lea_directory = load_lea_directory()
     state_counties = [record for record in records if record.geography == "county"]
 
     models: dict[str, CanonicalModels] = {}
@@ -560,6 +569,8 @@ def canonicalize_golden_government_fixtures() -> tuple[
             validation=validation,
             governed_counties=governed.counties,
             division_relationships=division_relationships,
+            website_checks=website_checks,
+            lea_directory=lea_directory,
         )
 
     unresolved = sorted(
@@ -617,6 +628,13 @@ LEGISLATIVE_DISTRICT_LAYERS = frozenset(
     {"state_legislative_district_upper", "state_legislative_district_lower"}
 )
 SCHOOL_CROSSWALK_CSV = FIXTURES_ROOT / "census_school_finance" / "elsec24t_2024.csv"
+LEA_DIRECTORY_CSV = FIXTURES_ROOT / "nces_ccd" / "ccd_lea_029_2425_w_1a_073025.csv"
+WEBSITE_CHECKS_CSV = FIXTURES_ROOT / "website_checks" / "website_checks.csv"
+
+
+def load_lea_directory() -> LeaDirectory:
+    """The NCES LEA directory excerpt, cited to its snapshot."""
+    return nces_lea_directory.parse_snapshot(load_snapshot(LEA_DIRECTORY_CSV))
 
 
 def _gus_sheet(filename: str, kind: GovernmentKind):
@@ -690,6 +708,8 @@ def canonicalize_texas_golden_fixtures() -> tuple[
     crosswalk = load_school_crosswalk()
     canonical = load_golden_canonical_index()
     division_relationships = load_division_relationships()
+    website_checks = load_website_checks(WEBSITE_CHECKS_CSV)
+    lea_directory = load_lea_directory()
 
     models: dict[str, list[Division | Jurisdiction]] = {}
     quarantines: list[OCDIDQuarantineRecord] = []
@@ -739,6 +759,7 @@ def canonicalize_texas_golden_fixtures() -> tuple[
                 openstates_source=openstates_metadata.source(
                     retrieved_at=OPENSTATES_RETRIEVED_AT
                 ),
+                website_checks=website_checks,
             )
             built = [state.canonical.division, state.canonical.jurisdiction]
             built += list(state.districts)
@@ -748,6 +769,8 @@ def canonicalize_texas_golden_fixtures() -> tuple[
                 resolved_division=resolution.division,
                 validation=validation,
                 division_relationships=division_relationships,
+                website_checks=website_checks,
+                lea_directory=lea_directory,
             )
             built = [pair.division, pair.jurisdiction, *pair.counties]
         models[government.census_government_id] = built

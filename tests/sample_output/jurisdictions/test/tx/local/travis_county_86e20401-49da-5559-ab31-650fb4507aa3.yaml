@@ -40,18 +40,6 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    travis_county_website:
-      source_name: Travis County, Texas
-      source_type: human_researched
-      source_url: https://www.traviscountytx.gov/
-      source_description: null
-      dataset: null
-      release: null
-      publication_date: null
-      retrieval_date: '2026-12-26T00:00:00Z'
-      license: unknown
-      license_url: null
-      credit: null
     census_tiger_line_tiger_line_shapefiles_county_attribute_table_excerpt_of_tl_2025_us_county_2025:
       source_name: Census TIGER/Line
       source_type: programmatically_generated
@@ -64,18 +52,32 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
+    www_traviscountytx_gov:
+      source_name: www.traviscountytx.gov
+      source_type: programmatically_generated
+      source_url: https://www.traviscountytx.gov/
+      source_description: Requested http://www.co.travis.tx.us/; it loaded at this
+        address.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T06:09:52Z'
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     administrative_levels:
     - u_s_census_bureau_government_units_survey_2026
-    name:
-    - census_tiger_line_tiger_line_shapefiles_county_attribute_table_excerpt_of_tl_2025_us_county_2025
     classification:
     - u_s_census_bureau_government_units_survey_2026
     identifiers.census.gus_pid:
     - u_s_census_bureau_government_units_survey_2026
-    url:
-    - travis_county_website
+    name:
+    - census_tiger_line_tiger_line_shapefiles_county_attribute_table_excerpt_of_tl_2025_us_county_2025
     other_names:
     - u_s_census_bureau_government_units_survey_2026
+    url:
+    - u_s_census_bureau_government_units_survey_2026
+    - www_traviscountytx_gov
 reviews: []
 metadata: null

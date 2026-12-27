@@ -22,6 +22,7 @@ from civic_schemas.shared.relationship import (
 from src.admin_levels import governing_level
 from src.administrative_ordering import in_display_order
 from src.jurisdiction_names import StateGovernmentNames, jurisdiction_name
+from src.jurisdiction_websites import jurisdiction_website
 from src.models.division import (
     Boundary,
     Division,
@@ -49,6 +50,8 @@ from src.sources.census_2020_population import (
 )
 from src.sources.census_tiger import series_asof
 from src.sources.division_relationships import DivisionRelationships
+from src.sources.nces_lea_directory import LeaDirectory
+from src.sources.website_checks import WebsiteChecks
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
 
@@ -318,6 +321,8 @@ def build_jurisdiction(
     prior: Jurisdiction | None = None,
     organizations: Sequence[Organization] | None = None,
     state_names: StateGovernmentNames | None = None,
+    website_checks: WebsiteChecks | None = None,
+    lea_directory: LeaDirectory | None = None,
 ) -> Jurisdiction:
     """Build a canonical Jurisdiction governing one verified canonical Division.
 
@@ -326,6 +331,10 @@ def build_jurisdiction(
     ``src.jurisdiction_names.jurisdiction_name``, with ``state_names`` for a
     state government; ``name`` is cited to the sources it was taken from,
     and the survey's name kept in ``other_names`` to the government listing.
+    Its ``url`` comes from ``src.jurisdiction_websites.jurisdiction_website``:
+    a listed website whose check in ``website_checks`` loads, the NCES
+    ``lea_directory`` listing a school district's. Without one, ``url`` is
+    empty and uncited.
 
     ``organizations`` are the government's bodies, such as a state's
     legislature, written in display order; when omitted they come from
@@ -357,19 +366,23 @@ def build_jurisdiction(
 
     levels = [governing_level(jurisdiction_ocdid)]
     named = jurisdiction_name(government, record, state_names=state_names)
+    website = jurisdiction_website(
+        government, record, website_checks=website_checks, lea_directory=lea_directory
+    )
     sourcing = _cite(
         government.source,
         [
             "administrative_levels",
             "classification",
             "identifiers.census.gus_pid",
-            "url",
         ],
     )
     for source in named.sources:
         sourcing.add("name", source)
     if named.other_names:
         sourcing.add("other_names", government.source)
+    for source in website.sources:
+        sourcing.add("url", source)
     if governed_counties:
         if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in levels:
             levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
@@ -391,7 +404,7 @@ def build_jurisdiction(
         ),
         name=named.name,
         other_names=named.other_names,
-        url=government.website,
+        url=website.url,
         classification=classification,
         identifiers=[
             Identifier(
@@ -518,12 +531,15 @@ def build_canonical_models(
     division_relationships: DivisionRelationships | None = None,
     organizations: Sequence[Organization] | None = None,
     state_names: StateGovernmentNames | None = None,
+    website_checks: WebsiteChecks | None = None,
+    lea_directory: LeaDirectory | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
-    ``organizations`` are the government's bodies, and ``state_names`` the
-    state government names, defaulting to the repository's file; see
-    ``build_jurisdiction``.
+    ``organizations`` are the government's bodies; ``state_names`` the state
+    government names, defaulting to the repository's file; and
+    ``website_checks`` and ``lea_directory`` the inputs to the Jurisdiction's
+    ``url``. See ``build_jurisdiction``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -577,6 +593,8 @@ def build_canonical_models(
         prior=prior_jurisdiction,
         organizations=organizations,
         state_names=state_names,
+        website_checks=website_checks,
+        lea_directory=lea_directory,
     )
     division = governed_by(
         division,

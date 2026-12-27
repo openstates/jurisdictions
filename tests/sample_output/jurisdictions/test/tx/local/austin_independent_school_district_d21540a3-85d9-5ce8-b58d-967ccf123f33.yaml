@@ -40,18 +40,6 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    austin_isd_website:
-      source_name: Austin Independent School District
-      source_type: human_researched
-      source_url: https://www.austinisd.org/
-      source_description: null
-      dataset: null
-      release: null
-      publication_date: null
-      retrieval_date: '2026-12-26T00:00:00Z'
-      license: unknown
-      license_url: null
-      credit: null
     ? census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
     : source_name: Census TIGER/Line
       source_type: programmatically_generated
@@ -65,18 +53,44 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
+    ? nces_common_core_of_data_local_education_agency_school_district_universe_survey_directory_excerpt_of_ccd_lea_029_2425_w_1a_073025_2024_2025
+    : source_name: NCES Common Core of Data
+      source_type: programmatically_generated
+      source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
+      source_description: null
+      dataset: Local Education Agency (School District) Universe Survey, Directory
+        (excerpt of ccd_lea_029_2425_w_1a_073025)
+      release: 2024-2025
+      publication_date: '2025-12-26T22:31:08Z'
+      retrieval_date: '2026-12-27T06:05:19Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    www_austinisd_org:
+      source_name: www.austinisd.org
+      source_type: programmatically_generated
+      source_url: https://www.austinisd.org/
+      source_description: Requested http://www.austinisd.org; it loaded at this address.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T06:09:52Z'
+      license: unknown
+      license_url: null
+      credit: null
   fields:
     administrative_levels:
     - u_s_census_bureau_government_units_survey_2026
-    name:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
     classification:
     - u_s_census_bureau_government_units_survey_2026
     identifiers.census.gus_pid:
     - u_s_census_bureau_government_units_survey_2026
-    url:
-    - austin_isd_website
+    name:
+    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
     other_names:
     - u_s_census_bureau_government_units_survey_2026
+    url:
+    - nces_common_core_of_data_local_education_agency_school_district_universe_survey_directory_excerpt_of_ccd_lea_029_2425_w_1a_073025_2024_2025
+    - www_austinisd_org
 reviews: []
 metadata: null

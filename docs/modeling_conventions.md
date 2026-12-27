@@ -117,6 +117,16 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 - **`other_names`**: abbreviations and variant spellings found in official
   sources, including the Census Government Units spelling when it differs
   from `name` by more than capitals and punctuation ("COUNTY OF TRAVIS").
+- **`url`**: the government's official website, written only when a check
+  of a listed address loaded. The addresses are the NCES Common Core of Data
+  LEA directory's website for a school district (found by its NCES `LEAID`,
+  which is the TIGER/Line GEOID) and the Census Government Units listing's
+  website. A check requests the address once, following redirects, and the
+  final address is written: the listing's `http://www.co.travis.tx.us/` is
+  written as `https://www.traviscountytx.gov/`. `url` is cited to the source
+  that listed the address and to the address it loaded at, with the check
+  time. An address that was not checked or did not load is not written, and
+  `url` stays empty and uncited.
 - **`valid_from`**: the date the government was established: incorporation,
   formation, or charter ratification. For a charter city, use the date
   voters ratified the current charter.

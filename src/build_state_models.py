@@ -34,6 +34,7 @@ from src.sources.census_tiger import TigerConfig, TigerRecord
 from src.sources.legislative_seats import LegislativeSeats
 from src.sources.ocd_master import OCDMasterIndex
 from src.sources.openstates_metadata import OpenStatesLegislature
+from src.sources.website_checks import WebsiteChecks
 
 
 class StateModels(BaseModel):
@@ -66,6 +67,7 @@ def build_state_models(
     prior_jurisdiction: Jurisdiction | None = None,
     prior_districts: Sequence[Division] = (),
     state_names: StateGovernmentNames | None = None,
+    website_checks: WebsiteChecks | None = None,
 ) -> StateModels:
     """Build the canonical records for one state government and its legislature.
 
@@ -74,7 +76,8 @@ def build_state_models(
     sources by layer. ``seated`` lists the chambers whose districts elect
     designated seats. The ``prior_*`` records are those already on disk.
     ``state_names`` gives the state government's name, defaulting to
-    ``config/state_government_names.yaml``.
+    ``config/state_government_names.yaml``, and ``website_checks`` the
+    checks its ``url`` is written from.
     """
     if government.government_type is not GovernmentType.STATE:
         raise ValueError(
@@ -94,6 +97,7 @@ def build_state_models(
             legislature, matches, openstates_source=openstates_source, seated=seated
         ),
         state_names=state_names,
+        website_checks=website_checks,
     )
     if canonical.jurisdiction.ocdid != legislature.jurisdiction_id:
         raise ValueError(

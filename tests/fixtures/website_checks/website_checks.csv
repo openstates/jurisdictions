@@ -1,0 +1,9 @@
+requested_url,final_url,status_code,checked_at,error
+http://www.austin.isd.tenet.edu,,,2026-12-27T06:09:52+00:00,ConnectError
+http://www.austinisd.org,https://www.austinisd.org/,200,2026-12-27T06:09:52+00:00,
+http://www.ci.sausalito.ca.us,http://www.ci.sausalito.ca.us/,200,2026-12-27T06:09:52+00:00,
+http://www.ci.seattle.wa.us/,http://www.ci.seattle.wa.us/,403,2026-12-27T06:09:52+00:00,
+http://www.cityoftacoma.org/,https://tacoma.gov/,200,2026-12-27T06:09:52+00:00,
+http://www.co.travis.tx.us/,https://www.traviscountytx.gov/,200,2026-12-27T06:09:52+00:00,
+http://www.dc.gov,https://dc.gov/,200,2026-12-27T06:09:52+00:00,
+http://www.w.austintexas.gov,,,2026-12-27T06:09:52+00:00,ConnectError
