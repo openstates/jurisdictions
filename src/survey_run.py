@@ -391,6 +391,7 @@ def build_government(
             division_relationships=inputs.division_relationships,
             website_checks=inputs.website_checks,
             lea_directory=inputs.lea_directory,
+            place_legislative_districts=inputs.place_legislative_districts,
         )
     except (ValueError, KeyError) as error:
         logger.warning(

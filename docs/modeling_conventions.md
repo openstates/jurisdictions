@@ -52,12 +52,16 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 
 ## Divisions
 
-- **`display_name`**: the Open Civic Data name when OCD has one, otherwise the
-  Census legal name (`NAMELSAD`). Notes in parentheses in OCD names, such as
-  "(effective Jan 2015)", are removed.
+- **`display_name`**:
+  - Incorporated places, census-designated places, consolidated cities,
+    county subdivisions, and school districts: the TIGER/Line name (`NAME`),
+    such as "Sausalito" rather than Open Civic Data's "Sausalito city".
+  - Other divisions: the Open Civic Data name when OCD has one, otherwise
+    the TIGER/Line name. Notes in parentheses in OCD names, such as
+    "(effective Jan 2015)", are removed.
 - **`other_names`**: other names from official sources that differ from
-  `display_name`, such as the Census short name ("Tacoma" for "Tacoma city")
-  or a government's own label ("SMD 1A01").
+  `display_name`, such as the Census legal name ("Tacoma city" for
+  "Tacoma") or a government's own label ("SMD 1A01").
 - **`valid_from`**: the date the division came into existence, such as an
   incorporation date, a charter or charter-amendment date, or the date a
   district plan was adopted.
@@ -65,9 +69,15 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   `valid_from` is the series' as-of date; `valid_to` stays empty while the
   boundary is current.
 - **Census identifiers**:
-  - `namelsad` (the Census legal name) is recorded only for areas the Census
-    defines, such as incorporated places and census-designated places. It is
-    not recorded for council districts or single-member districts.
+  - `namelsad` is the TIGER/Line `NAMELSAD`: the name with its legal or
+    statistical area description, such as "Sausalito city" or "Marin City
+    CDP" or "Travis County". It is recorded, cited to TIGER/Line, for every
+    Census-defined area whose TIGER/Line layer has it: incorporated places,
+    census-designated places, consolidated cities, county subdivisions,
+    counties, state legislative districts, and congressional districts.
+    School district layers have no `NAMELSAD`. It is also listed in
+    `other_names` when it differs from `display_name`. It is not recorded
+    for council districts or single-member districts.
   - `countyfp` and `county_names` list every county a division lies in, one
     identifier per county, sorted by county FIPS code. Places, including
     census-designated places, take their counties from the Census national
@@ -83,9 +93,17 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     `county_names` are the TIGER/Line county names,
     such as "Travis" rather than "Travis County". A county records its own
     `countyfp` and no `county_names`.
-  - State legislative districts (`sldust`, `sldlst`) include every district
-    whose area overlaps the division's boundary. No minimum overlap is
-    applied.
+  - State legislative districts (`sldust` for the upper chamber, `sldlst`
+    for the lower) are recorded on places, including census-designated
+    places, from the Census 2020 state legislative district to place
+    relationship files, which link the 2024 district plans to the 2020
+    places. Every pair a file lists is recorded, slivers included; no area
+    threshold is applied. Each district is one identifier, sorted by code
+    and cited to the state's file for that chamber. The code is the last
+    three characters of the district GEOID, kept as text because some
+    states use letters (Vermont's `A-1`). Area where no district is defined
+    (`ZZZ`) is not recorded. A place created after 2020 is not in the files
+    and records no districts.
 - **Population**:
   - Places: the Census Government Units listing's population and its source
     year.

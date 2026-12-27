@@ -35,6 +35,10 @@ from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind
 from src.sources.government_units_merge import merge
 from src.sources.jurisdiction_urls import JurisdictionUrls
+from src.sources.place_legislative_districts import (
+    PlaceDistricts,
+    PlaceLegislativeDistricts,
+)
 from src.sources.snapshot import load_snapshot, source_from_snapshot
 from src.sources.website_checks import WebsiteCheck, WebsiteChecks, website_source
 from src.utils.deterministic_id import generate_id
@@ -197,6 +201,7 @@ def test_build_division_carries_external_identifiers_and_geometry() -> None:
         ("census", "classfp"): "C1",
         ("census", "mtfcc"): "G4110",
         ("census", "funcstat"): "A",
+        ("census", "namelsad"): "Sausalito city",
     }
 
     assert len(division.geometries or []) == 1
@@ -1934,4 +1939,257 @@ def test_canonical_models_carry_government_population_to_division() -> None:
 
     assert models.division.metadata is not None
     assert models.division.metadata.population == Population(value=7075, asof="2024")
+    assert validate_canonical_models(models) == models
+
+
+def _verified_named(name: str) -> OCDIDValidationResult:
+    return _verified().model_copy(update={"canonical_name": name})
+
+
+def _census_values(division, id_type: str) -> list[str]:
+    return [
+        identifier.value
+        for identifier in division.identifiers or []
+        if (identifier.authority, identifier.id_type) == ("census", id_type)
+    ]
+
+
+def test_a_place_display_name_is_its_tiger_name_not_the_ocd_name() -> None:
+    division = build_division(
+        division=_division(), validation=_verified_named("Sausalito city")
+    )
+
+    assert division.display_name == "Sausalito"
+    assert division.other_names == ["Sausalito city"]
+    assert division.sourcing.sources_for("display_name") == (
+        division.sourcing.sources_for("geometries")
+    )
+
+
+def test_a_cdp_display_name_is_its_tiger_name() -> None:
+    division = build_division(
+        division=_marin_city_division(),
+        validation=_marin_city_verified().model_copy(
+            update={"canonical_name": "Marin City CDP"}
+        ),
+    )
+
+    assert division.display_name == "Marin City"
+    assert division.other_names == ["Marin City CDP"]
+    assert _census_values(division, "namelsad") == ["Marin City CDP"]
+
+
+def test_a_place_records_its_namelsad_cited_to_tiger() -> None:
+    division = build_division(division=_division(), validation=_verified())
+
+    assert _census_values(division, "namelsad") == ["Sausalito city"]
+    assert division.sourcing.sources_for("identifiers.census.namelsad") == (
+        division.sourcing.sources_for("geometries")
+    )
+
+
+@pytest.mark.parametrize(
+    ("layer", "geoid", "name", "namelsad", "codes"),
+    [
+        (
+            "consolidated_city",
+            "1836000",
+            "Indianapolis",
+            "Indianapolis city",
+            {"concity_fips": "36000", "place_fips": None},
+        ),
+        (
+            "county_subdivision",
+            "2501501325",
+            "Amherst",
+            "Amherst town",
+            {"cousub_fips": "01325", "place_fips": None},
+        ),
+    ],
+)
+def test_other_place_type_divisions_use_the_tiger_name_and_record_namelsad(
+    layer: str, geoid: str, name: str, namelsad: str, codes: dict
+) -> None:
+    division = build_division(
+        division=_division(
+            layer=layer,
+            geography_type=layer,
+            geoid=geoid,
+            name=name,
+            namelsad=namelsad,
+            **codes,
+        ),
+        validation=_verified_named(namelsad),
+    )
+
+    assert division.display_name == name
+    assert division.other_names == [namelsad]
+    assert _census_values(division, "namelsad") == [namelsad]
+
+
+def test_a_county_keeps_its_ocd_name_and_records_its_namelsad() -> None:
+    county = "ocd-division/country:us/state:ca/county:marin"
+    division = build_division(
+        division=_division(
+            layer="county",
+            geography_type="county",
+            geoid="06041",
+            geoidfq="0500000US06041",
+            name="Marin",
+            namelsad="Marin County",
+            place_fips=None,
+            lsad="06",
+            classfp="H1",
+            mtfcc="G4020",
+        ),
+        validation=_verified_as(county, "Marin County", "county.default"),
+    )
+
+    assert division.display_name == "Marin County"
+    assert division.other_names == ["Marin"]
+    assert _census_values(division, "namelsad") == ["Marin County"]
+    assert division.sourcing.sources_for("identifiers.census.namelsad") == (
+        division.sourcing.sources_for("geometries")
+    )
+
+
+def test_a_state_legislative_district_records_its_namelsad() -> None:
+    value = "ocd-division/country:us/state:tx/sldu:14"
+    division = build_division(
+        division=_division(
+            layer="state_legislative_district_upper",
+            geography_type="state_legislative_district",
+            geoid="48014",
+            geoidfq="610U900US48014",
+            name="14",
+            namelsad="State Senate District 14",
+            state_fips="48",
+            place_fips=None,
+            lsad="LU",
+            classfp=None,
+            mtfcc="G5210",
+            funcstat="N",
+        ),
+        validation=_verified_as(value, "Texas State Senate District 14", "sld.default"),
+    )
+
+    assert _census_values(division, "namelsad") == ["State Senate District 14"]
+
+
+def test_a_school_district_records_no_namelsad() -> None:
+    division = build_division(
+        division=_austin_isd_division().model_copy(
+            update={"namelsad": "Austin Independent School District"}
+        ),
+        validation=_austin_isd_verified(),
+    )
+
+    assert _census_values(division, "namelsad") == []
+
+
+def _relationship_source(chamber: str) -> Source:
+    return _source(
+        dataset=(
+            "2020 Census State Legislative District (2024) to Place Relationship File, "
+            f"{chamber} chamber"
+        )
+    )
+
+
+def _sausalito_districts() -> PlaceLegislativeDistricts:
+    return PlaceLegislativeDistricts(
+        upper={
+            "0670364": PlaceDistricts(
+                codes=["002"], sources=[_relationship_source("upper")]
+            )
+        },
+        lower={
+            "0670364": PlaceDistricts(
+                codes=["011", "012"], sources=[_relationship_source("lower")]
+            )
+        },
+    )
+
+
+def test_a_place_lists_its_state_legislative_districts() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert _census_values(division, "sldust") == ["002"]
+    assert _census_values(division, "sldlst") == ["011", "012"]
+
+
+def test_state_legislative_districts_follow_the_other_identifiers() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert [identifier.id_type for identifier in division.identifiers][-5:] == [
+        "funcstat",
+        "namelsad",
+        "sldust",
+        "sldlst",
+        "sldlst",
+    ]
+
+
+def test_state_legislative_districts_cite_the_relationship_file_only() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert division.sourcing.sources_for("identifiers.census.sldust") == [
+        _relationship_source("upper")
+    ]
+    assert division.sourcing.sources_for("identifiers.census.sldlst") == [
+        _relationship_source("lower")
+    ]
+    assert division.sourcing.uncited_sources() == []
+
+
+def test_a_place_the_relationship_files_do_not_list_has_no_districts() -> None:
+    division = build_division(
+        division=_division(geoid="0699999"),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert _census_values(division, "sldust") == []
+    assert _census_values(division, "sldlst") == []
+    assert division.sourcing.sources_for("identifiers.census.sldust") == []
+
+
+def test_only_a_place_takes_districts_from_the_place_relationship_file() -> None:
+    division = build_division(
+        division=_division(
+            layer="school_district_unified",
+            geography_type="school_district",
+            place_fips=None,
+            lea="70364",
+        ),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert _census_values(division, "sldust") == []
+    assert _census_values(division, "sldlst") == []
+
+
+def test_canonical_models_carry_the_place_legislative_districts() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        place_legislative_districts=_sausalito_districts(),
+    )
+
+    assert _census_values(models.division, "sldust") == ["002"]
+    assert _census_values(models.division, "sldlst") == ["011", "012"]
     assert validate_canonical_models(models) == models

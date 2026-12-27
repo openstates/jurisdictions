@@ -2,14 +2,21 @@
 
 The fixtures hold governments in Texas, California, Washington and the
 District of Columbia, with the Census, Open Civic Data, NCES and website check
-files the canonical path reads for them.
+files the canonical path reads for them. The Census state legislative
+district to place relationship files cover California, Texas and Washington.
 """
 
 from datetime import UTC, datetime
 from pathlib import Path
 
 from src.sources.government_units import GovernmentKind
-from src.survey_inputs import SurveySnapshot, SurveySnapshotPaths, TigerSnapshot
+from src.sources.place_legislative_districts import Chamber, place_districts_spec
+from src.survey_inputs import (
+    PlaceDistrictsSnapshot,
+    SurveySnapshot,
+    SurveySnapshotPaths,
+    TigerSnapshot,
+)
 
 FIXTURES_ROOT = Path(__file__).resolve().parent
 
@@ -54,6 +61,16 @@ CONTROLLED_SURVEY_PATHS = SurveySnapshotPaths(
     school_crosswalk=FIXTURES_ROOT / "census_school_finance" / "elsec24t_2024.csv",
     lea_directory=FIXTURES_ROOT / "nces_ccd" / "ccd_lea_029_2425_w_1a_073025.csv",
     website_checks=FIXTURES_ROOT / "website_checks" / "website_checks.csv",
+    place_legislative_districts=[
+        PlaceDistrictsSnapshot(
+            chamber=chamber,
+            path=FIXTURES_ROOT
+            / "census_rel2020"
+            / place_districts_spec(chamber, state_fips).filename,
+        )
+        for chamber in Chamber
+        for state_fips in ("06", "48", "53")
+    ],
 )
 
 # The date the installed Open States metadata release was read for the Texas

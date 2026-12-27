@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from src.sources.government_units import GovernmentKind
+from src.sources.place_legislative_districts import Chamber
 from src.survey_inputs import (
     LEGISLATIVE_DISTRICT_LAYERS,
     SurveySnapshot,
@@ -71,6 +72,23 @@ def test_inputs_link_places_to_named_counties(inputs) -> None:
     assert lookup.names.name_for("48", "453") == "Travis"
 
 
+def test_inputs_link_places_to_their_state_legislative_districts(inputs) -> None:
+    districts = inputs.place_legislative_districts
+    assert districts.codes_for("0670364", Chamber.UPPER) == ["002"]
+    assert districts.codes_for("0670364", Chamber.LOWER) == ["012"]
+    assert districts.codes_for("5370000", Chamber.LOWER) == ["027", "028", "029"]
+    [source] = districts.for_place("4805000", Chamber.UPPER).sources
+    assert str(source.source_url).endswith("tab20_sldu202420_place20_st48.txt")
+
+
+def test_inputs_without_relationship_files_link_no_districts() -> None:
+    paths = CONTROLLED_SURVEY_PATHS.model_copy(update={"place_legislative_districts": []})
+
+    inputs = load_survey_inputs(paths, openstates_retrieved_at=OPENSTATES_RETRIEVED_AT)
+
+    assert inputs.place_legislative_districts.codes_for("0670364", Chamber.UPPER) == []
+
+
 def test_inputs_read_recorded_website_checks(inputs) -> None:
     check = inputs.website_checks.check_for("http://www.cityoftacoma.org/")
     assert check is not None
@@ -106,6 +124,18 @@ def test_snapshot_paths_skip_optional_layers_not_on_disk(tmp_path: Path) -> None
     concity_paths = [s.path for s in paths.tiger if s.layer == "consolidated_city"]
     assert concity_paths == [concity]
     assert paths.place_by_county is None
+
+
+def test_snapshot_paths_name_the_relationship_files_on_disk(tmp_path: Path) -> None:
+    upper = tmp_path / "census_rel2020" / "2024" / "tab20_sldu202420_place20_st48.txt"
+    upper.parent.mkdir(parents=True)
+    upper.write_bytes(b"")
+
+    paths = snapshot_paths(tmp_path, states=["TX", "WA"], gus_year=2026, tiger_year=2025)
+
+    assert [
+        (snapshot.chamber, snapshot.path) for snapshot in paths.place_legislative_districts
+    ] == [(Chamber.UPPER, upper)]
 
 
 def test_snapshot_paths_report_missing_required_files(tmp_path: Path) -> None:

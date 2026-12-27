@@ -250,6 +250,46 @@ def test_written_records_use_the_recorded_website_checks(run) -> None:
     assert jurisdiction["url"] == "https://tacoma.gov/"
 
 
+def _division_yaml(root: Path, summary: SurveyRunSummary, census_id: str) -> dict:
+    [outcome] = [o for o in summary.outcomes if o.census_government_id == census_id]
+    [path] = [p for p in outcome.paths if p.startswith("divisions/")]
+    return yaml.safe_load((root / path).read_text())
+
+
+def _census(division: dict, id_type: str) -> list[str]:
+    return [
+        identifier["value"]
+        for identifier in division["identifiers"]
+        if (identifier["authority"], identifier["id_type"]) == ("census", id_type)
+    ]
+
+
+def test_written_places_list_their_state_legislative_districts(run) -> None:
+    root, summary = run
+
+    sausalito = _division_yaml(root, summary, "161205")
+    tacoma = _division_yaml(root, summary, "176868")
+    austin = _division_yaml(root, summary, "176394")
+    assert (_census(sausalito, "sldust"), _census(sausalito, "sldlst")) == (
+        ["002"],
+        ["012"],
+    )
+    assert _census(tacoma, "sldust") == _census(tacoma, "sldlst") == ["027", "028", "029"]
+    assert _census(austin, "sldust") == ["005", "014", "021", "024", "025"]
+    assert _census(austin, "sldlst") == [
+        "017", "019", "020", "045", "046", "047", "048", "049", "050", "051", "136",
+    ]
+
+
+def test_written_places_are_named_by_their_tiger_name(run) -> None:
+    root, summary = run
+
+    sausalito = _division_yaml(root, summary, "161205")
+    assert sausalito["display_name"] == "Sausalito"
+    assert sausalito["other_names"] == ["Sausalito city"]
+    assert _census(sausalito, "namelsad") == ["Sausalito city"]
+
+
 def test_state_filter_runs_only_that_state(inputs, tmp_path) -> None:
     summary = run_survey(inputs, tmp_path, states={"TX"})
 

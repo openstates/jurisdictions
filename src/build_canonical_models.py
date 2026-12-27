@@ -52,6 +52,12 @@ from src.sources.census_tiger import series_asof
 from src.sources.division_relationships import DivisionRelationships
 from src.sources.jurisdiction_urls import JurisdictionUrls, load_jurisdiction_urls
 from src.sources.nces_lea_directory import LeaDirectory
+from src.sources.place_legislative_districts import (
+    LEGISLATIVE_DISTRICT_ID_TYPES,
+    Chamber,
+    PlaceDistricts,
+    PlaceLegislativeDistricts,
+)
 from src.sources.website_checks import WebsiteChecks
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
@@ -126,12 +132,54 @@ def _source_observation_time(source: Source, *, label: str):
 
 COUNTY_ID_TYPES = ("countyfp", "county_names")
 SCHOOL_DISTRICT_GEOGRAPHY = "school_district"
+# Incorporated places and census designated places (both ``place``),
+# consolidated cities, and county subdivisions.
+PLACE_TYPE_GEOGRAPHIES = frozenset({"place", "consolidated_city", "county_subdivision"})
+# Divisions named by their TIGER/Line ``NAME`` ("Sausalito", "Austin
+# Independent School District"). Others take the Open Civic Data name, which
+# for a place is the legal name ("Sausalito city") and for a school district
+# the lowercase NCES form ("austin isd").
+TIGER_NAME_GEOGRAPHIES = PLACE_TYPE_GEOGRAPHIES | {SCHOOL_DISTRICT_GEOGRAPHY}
+# Divisions whose TIGER/Line ``NAMELSAD`` (the name with its legal/statistical
+# area description, "Sausalito city", "Travis County") is recorded as a
+# ``census`` / ``namelsad`` identifier: every geography whose TIGER/Line layer
+# has the column. School district layers have none.
+NAMELSAD_IDENTIFIER_GEOGRAPHIES = PLACE_TYPE_GEOGRAPHIES | {
+    "county",
+    "state_legislative_district",
+    "congressional_district",
+}
+# The geography the Census place relationship files link to state
+# legislative districts.
+PLACE_GEOGRAPHY = "place"
+LEGISLATIVE_DISTRICT_ID_TYPE_VALUES = tuple(LEGISLATIVE_DISTRICT_ID_TYPES.values())
+
+
+def _place_districts(
+    division: CensusDivisionRecord,
+    place_legislative_districts: PlaceLegislativeDistricts | None,
+) -> list[tuple[Chamber, PlaceDistricts]]:
+    """The state legislative districts the relationship files list for a place."""
+    if place_legislative_districts is None or division.geography_type != PLACE_GEOGRAPHY:
+        return []
+    found = []
+    for chamber in Chamber:
+        entry = place_legislative_districts.for_place(division.geoid, chamber)
+        if entry is not None:
+            found.append((chamber, entry))
+    return found
 
 
 def _division_identifiers(
     division: CensusDivisionRecord,
+    place_districts: Sequence[tuple[Chamber, PlaceDistricts]] = (),
 ) -> list[Identifier]:
     counties = division.counties
+    namelsad = (
+        division.namelsad
+        if division.geography_type in NAMELSAD_IDENTIFIER_GEOGRAPHIES
+        else None
+    )
     values: list[tuple[str, str, str | None]] = [
         ("census", "geoid", division.geoid),
         ("census", "geoidfq", division.geoidfq),
@@ -147,6 +195,12 @@ def _division_identifiers(
         ("census", "classfp", division.classfp),
         ("census", "mtfcc", division.mtfcc),
         ("census", "funcstat", division.funcstat),
+        ("census", "namelsad", namelsad),
+        *(
+            ("census", LEGISLATIVE_DISTRICT_ID_TYPES[chamber], code)
+            for chamber, entry in place_districts
+            for code in entry.codes
+        ),
     ]
 
     return [
@@ -214,21 +268,35 @@ def build_division(
     validation: OCDIDValidationResult,
     government: GovernmentRecord | None = None,
     decennial_population: DecennialPopulationTable | None = None,
+    place_legislative_districts: PlaceLegislativeDistricts | None = None,
 ) -> Division:
     """Build a canonical Division from resolved geography and verified OCD identity.
 
     ``government`` is the government-units record for the government that
     governs this Division, if any; ``decennial_population`` is the 2020
     census fallback for places without one.
+
+    A place-type Division (incorporated place, census designated place,
+    consolidated city, county subdivision) and a school district are named
+    by their TIGER/Line ``NAME``; other Divisions by their Open Civic Data
+    name. A Division built from a TIGER/Line layer that has ``NAMELSAD``
+    (``NAMELSAD_IDENTIFIER_GEOGRAPHIES``) records it as a ``census`` /
+    ``namelsad`` identifier; ``other_names`` lists it when it differs from
+    ``display_name``.
+
+    A place lists, after its other identifiers, each state legislative
+    district ``place_legislative_districts`` gives it: ``census`` /
+    ``sldust`` for the upper chamber, then ``census`` / ``sldlst`` for the
+    lower, one per district sorted by code, each cited to the relationship
+    files that list it.
     """
     canonical_ocdid = _require_verified_ocdid(validation)
     parsed = OCDIdParsed.parse_ocdid(canonical_ocdid)
-    identifiers = _division_identifiers(division)
-    # Open Civic Data writes school district names in lowercase NCES form
-    # ("austin isd"); the TIGER name is the published one.
+    place_districts = _place_districts(division, place_legislative_districts)
+    identifiers = _division_identifiers(division, place_districts)
     display_name = (
         division.name
-        if division.geography_type == SCHOOL_DISTRICT_GEOGRAPHY
+        if division.geography_type in TIGER_NAME_GEOGRAPHIES
         else validation.canonical_name or division.name
     )
 
@@ -249,10 +317,16 @@ def build_division(
                 f"identifiers.{identifier.authority}.{identifier.id_type}"
                 for identifier in identifiers
                 if identifier.id_type not in COUNTY_ID_TYPES
+                and identifier.id_type not in LEGISLATIVE_DISTRICT_ID_TYPE_VALUES
             ),
             "geometries",
         ],
     )
+    for chamber, entry in place_districts:
+        for source in entry.sources:
+            sourcing.add(
+                f"identifiers.census.{LEGISLATIVE_DISTRICT_ID_TYPES[chamber]}", source
+            )
     if division.counties is not None:
         sourcing.add("identifiers.census.countyfp", division.counties.countyfp_source)
         if division.counties.names and division.counties.names_source is not None:
@@ -554,6 +628,7 @@ def build_canonical_models(
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
     jurisdiction_urls: JurisdictionUrls | None = None,
+    place_legislative_districts: PlaceLegislativeDistricts | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
@@ -562,6 +637,10 @@ def build_canonical_models(
     ``website_checks`` and ``lea_directory`` the inputs to the Jurisdiction's
     ``url``; and ``jurisdiction_urls`` its ``metadata.urls``. See
     ``build_jurisdiction``.
+
+    ``place_legislative_districts`` are the state legislative districts each
+    Census place lies in; the government's Division lists its own when it is
+    a place. See ``build_division``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -605,7 +684,10 @@ def build_canonical_models(
         resolved_division,
     )
     division = build_division(
-        division=own_record, validation=validation, government=government
+        division=own_record,
+        validation=validation,
+        government=government,
+        place_legislative_districts=place_legislative_districts,
     )
     jurisdiction = build_jurisdiction(
         government=government,

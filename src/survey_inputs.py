@@ -9,7 +9,8 @@ and ``load_survey_inputs`` reads them into ``SurveyInputs``.
 The Government Units Survey is read either as the whole annual workbook
 (``gov_units_<year>.zip``) or as CSV excerpts of single sheets, each with its
 own sheet kind. TIGER layers are read from TIGER/Line zips or from CSV
-exports of their attribute tables.
+exports of their attribute tables. The Census state legislative district to
+place relationship files are read one per state and chamber.
 """
 
 from __future__ import annotations
@@ -52,6 +53,12 @@ from src.sources.nces_lea_directory import LeaDirectory, lea_directory_spec
 from src.sources.ocd_aliases import OCD_ALIASES_PATH, load_ocd_aliases
 from src.sources.ocd_master import OCDMasterIndex, corrections_spec, master_spec
 from src.sources.ocd_master_overrides import OVERRIDES_PATH, load_overrides
+from src.sources.place_legislative_districts import (
+    Chamber,
+    PlaceLegislativeDistricts,
+    parse_place_districts_snapshot,
+    place_districts_spec,
+)
 from src.sources.snapshot import (
     DEFAULT_ROOT,
     SnapshotMetadata,
@@ -123,13 +130,24 @@ class TigerSnapshot(BaseModel):
     path: Path
 
 
+class PlaceDistrictsSnapshot(BaseModel):
+    """One state's Census state legislative district to place relationship file."""
+
+    model_config = ConfigDict(frozen=True)
+
+    chamber: Chamber
+    path: Path
+
+
 class SurveySnapshotPaths(BaseModel):
     """Where each input of a survey run is on disk.
 
     ``ocd_overrides`` and ``ocd_aliases`` are the repository's configuration
     files applied to the Open Civic Data roster; ``None`` applies none.
     ``website_checks`` is a recorded website check run (``WebsiteChecks.to_csv``);
-    without it no Jurisdiction ``url`` is written.
+    without it no Jurisdiction ``url`` is written. Without
+    ``place_legislative_districts`` no place lists its state legislative
+    districts.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -147,12 +165,14 @@ class SurveySnapshotPaths(BaseModel):
     website_checks: Path | None = None
     consolidations: Path = CONSOLIDATIONS_PATH
     division_relationships: Path = DIVISION_RELATIONSHIPS_PATH
+    place_legislative_districts: list[PlaceDistrictsSnapshot] = []
 
     def missing(self) -> list[Path]:
         """Every named file that is not on disk."""
         paths = [
             *(snapshot.path for snapshot in self.survey),
             *(snapshot.path for snapshot in self.tiger),
+            *(snapshot.path for snapshot in self.place_legislative_districts),
             self.ocd_master,
             self.ocd_corrections,
             self.ocd_overrides,
@@ -204,7 +224,8 @@ class SurveyInputs(BaseModel):
     government's districts are built from. ``layer_sources`` cite each TIGER
     layer. ``school_nces_ids`` maps a school district's Census government id
     to its NCES id. ``openstates_retrieved_at`` is when the installed Open
-    States metadata release was read.
+    States metadata release was read. ``place_legislative_districts`` are
+    the state legislative districts each Census place lies in.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -222,6 +243,7 @@ class SurveyInputs(BaseModel):
     division_relationships: DivisionRelationships = DivisionRelationships()
     website_checks: WebsiteChecks | None = None
     lea_directory: LeaDirectory | None = None
+    place_legislative_districts: PlaceLegislativeDistricts = PlaceLegislativeDistricts()
 
 
 def load_survey_sheet(snapshot: SurveySnapshot) -> SurveySheet:
@@ -314,6 +336,28 @@ def load_school_crosswalk(path: Path) -> dict[str, str]:
     return {row["PID6"]: row["NCESID"] for row in rows}
 
 
+def load_place_legislative_districts(
+    snapshots: Iterable[PlaceDistrictsSnapshot],
+) -> PlaceLegislativeDistricts:
+    """Read every relationship file. Row errors are logged and the rows left out."""
+    files = []
+    for snapshot in snapshots:
+        parsed = parse_place_districts_snapshot(
+            load_snapshot(snapshot.path), snapshot.chamber
+        )
+        if parsed.errors:
+            logger.warning(
+                "place legislative district rows left out",
+                extra={
+                    "snapshot_file": snapshot.path.name,
+                    "chamber": snapshot.chamber.value,
+                    "row_errors": len(parsed.errors),
+                },
+            )
+        files.append(parsed)
+    return PlaceLegislativeDistricts.from_files(files)
+
+
 def load_canonical_index(paths: SurveySnapshotPaths) -> OCDMasterIndex:
     """The Open Civic Data roster with the configured overrides, aliases and corrections."""
     return OCDMasterIndex.from_snapshots(
@@ -364,6 +408,9 @@ def load_survey_inputs(
             if paths.lea_directory is not None
             else None
         ),
+        place_legislative_districts=load_place_legislative_districts(
+            paths.place_legislative_districts
+        ),
     )
 
 
@@ -408,8 +455,9 @@ def snapshot_paths(
     Survey workbook, the national and per-state TIGER layers, and the Open
     Civic Data roster are always named; ``missing`` reports those not on
     disk. A TIGER layer the Census Bureau publishes only for some states,
-    and the optional place-by-county, LEA-to-county, LEA directory and
-    roster corrections snapshots, are named only when on disk.
+    the optional place-by-county, LEA-to-county, LEA directory and roster
+    corrections snapshots, and each state's state legislative district to
+    place relationship files, are named only when on disk.
     ``school_crosswalk`` and ``website_checks`` are given by path.
     """
     config = load_tiger_config()
@@ -420,6 +468,7 @@ def snapshot_paths(
         )
         for layer in NATIONAL_TIGER_LAYERS
     ]
+    place_districts: list[PlaceDistrictsSnapshot] = []
     for fips in _state_fips(states).values():
         for layer in STATE_TIGER_LAYERS:
             path = _store_path(
@@ -428,6 +477,13 @@ def snapshot_paths(
             if layer in OPTIONAL_TIGER_LAYERS and not path.is_file():
                 continue
             tiger.append(TigerSnapshot(layer=layer, path=path))
+        for chamber in Chamber:
+            path = _optional(
+                _store_path(root, place_districts_spec(chamber, fips)),
+                "place_legislative_districts",
+            )
+            if path is not None:
+                place_districts.append(PlaceDistrictsSnapshot(chamber=chamber, path=path))
 
     return SurveySnapshotPaths(
         survey=[
@@ -453,4 +509,5 @@ def snapshot_paths(
         ),
         school_crosswalk=school_crosswalk,
         website_checks=website_checks,
+        place_legislative_districts=place_districts,
     )

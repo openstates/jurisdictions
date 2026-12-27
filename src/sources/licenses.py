@@ -57,6 +57,7 @@ SNAPSHOT_LICENSES: dict[str, SourceLicense] = {
     "census_codes": FEDERAL_WORK,
     "census_governments": FEDERAL_WORK,
     "census_gus": FEDERAL_WORK,
+    "census_rel2020": FEDERAL_WORK,
     "census_school_finance": FEDERAL_WORK,
     "government_units": FEDERAL_WORK,
     "nces_ccd": FEDERAL_WORK,

@@ -113,14 +113,16 @@ under `--snapshot-root` (default `data/raw`):
 | Open Civic Data corrections | `ocd_master/master/corrections-country-us.csv` | no |
 | Census place-by-county | `census_codes/2020/national_place_by_county2020.txt` | no |
 | NCES LEA-to-county | `nces_edge/<tiger year>/GRF<yy>.zip` | no |
+| Census state legislative district to place relationship files | `census_rel2020/2024/tab20_sld{u,l}202420_place20_st<fips>.txt` | no |
 | NCES LEA directory | `nces_ccd/2024-2025/ccd_lea_029_2425_w_1a_073025.zip` | no |
 | Census school finance crosswalk (`PID6`, `NCESID`) | `--school-crosswalk` | no |
 | Recorded website check run | `--website-checks` | no |
 
 The roster gets `config/ocd_master_overrides.yaml` and `config/ocd_aliases.yaml`.
 Without the crosswalk, school districts do not resolve; without a website
-check run, no Jurisdiction `url` is written. A missing required file stops the
-run with status 2 and lists every missing path.
+check run, no Jurisdiction `url` is written; without a state's relationship
+files, its places list no state legislative districts. A missing required
+file stops the run with status 2 and lists every missing path.
 
 Each survey record ends in exactly one terminal state:
 
