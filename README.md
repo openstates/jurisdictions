@@ -333,6 +333,30 @@ uv run python src/init_migration/main.py --force
 uv run python src/init_migration/main.py --state ca --verbose
 ```
 
+#### Government Units Survey run
+
+`src.survey_run` runs the canonical path over every record of the Census
+Government Units Survey, reading only snapshots already in the snapshot store
+(`data/raw/<source>/<release>/<filename>`, see
+[docs/init_research_pipeline.md](docs/init_research_pipeline.md#government-units-survey-run)):
+
+```sh
+# One state
+uv run python -m src.survey_run --state TX --out build/survey
+
+# Several states, with a recorded website check run for Jurisdiction urls
+uv run python -m src.survey_run --state TX,CA --out build/survey \
+  --website-checks path/to/website_checks.csv
+
+# Every state
+uv run python -m src.survey_run --out build/survey
+```
+
+It writes Division and Jurisdiction YAML, quarantine and unresolved records,
+`survey_run_summary.yaml` (counts per government type) and
+`survey_run_outcomes.csv` (one row per survey record) under `--out`. It exits
+with status 2, listing the files, when a required snapshot is missing.
+
 ### Docker
 
 The pipeline can run in a container. Pass the states as arguments and mount the output folders to keep the results:

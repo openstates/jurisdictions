@@ -90,6 +90,67 @@ State Descriptions: 2022 Census of Governments. A Division records an entry
 it holds when the other geography's Division is written in the same build.
 The model and loader are in `src/sources/division_relationships.py`.
 
+## Government Units Survey run
+
+`src/survey_run.py` runs the canonical path over every record of the Census
+Government Units Survey for one or more states, or for every state:
+
+```sh
+uv run python -m src.survey_run --state TX --out build/survey
+```
+
+It reads only snapshots on disk; it makes no request. `src/survey_inputs.py`
+names each file in the snapshot store layout from its source's snapshot spec,
+under `--snapshot-root` (default `data/raw`):
+
+| Input | Path | Required |
+|---|---|---|
+| Government Units Survey workbook | `census_gus/<gus year>/gov_units_<gus year>.zip` | yes |
+| TIGER/Line state and county | `tiger/<tiger year>/tl_<tiger year>_us_{state,county}.zip` | yes |
+| TIGER/Line place, county subdivision, unified school district | `tiger/<tiger year>/tl_<tiger year>_<fips>_<layer>.zip` | yes |
+| TIGER/Line consolidated city, secondary and elementary school district, state legislative districts | same | when published for the state |
+| Open Civic Data roster | `ocd_master/master/country-us.csv` | yes |
+| Open Civic Data corrections | `ocd_master/master/corrections-country-us.csv` | no |
+| Census place-by-county | `census_codes/2020/national_place_by_county2020.txt` | no |
+| NCES LEA-to-county | `nces_edge/<tiger year>/GRF<yy>.zip` | no |
+| NCES LEA directory | `nces_ccd/2024-2025/ccd_lea_029_2425_w_1a_073025.zip` | no |
+| Census school finance crosswalk (`PID6`, `NCESID`) | `--school-crosswalk` | no |
+| Recorded website check run | `--website-checks` | no |
+
+The roster gets `config/ocd_master_overrides.yaml` and `config/ocd_aliases.yaml`.
+Without the crosswalk, school districts do not resolve; without a website
+check run, no Jurisdiction `url` is written. A missing required file stops the
+run with status 2 and lists every missing path.
+
+Each survey record ends in exactly one terminal state:
+
+| State | When | Written to |
+|---|---|---|
+| `written` | Its Division OCD ID verifies and its records build | `divisions/<state>/local/`, `jurisdictions/<state>/local/` |
+| `quarantined` | The OCD ID generated for it is not in the roster | `quarantine/<state>/local/<name>_<census id>_<geoid>.yaml` |
+| `unresolved` | No single TIGER geography matches it (`division_not_found`, `ambiguous`), its OCD ID cannot be generated (`ocdid_generation_failed`), or its records do not build (`build_failed`) | `unresolved/<state>/local/<name>_<census id>.yaml` |
+| `out_of_scope` | Its sheet is one the path does not build: special districts, dependent school systems, public pension systems | the run summary |
+
+A written city that governs a county whose OCD ID does not verify also gets a
+quarantine record for that county. A row the listing could not parse is an
+`unresolved` record (`source_row_error`) under
+`unresolved/source_row_errors/`; it names no state, so every run carries it.
+
+The listing has no row for a state government. Each state government a state
+unit (`UNIT_TYPE` `0 - STATE`) names as its parent is a survey record of its
+own, with source sheet `parent_reference`, and is built with its legislature
+from the installed Open States metadata (`--openstates-retrieved-at` dates
+the read; default today).
+
+Each state runs against its own TIGER records and its own Government Units
+listing. `--namespace` inserts a directory after each top directory, as the
+golden files use `test`. The run writes `survey_run_summary.yaml`, with
+input, written, quarantined, unresolved and out-of-scope counts per
+government type and in total, and `survey_run_outcomes.csv`, one row per
+survey record with its terminal state, reason and the files written for it.
+The summary's `balanced` is true when each type's terminal states add up to
+its input; the command exits with status 1 when they do not.
+
 ## OCDid Pipeline: 
 1. Fetch data from Open Civic Data repo (ocd_pipeline.py)
     Pipeline will run by state:
