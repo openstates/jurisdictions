@@ -1,0 +1,178 @@
+# Upstream datasets the pipeline builds from: who publishes each, the release
+# the pipeline uses, how often a new one appears, and how
+# scripts/source_watcher.py detects it. When the watcher finds a newer
+# release it opens a `source-update` issue; adopting that release updates
+# `release` here in the same change as the code or fixtures that use it.
+#
+# Watch kinds:
+#   url_template   Probe the template with each later year, up to
+#                  `lookahead` releases of `step` years ahead; a URL that
+#                  answers 200 is a newer release. `{year}` is the full year,
+#                  `{yy}` its last two digits.
+#   github_commit  The latest commit touching `path` in `repo`; a different
+#                  SHA from `release` is a change to review.
+#   none           Not watched; `reason` says why.
+
+sources:
+  - id: census_of_governments
+    name: Census of Governments, Government Units listing
+    publisher: U.S. Census Bureau
+    url: https://www2.census.gov/programs-surveys/gus/datasets/2022/govt_units_2022.ZIP
+    page: https://www.census.gov/data/datasets/2022/econ/gus/public-use-files.html
+    release: "2022"
+    cadence: Every five years, in years ending in 2 and 7
+    module: src/sources/census_governments.py
+    watch:
+      kind: url_template
+      template: https://www2.census.gov/programs-surveys/gus/datasets/{year}/govt_units_{year}.ZIP
+      step: 5
+      lookahead: 1
+
+  - id: census_gus_annual
+    name: Annual Government Units listing
+    publisher: U.S. Census Bureau
+    url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+    page: https://www.census.gov/programs-surveys/gus.html
+    release: "2026"
+    cadence: Yearly, except in Census of Governments years
+    module: src/sources/census_gus.py
+    watch:
+      kind: url_template
+      template: https://www2.census.gov/programs-surveys/gus/datasets/{year}/gov_units_{year}.zip
+      step: 1
+      lookahead: 2
+
+  - id: tiger_line
+    name: TIGER/Line Shapefiles
+    publisher: U.S. Census Bureau
+    url: https://www2.census.gov/geo/tiger/TIGER2025/
+    page: https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+    release: "2025"
+    cadence: Yearly
+    module: src/sources/census_tiger.py
+    watch:
+      kind: url_template
+      template: https://www2.census.gov/geo/tiger/TIGER{year}/STATE/tl_{year}_us_state.zip
+      step: 1
+      lookahead: 1
+
+  - id: tigerweb
+    name: TIGERweb map services, current vintage
+    publisher: U.S. Census Bureau
+    url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb
+    release: current
+    cadence: Follows TIGER/Line
+    module: src/sources/census_tiger.py
+    watch:
+      kind: none
+      reason: Serves the current vintage; a new TIGER/Line release is the signal to refresh.
+
+  - id: census_place_by_county
+    name: Census place-by-county reference file
+    publisher: U.S. Census Bureau
+    url: https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt
+    release: "2020"
+    cadence: Each decennial census
+    module: src/sources/county_links.py
+    watch:
+      kind: url_template
+      template: https://www2.census.gov/geo/docs/reference/codes{year}/national_place_by_county{year}.txt
+      step: 10
+      lookahead: 1
+
+  - id: census_2020_population
+    name: 2020 decennial census population (POP100)
+    publisher: U.S. Census Bureau
+    url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Census2020/MapServer
+    release: "2020"
+    cadence: Each decennial census
+    module: src/sources/census_2020_population.py
+    watch:
+      kind: none
+      reason: Decennial; the next count is the 2030 census.
+
+  - id: nces_lea_county
+    name: School District Geographic Relationship Files, LEA to county
+    publisher: National Center for Education Statistics (EDGE)
+    url: https://nces.ed.gov/programs/edge/data/GRF25.zip
+    page: https://nces.ed.gov/programs/edge/Geographic/RelationshipFiles
+    release: "2025"
+    cadence: Yearly
+    module: src/sources/county_links.py
+    watch:
+      kind: url_template
+      template: https://nces.ed.gov/programs/edge/data/GRF{yy}.zip
+      step: 1
+      lookahead: 1
+
+  # The pipeline reads Open Civic Data from the master branch, so `release`
+  # is the last upstream commit reviewed, not a pinned version.
+  - id: ocd_master
+    name: Open Civic Data division IDs, national list
+    publisher: Open Civic Data
+    url: https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv
+    page: https://github.com/opencivicdata/ocd-division-ids
+    release: b5911539ae7f79b5edf6b301c8002bb3db3e3e87
+    cadence: As contributors change it
+    module: src/sources/ocd_master.py
+    watch:
+      kind: github_commit
+      repo: opencivicdata/ocd-division-ids
+      path: identifiers/country-us.csv
+
+  - id: ocd_local_lists
+    name: Open Civic Data division IDs, per-state lists and aliases
+    publisher: Open Civic Data
+    url: https://github.com/opencivicdata/ocd-division-ids/tree/master/identifiers/country-us
+    release: 4eb82c94f8af49431eac9f6a753d1644d3a54230
+    cadence: As contributors change it
+    module: src/sources/ocd_master.py
+    watch:
+      kind: github_commit
+      repo: opencivicdata/ocd-division-ids
+      path: identifiers/country-us
+
+  - id: ocd_corrections
+    name: Open Civic Data division ID corrections
+    publisher: Open Civic Data
+    url: https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/corrections/country-us.csv
+    release: 671db9c8bf8c6764291ee284d0104d717aa0874a
+    cadence: Rarely
+    module: src/sources/ocd_master.py
+    watch:
+      kind: github_commit
+      repo: opencivicdata/ocd-division-ids
+      path: corrections/country-us.csv
+
+  - id: openstates_metadata
+    name: Open States metadata (legislatures and districts)
+    publisher: Open States
+    url: https://pypi.org/project/openstates-metadata/
+    release: pyproject.toml
+    cadence: As Open States publishes
+    module: src/sources/openstates_metadata.py
+    watch:
+      kind: none
+      reason: A pinned Python package; Dependabot proposes each new release as a PR.
+
+  - id: lsad_codes
+    name: Legal/statistical area description (LSAD) codes
+    publisher: U.S. Census Bureau
+    url: https://www.census.gov/library/reference/code-lists/legal-status-codes.html
+    release: src/data/lsad_map.json
+    cadence: Rarely
+    module: src/data/lsad_mapper.py
+    watch:
+      kind: none
+      reason: Read once into src/data/lsad_map.json; changes are rare and reviewed by hand.
+
+  - id: civicdata_validation_sheet
+    name: civicdata.tech validation spreadsheet
+    publisher: civicdata.tech
+    url: https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI
+    release: current
+    cadence: Edited by hand
+    module: src/init_migration/generate_pipeline.py
+    watch:
+      kind: none
+      reason: Legacy input to the generate stage; the Census sources above replace it.

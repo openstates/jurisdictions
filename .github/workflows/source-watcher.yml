@@ -1,0 +1,60 @@
+name: Source watcher
+
+# Checks every upstream source in config/sources.yaml for a release newer than
+# the one the pipeline uses (scripts/source_watcher.py). The weekly run and
+# manual runs open one `source-update` issue per source with a newer release,
+# skipping sources that already have an open one. Runs on PRs that change the
+# registry or the script report findings in the job summary only.
+on:
+  schedule:
+    - cron: "23 7 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - config/sources.yaml
+      - scripts/source_watcher.py
+      - .github/workflows/source-watcher.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-watcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync
+
+      - name: Ensure the source-update label exists
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh label create source-update --force
+          --color 0E8A16
+          --description "An upstream data source published a newer release"
+
+      - name: Check sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OPEN_ISSUES: ${{ github.event_name != 'pull_request' && '--open-issues' || '' }}
+        run: |
+          uv run python scripts/source_watcher.py check \
+            --markdown "$GITHUB_STEP_SUMMARY" --json findings.json $OPEN_ISSUES
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: source-findings
+          path: findings.json
