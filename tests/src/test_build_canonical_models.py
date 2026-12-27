@@ -119,6 +119,49 @@ def _verified() -> OCDIDValidationResult:
     )
 
 
+AUSTIN_ISD = "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd"
+
+
+def _austin_isd_division() -> CensusDivisionRecord:
+    return _division(
+        layer="school_district_unified",
+        geography_type="school_district",
+        geoid="4808940",
+        geoidfq="9700000US4808940",
+        name="Austin Independent School District",
+        namelsad=None,
+        state_fips="48",
+        place_fips=None,
+        lea="08940",
+        lsad="00",
+        classfp=None,
+        mtfcc="G5420",
+        funcstat="E",
+    )
+
+
+def _austin_isd_verified() -> OCDIDValidationResult:
+    return OCDIDValidationResult(
+        status=OCDIDValidationStatus.VERIFIED,
+        candidate=_candidate(AUSTIN_ISD),
+        canonical_ocdid=AUSTIN_ISD,
+        canonical_name="austin isd",
+        canonical_geoid="4808940",
+    )
+
+
+def test_a_school_district_display_name_is_its_tiger_name() -> None:
+    division = build_division(
+        division=_austin_isd_division(), validation=_austin_isd_verified()
+    )
+
+    assert division.display_name == "Austin Independent School District"
+    assert division.other_names == []
+    assert division.sourcing.fields["display_name"] == list(
+        division.sourcing.fields["geometries"]
+    )
+
+
 def test_build_division_uses_verified_canonical_identity() -> None:
     division = build_division(
         division=_division(),

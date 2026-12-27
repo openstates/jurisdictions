@@ -162,13 +162,13 @@ only as recorded in §B and the Decision table above.
 | `sldl:49` Division | state path, TIGER SLDL | none | passes |
 | `county:travis` Division | county path | none | passes |
 | `county:travis/government` Jurisdiction | county path | `name` `COUNTY OF TRAVIS` → `Travis County`; `url` `http://www.co.travis.tx.us/` (redirects) → `https://www.traviscountytx.gov/` (county site) | xfail #293, #294 |
-| `county:travis/school_district:austin_isd` Division | school district path; verified by the roster's `census_geoid` (#300) | `display_name` `austin isd` → `Austin Independent School District` (TIGER UNSD `NAME`) | xfail #301 |
+| `county:travis/school_district:austin_isd` Division | school district path; verified by the roster's `census_geoid` (#300) | `display_name` `austin isd` → `Austin Independent School District` (TIGER UNSD `NAME`); the pipeline writes it since #301 | passes |
 | `…/school_district:austin_isd/school_system` Jurisdiction | school district path | `name` `AUSTIN IND SCH DIST 901` → `Austin Independent School District`; `url` `http://www.austin.isd.tenet.edu/` (does not resolve) → `https://www.austinisd.org/` (district site) | xfail #293, #294 |
 
 The school district Division and Jurisdiction were first previewed by
 matching the roster's `census_geoid` (4808940) to the TIGER GEOID by hand.
-Since #300 the pipeline makes that match, and the two records differ from
-their golden files only on the fields #301, #293 and #294 cover. The Jurisdiction filenames follow the corrected names, so the
+Since #300 the pipeline makes that match. Since #301 the Division matches its
+golden file; the Jurisdiction differs only on the fields #293 and #294 cover. The Jurisdiction filenames follow the corrected names, so the
 pipeline's paths differ until #293 is fixed.
 
 Not in this set: the Commissioners Court and the Board of Trustees (#295);

@@ -65,11 +65,7 @@ TEXAS_GOLDEN_FILES = [
     pytest.param(SENATE_14, id="sldu-14"),
     pytest.param(HOUSE_49, id="sldl-49"),
     pytest.param(TRAVIS, id="travis-county"),
-    pytest.param(
-        AUSTIN_ISD,
-        id="austin-isd",
-        marks=_expected_failure("#301: display_name is the roster's lowercase name"),
-    ),
+    pytest.param(AUSTIN_ISD, id="austin-isd"),
     pytest.param(
         TEXAS_GOVERNMENT,
         id="state-government",

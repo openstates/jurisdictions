@@ -190,6 +190,9 @@ validates as the roster id with its GEOID. A district whose GEOID no roster row
 gives validates by its generated id, and a GEOID two roster rows give is
 quarantined.
 
+A school district Division's `display_name` is its TIGER name, not the
+roster's lowercase NCES name.
+
 ## Quarantined governments
 
 A government whose generated OCD ID is not in the roster is quarantined for

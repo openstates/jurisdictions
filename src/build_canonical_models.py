@@ -120,6 +120,7 @@ def _source_observation_time(source: Source, *, label: str):
 
 
 COUNTY_ID_TYPES = ("countyfp", "county_names")
+SCHOOL_DISTRICT_GEOGRAPHY = "school_district"
 
 
 def _division_identifiers(
@@ -218,7 +219,13 @@ def build_division(
     canonical_ocdid = _require_verified_ocdid(validation)
     parsed = OCDIdParsed.parse_ocdid(canonical_ocdid)
     identifiers = _division_identifiers(division)
-    display_name = validation.canonical_name or division.name
+    # Open Civic Data writes school district names in lowercase NCES form
+    # ("austin isd"); the TIGER name is the published one.
+    display_name = (
+        division.name
+        if division.geography_type == SCHOOL_DISTRICT_GEOGRAPHY
+        else validation.canonical_name or division.name
+    )
 
     release = division.geometry_source.release
     geometry = Geometry(
