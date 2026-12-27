@@ -189,6 +189,36 @@ Congressional districts are not generated yet, so their checks start when
 those Divisions exist. Counties, legislative districts, council districts
 and DC's ANCs can be checked first.
 
+## Shared data layer
+
+The exceptions and mapping agents, the Pages site and data consumers query
+the same graph and geometries, in the browser where possible. The Pages site
+already runs DuckDB-Wasm over the published Parquet.
+
+- **Graph as Parquet.** Records publish as node tables (divisions,
+  jurisdictions, organizations, posts) and edge tables (a division's parent
+  from its OCD ID, `jurisdiction_id`, relationships with their type, county
+  links, aliases, organization and post membership). The edge tables are
+  the engine-neutral contract: any graph engine loads them, so the engine
+  can change without changing the published data.
+- **Traversal.** DuckDB recursive CTEs first: they run in DuckDB-Wasm with
+  no extension, and the hierarchy is shallow. Candidates for a dedicated
+  client-side graph engine, to evaluate against the exceptions agent's
+  use-case suite before adopting one:
+  - LadybugDB: embedded property graph with Cypher and an npm package; a
+    community fork of Kùzu, whose upstream repository was archived in
+    October 2025, so its long-term maintenance is the risk.
+  - DuckPGQ: SQL/PGQ graph queries inside DuckDB; a community extension
+    that lags DuckDB releases, with Wasm support unconfirmed.
+- **Spatial.** DuckDB's spatial extension in Python for the mapping agent
+  and in DuckDB-Wasm in the browser, so a check and a client query share SQL;
+  shapely where DuckDB lacks a function. Geometries publish as GeoParquet
+  partitioned by state, for client-side point-in-polygon lookups.
+- **Geocoding.** Point to divisions is a point-in-polygon lookup on the
+  GeoParquet. Address to point is open: client-side address ranges are
+  large, and the Census Geocoder is a free government service but a server
+  call.
+
 ## Register: tasks that need a human or a commercial model
 
 Agents apply `needs:human` or `needs:commercial-model` when they escalate,
