@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from src.init_migration import generate_recursive
 from src.init_migration.generate_recursive import ensure_ancestor_stubs, stub_exists
 from src.models.ocdid import OCDIdParsed
 
@@ -482,3 +483,72 @@ def test_rerunning_ancestor_generation_is_idempotent(tmp_path: Path):
     assert all(r["action"] == "created" for r in first)
     assert all(r["action"] == "skipped" for r in second)
     assert before == after
+
+
+def test_checked_ancestors_are_checked_once_per_run(tmp_path: Path, monkeypatch):
+    """A shared set skips ancestors already ensured earlier in the run."""
+    looked_up: list[str] = []
+    real_find_ocdid_paths = generate_recursive.find_ocdid_paths
+
+    def counting_find_ocdid_paths(ocdid, root):
+        looked_up.append(ocdid)
+        return real_find_ocdid_paths(ocdid, root)
+
+    monkeypatch.setattr(
+        generate_recursive, "find_ocdid_paths", counting_find_ocdid_paths
+    )
+
+    checked: set[str] = set()
+    first = ensure_ancestor_stubs(
+        OCDIdParsed.parse_ocdid(
+            "ocd-division/country:us/state:tx/county:anderson/council_district:1"
+        ),
+        tmp_path,
+        tmp_path,
+        checked_ancestors=checked,
+    )
+    second = ensure_ancestor_stubs(
+        OCDIdParsed.parse_ocdid(
+            "ocd-division/country:us/state:tx/county:anderson/council_district:2"
+        ),
+        tmp_path,
+        tmp_path,
+        checked_ancestors=checked,
+    )
+
+    assert [r["action"] for r in first] == ["created", "created"]
+    assert second == []
+    assert checked == {
+        "ocd-division/country:us/state:tx",
+        "ocd-division/country:us/state:tx/county:anderson",
+    }
+    # One Division and one Jurisdiction lookup per ancestor, all from the first call.
+    assert len(looked_up) == 4
+    assert len(set(looked_up)) == 4
+
+
+def test_checked_ancestors_still_checks_new_ancestors(tmp_path: Path):
+    """Only ancestors in the set are skipped; a new county is still ensured."""
+    checked: set[str] = set()
+    ensure_ancestor_stubs(
+        OCDIdParsed.parse_ocdid(
+            "ocd-division/country:us/state:tx/county:anderson/council_district:1"
+        ),
+        tmp_path,
+        tmp_path,
+        checked_ancestors=checked,
+    )
+
+    results = ensure_ancestor_stubs(
+        OCDIdParsed.parse_ocdid(
+            "ocd-division/country:us/state:tx/county:travis/council_district:1"
+        ),
+        tmp_path,
+        tmp_path,
+        checked_ancestors=checked,
+    )
+
+    assert [r["ocdid"] for r in results] == [
+        "ocd-division/country:us/state:tx/county:travis"
+    ]
+    assert results[0]["action"] == "created"

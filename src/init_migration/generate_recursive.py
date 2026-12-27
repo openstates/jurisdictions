@@ -229,6 +229,7 @@ def ensure_ancestor_stubs(
     parsed_ocdid: OCDIdParsed,
     division_output_dir: Path,
     jurisdiction_output_dir: Path,
+    checked_ancestors: set[str] | None = None,
 ) -> list[dict]:
     """Walk the OCD ID hierarchy and write stubs for any missing ancestor.
 
@@ -243,6 +244,9 @@ def ensure_ancestor_stubs(
             GeneratePipeline.
         jurisdiction_output_dir: Same `self.jurisdiction_output_dir` used by
             GeneratePipeline.
+        checked_ancestors: Optional set of ancestor OCD IDs already ensured in
+            this run. Ancestors in the set are skipped without touching disk and
+            left out of the results; ancestors checked here are added to it.
 
     Returns:
         Ordered list of result dicts, one per ancestor::
@@ -261,6 +265,8 @@ def ensure_ancestor_stubs(
 
     for ancestor in ancestors:
         ancestor_ocdid = ancestor.raw_ocdid
+        if checked_ancestors is not None and ancestor_ocdid in checked_ancestors:
+            continue
         segment = _ancestor_segment(ancestor)
         if not segment:
             logger.debug(
@@ -328,6 +334,8 @@ def ensure_ancestor_stubs(
                     "jurisdiction_path": None,
                 }
             )
+            if checked_ancestors is not None:
+                checked_ancestors.add(ancestor_ocdid)
             continue
 
         div_path: Path | None = None
@@ -359,5 +367,7 @@ def ensure_ancestor_stubs(
                 "jurisdiction_path": str(jur_path) if jur_path else None,
             }
         )
+        if checked_ancestors is not None:
+            checked_ancestors.add(ancestor_ocdid)
 
     return results
