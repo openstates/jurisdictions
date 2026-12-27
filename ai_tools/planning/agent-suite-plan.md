@@ -35,6 +35,7 @@ Issues, Labels, Releases, Discussions, Pages).
 | 7 | Release and notifications | Data PR merged to `main` | Dated GitHub Release, Discussions post, comments on per-state subscription issues, `changes.json` on Pages. | Release-note summary. |
 | 8 | Local LLM maintainer | Weekly; PRs touching the model files | See below. | None (it measures the model; it does not use it). |
 | 9 | Exceptions agent | Quarantined governments, unpaired districts, integrity issues, failing use-case tests, refresh-PR surprises, `exception` issues | Collects, classifies against the special-case taxonomy, builds a case file from the full graph, tests candidate resolutions against consumer use cases, ranks by impact. See below. | Plain-language summary of the case file. |
+| 10 | Mapping agent | Refresh PRs (affected states); monthly nationwide; weekly sample of geometry URLs | Fetches stored geometries and checks that children tile their parent, records nest and equal as expected, and each record's geometry, centroid and extent agree. Opens `map-misalignment` issues with the gap or overlap as a rendered map. See below. | None. |
 
 ## Local LLM maintainer
 
@@ -130,6 +131,64 @@ It builds on `docs/special_cases.md`, `src/ocdid_validation.py`,
 The taxonomy file and the use-case suite are useful on their own, before
 the rest of the agent exists.
 
+## Mapping agent
+
+Makes sure the stored geometries build correct maps. A Division holds its
+boundary by reference (a GeoJSON query URL to TIGERweb or a government GIS
+service, plus a centroid and extent), so the agent fetches each geometry and
+checks it alone and against the geometries it should tile, nest in or equal.
+It only checks: a relationship between divisions comes from a government
+source that links them by identifier, never from geometry (AGENTS.md).
+
+Checks are declared in `config/map_checks.yaml`. Each names a parent layer,
+a child layer, the relation, a tolerance, and the government source of the
+expectation, such as the Census Bureau's Standard Hierarchy of Census
+Geographic Entities, or a city charter for council districts.
+
+| Relation | Checks |
+|---|---|
+| Record | The geometry URL returns a valid polygon; the stored centroid and extent match it; its vintage matches the Geometry's `valid_from`. |
+| Tiles (children cover the parent, no gaps, no overlaps) | Congressional districts → state (an at-large district equals its state); all states' congressional districts plus DC's → the nation; counties → state; county subdivisions → county; upper and lower legislative districts, each → state (the `ZZZ` undefined areas in the official layer count toward the tiling); unified plus elementary, and unified plus secondary, school districts → state; city council districts → city; DC single-member districts → ANC → DC. |
+| Within | A place lies within its state. A place intersects each county the Census county links file lists for it (a sanity check of that link). |
+| Equals | Divisions related by `equals` (Philadelphia city and county) and coterminous upper and lower districts have the same geometry within tolerance. |
+
+How it works:
+
+1. **Attribute pass (exact, cheap).** TIGERweb returns each feature's land
+   and water area (`AREALAND`, `AREAWATER`). The children's areas must sum
+   to the parent's. No geometry is downloaded, and most missing or extra
+   children show up here.
+2. **Geometry pass.** DuckDB's spatial extension (DuckDB is already a
+   dependency) or shapely computes the union of the children against the
+   parent, overlaps between siblings, and gaps. Areas are measured on the
+   spheroid or in an equal-area projection, so Alaska and Hawaii measure
+   correctly. Tolerances are a share of the parent's area, because
+   generalized geometry and different publishers (a city GIS against
+   TIGER) disagree by slivers.
+3. **Like with like.** Geometries are compared within one product and
+   vintage: TIGER boundaries include water, cartographic boundary files are
+   clipped to the shoreline, and mid-decade redistricting means
+   congressional districts are compared at one validity date.
+4. **Cost.** A per-state matrix on refresh PRs for the states they touch;
+   the nationwide pass monthly; a weekly sample of record URLs. Fetches are
+   cached by URL and vintage and rate-limited to be polite to TIGERweb and
+   state and city GIS servers.
+
+A failing check opens a `map-misalignment` issue, which is also an input to
+the exceptions agent. The issue gives the parent and children, the gap or
+overlap area and its share of the parent, both sources, and the gap or
+overlap polygons, simplified, in a `geojson` code block, which GitHub renders
+as an interactive map. A map viewer on Pages can follow.
+
+Triage is scripted where it can be: a wrong GEOID, layer or vintage on our
+side is a pipeline fix; a product or vintage mismatch is a fix to the check;
+a real disagreement between government publishers is `needs:human`, and may
+be reported to the publisher.
+
+Congressional districts are not generated yet, so their checks start when
+those Divisions exist. Counties, legislative districts, council districts
+and DC's ANCs can be checked first.
+
 ## Register: tasks that need a human or a commercial model
 
 Agents apply `needs:human` or `needs:commercial-model` when they escalate,
@@ -157,6 +216,9 @@ frequencies below against those counts each quarter.
 | Choose a resolution for an exception of a known kind | Exceptions agent | human | Weighs use cases and generalization; the case file makes it quick. | Several a week while states are added. |
 | Decide how to handle a new kind of exception | Exceptions agent | human, or commercial model run by a contributor | Needs a view of the whole data structure and of consumer needs. | A few a month while states are added; rarer after. |
 | Approve a new use-case test | Exceptions agent | human | Use-case tests define what consumers can rely on. | Per proposal; monthly or less. |
+| Decide whether a boundary misalignment is acceptable, or set a check's tolerance | Mapping agent | human | Judging slivers between publishers needs knowing the sources and how maps are used. | Per new kind of misalignment; a few a month while states are added. |
+| Report a boundary defect to the government publisher | Mapping agent | human | Outward-facing report to another agency. | A few a year. |
+| Approve a new map check or its expectation source | Mapping agent | human | Checks define what maps must satisfy. | Per proposal; monthly or less. |
 | Answer contributor questions and set project direction | Steward | human | Community judgment. | Ongoing; weekly check of open issues and Discussions. |
 
 ## Rollout
@@ -167,9 +229,13 @@ frequencies below against those counts each quarter.
 2. Exceptions agent foundations, once the rework is on `main`:
    `config/special_cases.yaml`, the use-case test suite, then collect,
    classify and case files. No model needed.
-3. Local LLM maintainer: watch, candidate comparison, `ollama.py` reads the
-   manifest. Measure runner speed first; it bounds the model work in steps 4
-   and 5.
-4. Steward policy checks; exception candidate testing and impact ranking;
+3. Mapping agent, after the initial pipeline ships: `config/map_checks.yaml`,
+   the attribute pass, then the geometry pass, starting with counties,
+   legislative districts, council districts and DC's ANCs; congressional
+   districts once they are generated. No model needed.
+4. Local LLM maintainer: watch, candidate comparison, `ollama.py` reads the
+   manifest. Measure runner speed first; it bounds the model work in steps 5
+   and 6.
+5. Steward policy checks; exception candidate testing and impact ranking;
    local-model summaries for PRs, test failures and exception case files.
-5. Refresh matrix, releases, Sources page, per-state notifications.
+6. Refresh matrix, releases, Sources page, per-state notifications.
