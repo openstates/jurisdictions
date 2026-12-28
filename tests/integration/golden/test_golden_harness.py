@@ -270,17 +270,18 @@ def test_normalized_government_layer_reaches_golden_cities():
 
     assert result.source_errors == []
 
-    by_name = {record.name: record for record in result.records}
+    by_census_id = {record.census_government_id: record for record in result.records}
     expected = {
-        "CITY OF SAUSALITO": ("161205", "city of sausalito"),
-        "CITY OF AUSTIN": ("176394", "city of austin"),
-        "CITY OF SEATTLE": ("184255", "city of seattle"),
-        "CITY OF TACOMA": ("176868", "city of tacoma"),
+        "161205": ("CITY OF SAUSALITO", "city of sausalito"),
+        "176394": ("CITY OF AUSTIN", "city of austin"),
+        "184255": ("CITY OF SEATTLE", "city of seattle"),
+        "176868": ("CITY OF TACOMA", "city of tacoma"),
+        "193555": ("CITY OF AUSTIN", "city of austin"),
     }
 
-    for name, (census_id, normalized_name) in expected.items():
-        record = by_name[name]
-        assert record.census_government_id == census_id
+    for census_id, (name, normalized_name) in expected.items():
+        record = by_census_id[census_id]
+        assert record.name == name
         assert record.normalized_name == normalized_name
         assert record.government_type is GovernmentType.MUNICIPAL
         assert record.source.source_name == "U.S. Census Bureau"
@@ -296,6 +297,7 @@ def test_resolver_layer_reaches_golden_cities():
         "176394": "4805000",
         "184255": "5363000",
         "176868": "5370000",
+        "193555": "2702908",
     }
 
     assert set(results) == {*expected, "124214"}
@@ -355,7 +357,7 @@ def test_resolver_lists_the_golden_counties_of_each_city(census_id, geoid):
 
 
 @pytest.mark.integration
-def test_ocdid_validation_quarantines_unknown_golden_candidates():
+def test_ocdid_validation_verifies_every_golden_candidate():
     results, quarantines = validate_golden_government_fixtures()
 
     assert results["161205"].status.value == "VERIFIED"
@@ -370,19 +372,13 @@ def test_ocdid_validation_quarantines_unknown_golden_candidates():
     assert austin.status.value == "VERIFIED"
     assert austin.canonical_ocdid == "ocd-division/country:us/state:tx/place:austin"
 
-    assert results["184255"].status.value == "QUARANTINED"
-    assert results["184255"].canonical_ocdid is None
+    seattle = results["184255"]
+    assert seattle.status.value == "VERIFIED"
+    assert seattle.canonical_ocdid == "ocd-division/country:us/state:wa/place:seattle"
 
-    by_census_id = {
-        record.government.census_government_id: record
-        for record in quarantines
-    }
+    austin_mn = results["193555"]
+    assert austin_mn.status.value == "VERIFIED"
+    assert austin_mn.canonical_ocdid == "ocd-division/country:us/state:mn/place:austin"
 
-    assert set(by_census_id) == {"184255"}
-
-    seattle = by_census_id["184255"]
-    assert seattle.candidate.value == (
-        "ocd-division/country:us/state:wa/place:seattle"
-    )
-    assert seattle.reason == "not_in_canonical_corpus"
-    assert seattle.review.canonical_ocdid is None
+    assert set(results) == {"124214", "161205", "176394", "176868", "184255", "193555"}
+    assert quarantines == []

@@ -22,6 +22,7 @@ from tests.fixtures.survey_run import (
 )
 from tests.integration.golden.harness import (
     render_canonical_golden_fixtures,
+    render_other_golden_fixtures,
     render_texas_golden_fixtures,
 )
 
@@ -88,6 +89,7 @@ def test_written_records_match_the_golden_harness(run, tmp_path) -> None:
     root, _ = run
     render_canonical_golden_fixtures(tmp_path)
     render_texas_golden_fixtures(tmp_path)
+    render_other_golden_fixtures(tmp_path)
 
     def records(base: Path) -> dict[str, bytes]:
         return {

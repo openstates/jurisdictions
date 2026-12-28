@@ -61,7 +61,7 @@ from src.render_yaml import (
 )
 from src.resolve_government import ResolutionResult, ResolutionStatus
 from src.sources import census_gus
-from src.sources.government_units import GovernmentKind
+from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.snapshot import load_snapshot, source_from_snapshot
 from src.survey_inputs import SurveyInputs, load_survey_inputs
 from src.survey_run import GovernmentBuild, TerminalState, build_government
@@ -350,6 +350,7 @@ def load_normalized_government_fixtures() -> NormalizationResult:
 
     source = source_from_snapshot(
         parsed.metadata,
+        slug=listing_slug(parsed.metadata, GovernmentKind.GENERAL_PURPOSE),
         source_description="Census government normalization input",
     )
     return normalize_records(
@@ -475,6 +476,7 @@ def _gus_sheet(filename: str, kind: GovernmentKind):
         raise ValueError(f"Census fixture {filename} did not carry snapshot metadata")
     return parsed, source_from_snapshot(
         parsed.metadata,
+        slug=listing_slug(parsed.metadata, kind),
         source_description="Census government normalization input",
     )
 
@@ -494,6 +496,14 @@ def load_texas_government_fixtures() -> list[GovernmentRecord]:
     return governments
 
 
+def _on_texas_path(government: GovernmentRecord) -> bool:
+    return government.state == TEXAS_STATE and government.government_type in (
+        GovernmentType.STATE,
+        GovernmentType.COUNTY,
+        GovernmentType.SCHOOL_DISTRICT,
+    )
+
+
 def canonicalize_texas_golden_fixtures() -> tuple[
     dict[str, list[Division | Jurisdiction]],
     list[OCDIDQuarantineRecord],
@@ -508,11 +518,7 @@ def canonicalize_texas_golden_fixtures() -> tuple[
     models: dict[str, list[Division | Jurisdiction]] = {}
     quarantines: list[OCDIDQuarantineRecord] = []
     for government in governments:
-        if government.state != TEXAS_STATE or government.government_type not in (
-            GovernmentType.STATE,
-            GovernmentType.COUNTY,
-            GovernmentType.SCHOOL_DISTRICT,
-        ):
+        if not _on_texas_path(government):
             continue
         build = build_government(government, inputs, governments=governments)
         if build.terminal_state is TerminalState.UNRESOLVED:
@@ -540,6 +546,40 @@ def render_texas_golden_fixtures(
         for record in models[census_id]
     ]
     return models, quarantines, written
+
+
+def canonicalize_other_golden_fixtures() -> dict[str, list[Division | Jurisdiction]]:
+    """Build every written government outside the municipal and Texas paths.
+
+    These are the remaining counties, school districts and townships the
+    survey run writes from the fixtures.
+    """
+    governments = load_texas_government_fixtures()
+    inputs = load_survey_fixture_inputs()
+    models: dict[str, list[Division | Jurisdiction]] = {}
+    for government in governments:
+        if government.government_type is GovernmentType.MUNICIPAL or _on_texas_path(
+            government
+        ):
+            continue
+        build = build_government(government, inputs, governments=governments)
+        if build.terminal_state is TerminalState.WRITTEN:
+            models[government.census_government_id] = build.records
+    return models
+
+
+def render_other_golden_fixtures(
+    root: Path,
+) -> tuple[dict[str, list[Division | Jurisdiction]], list[Path]]:
+    """Render every written government outside the municipal and Texas paths."""
+    refuse_golden_root(root)
+    models = canonicalize_other_golden_fixtures()
+    written = [
+        write_yaml_record(record, root, namespace="test")
+        for census_id in sorted(models)
+        for record in models[census_id]
+    ]
+    return models, written
 
 
 # ------------------------------------------------------------------- pipeline
