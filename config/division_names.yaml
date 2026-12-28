@@ -1,0 +1,31 @@
+# Other names of Divisions, researched and reviewed by a person.
+#
+# A Division is named by its Census or Open Civic Data name, which can differ
+# from the name its government uses. Each entry gives one other name for a
+# Division, as the page cited uses it. The pipeline adds it to the Division's
+# other_names after the Census names, cited to the entry's source. Add an
+# entry only after loading the page and confirming it uses the name.
+#
+# Fields:
+#   division  the Division's OCD ID
+#   name      the other name, exactly as the source writes it
+#   source    the page itself, as a Source: slug, source_name, source_type
+#             (human_researched), license, license_url, credit, source_url,
+#             source_description, dataset, release, publication_date,
+#             retrieval_date (required). The slug keys the source in a
+#             record's sourcing.
+
+division_names:
+  - division: ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city
+    name: Sausalito Marin City School District
+    source:
+      slug: sausalito_marin_city_school_district_site
+      source_name: Sausalito Marin City School District
+      source_type: human_researched
+      license: unknown
+      source_url: https://www.smcsd.org/
+      source_description: >-
+        The district's own website; its title ("Sausalito Marin City School
+        District - Home"), header and footer name it "Sausalito Marin City
+        School District".
+      retrieval_date: 2026-12-28

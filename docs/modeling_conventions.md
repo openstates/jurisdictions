@@ -61,7 +61,13 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     "(effective Jan 2015)", are removed.
 - **`other_names`**: other names from official sources that differ from
   `display_name`, such as the Census legal name ("Tacoma city" for
-  "Tacoma") or a government's own label ("SMD 1A01").
+  "Tacoma") or a government's own label ("SMD 1A01"). The TIGER/Line names
+  come first, cited to TIGER/Line, then each name listed for the Division in
+  `config/division_names.yaml`: a name a person found on a government's own
+  page, cited to that page. The Sausalito school district's `display_name`
+  is its TIGER/Line name "Sausalito Elementary School District", and the
+  name the district uses, "Sausalito Marin City School District", is listed
+  there.
 - **`valid_from`**: the date the division came into existence, such as an
   incorporation date, a charter or charter-amendment date, or the date a
   district plan was adopted.

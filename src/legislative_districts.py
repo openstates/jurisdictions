@@ -45,6 +45,7 @@ from src.ocdid_validation import (
 )
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import TigerConfig, TigerRecord, geometry_url
+from src.sources.division_names import DivisionNames, load_division_names
 from src.sources.legislative_seats import LegislativeSeats, SeatedDistricts
 from src.sources.ocd_master import OCDMasterIndex
 from src.sources.openstates_metadata import (
@@ -419,6 +420,7 @@ def build_legislative_district_divisions(
     geometry_sources: Mapping[str, Source],
     openstates_source: Source,
     prior_divisions: Sequence[Division] = (),
+    division_names: DivisionNames | None = None,
 ) -> list[Division]:
     """One Division for each paired district of ``legislature``.
 
@@ -433,7 +435,10 @@ def build_legislative_district_divisions(
 
     ``prior_divisions`` are the records already on disk; each new Division
     keeps its prior's ``created_at``, and its ``updated_at`` when unchanged.
+    ``division_names`` are researched other names of Divisions, defaulting to
+    ``config/division_names.yaml``.
     """
+    division_names = division_names if division_names is not None else load_division_names()
     divisions: list[Division] = []
     for match in matches.matched:
         division = build_division(
@@ -443,6 +448,7 @@ def build_legislative_district_divisions(
                 geometry_source=geometry_sources[match.census.layer],
             ),
             validation=match.validation,
+            division_names=division_names,
         )
         division = governed_by(division, legislature.jurisdiction_id, [openstates_source])
         if legislature.unicameral:

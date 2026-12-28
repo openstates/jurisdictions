@@ -10,6 +10,7 @@ from src.ocdid_rule_engine import OCDIDCandidate
 from src.ocdid_validation import OCDIDValidationResult, OCDIDValidationStatus
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import load_tiger_config
+from src.sources.division_names import DivisionNames
 from src.sources.usagov_state_governments import StateWebsite, StateWebsites
 from tests.fixtures.legislatures import (
     LOWER,
@@ -165,6 +166,40 @@ def test_each_paired_district_is_a_division_of_the_state_jurisdiction():
     house = models.canonical.jurisdiction.organizations[2]
     assert [p.division_id for p in house.posts] == [models.districts[1].ocdid]
     assert len(models.matches.matched) == 2
+
+
+def _listed_names(*entries: tuple[str, str]) -> DivisionNames:
+    return DivisionNames.model_validate(
+        {
+            "division_names": [
+                {
+                    "division": ocdid,
+                    "name": name,
+                    "source": {
+                        "slug": "arizona_legislature_site",
+                        "source_name": "Arizona State Legislature",
+                        "source_type": "human_researched",
+                        "license": "unknown",
+                        "source_url": "https://www.azleg.gov/",
+                        "retrieval_date": "2026-12-28",
+                    },
+                }
+                for ocdid, name in entries
+            ]
+        }
+    )
+
+
+def test_listed_names_reach_the_state_and_its_districts():
+    models = _build(
+        division_names=_listed_names(
+            (AZ, "State of Arizona"), (f"{AZ}/sldu:1", "Legislative District 1")
+        )
+    )
+
+    assert models.canonical.division.other_names == ["State of Arizona"]
+    upper = next(d for d in models.districts if d.ocdid == f"{AZ}/sldu:1")
+    assert "Legislative District 1" in upper.other_names
 
 
 def test_the_state_jurisdiction_takes_its_url_from_the_usagov_directory():

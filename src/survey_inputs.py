@@ -45,6 +45,11 @@ from src.sources.county_links import (
     parse_place_by_county_snapshot,
     place_by_county_spec,
 )
+from src.sources.division_names import (
+    DIVISION_NAMES_PATH,
+    DivisionNames,
+    load_division_names,
+)
 from src.sources.division_relationships import (
     DIVISION_RELATIONSHIPS_PATH,
     DivisionRelationships,
@@ -160,7 +165,8 @@ class SurveySnapshotPaths(BaseModel):
     files applied to the Open Civic Data roster; ``None`` applies none.
     ``website_checks`` is a recorded website check run (``WebsiteChecks.to_csv``);
     without it no listed address is written as a Jurisdiction ``url``.
-    ``jurisdiction_websites`` is the repository's researched websites file.
+    ``jurisdiction_websites`` is the repository's researched websites file,
+    and ``division_names`` its researched Division names file.
     ``state_websites`` is the USA.gov state government directory snapshot,
     and ``dotgov`` the CISA ``.gov`` registry snapshot whose name-based
     candidates the missing-urls report lists. Without
@@ -184,6 +190,7 @@ class SurveySnapshotPaths(BaseModel):
     state_websites: Path | None = None
     dotgov: Path | None = None
     jurisdiction_websites: Path = JURISDICTION_WEBSITES_PATH
+    division_names: Path = DIVISION_NAMES_PATH
     consolidations: Path = CONSOLIDATIONS_PATH
     division_relationships: Path = DIVISION_RELATIONSHIPS_PATH
     place_legislative_districts: list[PlaceDistrictsSnapshot] = []
@@ -206,6 +213,7 @@ class SurveySnapshotPaths(BaseModel):
             self.state_websites,
             self.dotgov,
             self.jurisdiction_websites,
+            self.division_names,
             self.consolidations,
             self.division_relationships,
         ]
@@ -256,6 +264,8 @@ class SurveyInputs(BaseModel):
     Jurisdiction is built), ``state_websites`` the USA.gov directory, and
     ``dotgov`` the ``.gov`` registry. ``place_legislative_districts`` are
     the state legislative districts each Census place lies in.
+    ``division_names`` are the researched Division names (``None`` reads the
+    repository file when a Division is built).
     """
 
     model_config = ConfigDict(frozen=True)
@@ -277,6 +287,7 @@ class SurveyInputs(BaseModel):
     jurisdiction_websites: JurisdictionWebsites | None = None
     state_websites: StateWebsites | None = None
     dotgov: DotgovRegistry | None = None
+    division_names: DivisionNames | None = None
 
 
 def load_survey_sheet(snapshot: SurveySnapshot) -> SurveySheet:
@@ -453,6 +464,7 @@ def load_survey_inputs(
             paths.place_legislative_districts
         ),
         jurisdiction_websites=load_jurisdiction_websites(paths.jurisdiction_websites),
+        division_names=load_division_names(paths.division_names),
         state_websites=(
             usagov_state_governments.parse_snapshot(load_snapshot(paths.state_websites))
             if paths.state_websites is not None

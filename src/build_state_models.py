@@ -31,6 +31,7 @@ from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_validation import OCDIDValidationResult
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_tiger import TigerConfig, TigerRecord
+from src.sources.division_names import DivisionNames, load_division_names
 from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.sources.legislative_seats import LegislativeSeats
 from src.sources.ocd_master import OCDMasterIndex
@@ -72,6 +73,7 @@ def build_state_models(
     website_checks: WebsiteChecks | None = None,
     state_websites: StateWebsites | None = None,
     jurisdiction_websites: JurisdictionWebsites | None = None,
+    division_names: DivisionNames | None = None,
 ) -> StateModels:
     """Build the canonical records for one state government and its legislature.
 
@@ -84,8 +86,11 @@ def build_state_models(
     listed in ``jurisdiction_websites`` (defaulting to
     ``config/jurisdiction_websites.yaml``), else the one the USA.gov
     directory in ``state_websites`` lists, with its check in
-    ``website_checks`` when one was run.
+    ``website_checks`` when one was run. ``division_names`` are researched
+    other names of the state's and its districts' Divisions, defaulting to
+    ``config/division_names.yaml``.
     """
+    division_names = division_names if division_names is not None else load_division_names()
     if government.government_type is not GovernmentType.STATE:
         raise ValueError(
             "only a state government has a state legislature, got "
@@ -107,6 +112,7 @@ def build_state_models(
         website_checks=website_checks,
         state_websites=state_websites,
         jurisdiction_websites=jurisdiction_websites,
+        division_names=division_names,
     )
     if canonical.jurisdiction.ocdid != legislature.jurisdiction_id:
         raise ValueError(
@@ -122,6 +128,7 @@ def build_state_models(
             geometry_sources=geometry_sources,
             openstates_source=openstates_source,
             prior_divisions=prior_districts,
+            division_names=division_names,
         ),
         matches=matches,
     )

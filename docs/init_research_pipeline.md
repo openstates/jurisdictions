@@ -125,7 +125,9 @@ Without the crosswalk, school districts do not resolve. A Jurisdiction's
 `url` comes from `config/jurisdiction_websites.yaml`, the USA.gov directory
 (state and District of Columbia governments), or a listed address whose
 recorded website check loads; without a check run, no listed address is
-written. Without a state's relationship files, its places list no state
+written. A Division's `other_names` add the names listed for it in
+`config/division_names.yaml` after its TIGER/Line names. Without a state's
+relationship files, its places list no state
 legislative districts. A missing required file stops the run with status 2
 and lists every missing path.
 

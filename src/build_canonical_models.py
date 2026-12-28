@@ -49,6 +49,11 @@ from src.sources.census_2020_population import (
     DecennialPopulationTable,
 )
 from src.sources.census_tiger import series_asof
+from src.sources.division_names import (
+    DivisionNames,
+    ListedDivisionName,
+    load_division_names,
+)
 from src.sources.division_relationships import DivisionRelationships
 from src.sources.jurisdiction_urls import JurisdictionUrls, load_jurisdiction_urls
 from src.sources.jurisdiction_websites import (
@@ -223,11 +228,19 @@ def _other_division_names(
     division: CensusDivisionRecord,
     *,
     display_name: str,
-) -> list[str]:
-    names: list[str] = []
-    for value in (division.name, division.namelsad):
-        if value and value != display_name and value not in names:
-            names.append(value)
+    listed: Sequence[ListedDivisionName],
+) -> list[tuple[str, Source]]:
+    """Each other name with its citation: the TIGER names, then the listed ones."""
+    names: list[tuple[str, Source]] = []
+    seen = {display_name}
+    candidates = [
+        *((value, division.geometry_source) for value in (division.name, division.namelsad)),
+        *((entry.name, entry.source) for entry in listed),
+    ]
+    for value, source in candidates:
+        if value and value not in seen:
+            seen.add(value)
+            names.append((value, source))
     return names
 
 
@@ -274,6 +287,7 @@ def build_division(
     government: GovernmentRecord | None = None,
     decennial_population: DecennialPopulationTable | None = None,
     place_legislative_districts: PlaceLegislativeDistricts | None = None,
+    division_names: DivisionNames | None = None,
 ) -> Division:
     """Build a canonical Division from resolved geography and verified OCD identity.
 
@@ -286,8 +300,11 @@ def build_division(
     by their TIGER/Line ``NAME``; other Divisions by their Open Civic Data
     name. A Division built from a TIGER/Line layer that has ``NAMELSAD``
     (``NAMELSAD_IDENTIFIER_GEOGRAPHIES``) records it as a ``census`` /
-    ``namelsad`` identifier; ``other_names`` lists it when it differs from
-    ``display_name``.
+    ``namelsad`` identifier. ``other_names`` lists the TIGER/Line ``NAME``
+    and ``NAMELSAD`` that differ from ``display_name``, cited to TIGER, then
+    each name listed for the Division in ``division_names`` (defaulting to
+    ``config/division_names.yaml``), cited to its entry's source. A name is
+    listed once.
 
     A place lists, after its other identifiers, each state legislative
     district ``place_legislative_districts`` gives it: ``census`` /
@@ -345,6 +362,14 @@ def build_division(
         ]
         for source in validation.aliases_sources:
             sourcing.add("identifiers.ocd.alias", source)
+    listed_names = (
+        division_names if division_names is not None else load_division_names()
+    ).for_division(canonical_ocdid)
+    other_names = _other_division_names(
+        division, display_name=display_name, listed=listed_names
+    )
+    for _, source in other_names:
+        sourcing.add("other_names", source)
     metadata = None
     population = _division_population(division, government, decennial_population)
     if population is not None:
@@ -356,10 +381,7 @@ def build_division(
         ocdid=canonical_ocdid,
         country=parsed.country,
         display_name=display_name,
-        other_names=_other_division_names(
-            division,
-            display_name=display_name,
-        ),
+        other_names=[name for name, _ in other_names],
         geometries=[geometry],
         sourcing=sourcing,
         identifiers=identifiers,
@@ -652,6 +674,7 @@ def build_canonical_models(
     place_legislative_districts: PlaceLegislativeDistricts | None = None,
     jurisdiction_websites: JurisdictionWebsites | None = None,
     state_websites: StateWebsites | None = None,
+    division_names: DivisionNames | None = None,
 ) -> CanonicalModels:
     """Build the canonical models for one verified pipeline record.
 
@@ -663,7 +686,8 @@ def build_canonical_models(
 
     ``place_legislative_districts`` are the state legislative districts each
     Census place lies in; the government's Division lists its own when it is
-    a place. See ``build_division``.
+    a place. ``division_names`` are researched other names of Divisions,
+    defaulting to the repository's file. See ``build_division``.
 
     ``governed_counties`` are the counties the government also governs. Each
     county's Division points at the government's Jurisdiction, and the link
@@ -711,6 +735,7 @@ def build_canonical_models(
         validation=validation,
         government=government,
         place_legislative_districts=place_legislative_districts,
+        division_names=division_names,
     )
     jurisdiction = build_jurisdiction(
         government=government,
@@ -752,7 +777,11 @@ def build_canonical_models(
             sources.append(place_link.countyfp_source)
         counties.append(
             governed_by(
-                build_division(division=governed.division, validation=governed.validation),
+                build_division(
+                    division=governed.division,
+                    validation=governed.validation,
+                    division_names=division_names,
+                ),
                 jurisdiction.ocdid,
                 sources,
             )

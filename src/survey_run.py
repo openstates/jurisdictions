@@ -409,6 +409,7 @@ def build_government(
                 website_checks=inputs.website_checks,
                 state_websites=inputs.state_websites,
                 jurisdiction_websites=inputs.jurisdiction_websites,
+                division_names=inputs.division_names,
             )
             return GovernmentBuild(
                 government=government,
@@ -446,6 +447,7 @@ def build_government(
             place_legislative_districts=inputs.place_legislative_districts,
             jurisdiction_websites=inputs.jurisdiction_websites,
             state_websites=inputs.state_websites,
+            division_names=inputs.division_names,
         )
     except (ValueError, KeyError) as error:
         logger.warning(

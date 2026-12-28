@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from src.sources.division_names import DivisionNames
 from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
@@ -211,7 +212,16 @@ def test_school_district_verifies_by_the_roster_census_geoid(run) -> None:
     )
     division = _written(root, district, "divisions")
     assert division["display_name"] == "Sausalito Elementary School District"
+    assert division["other_names"] == ["Sausalito Marin City School District"]
     assert _identifiers(division)["geoid"] == ["0636000"]
+
+
+def test_listed_division_names_come_from_the_inputs(inputs, tmp_path) -> None:
+    empty = inputs.model_copy(update={"division_names": DivisionNames()})
+    summary = run_survey(empty, tmp_path)
+
+    division = _written(tmp_path, _outcome(summary, "115874"), "divisions")
+    assert division["other_names"] == []
 
 
 def test_township_resolves_to_its_county_subdivision(run) -> None:

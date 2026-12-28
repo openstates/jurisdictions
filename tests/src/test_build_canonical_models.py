@@ -32,6 +32,7 @@ from src.ocdid_validation import (
 from src.resolve_government import CensusDivisionRecord, DivisionCounties
 from src.sources import census_2020_population, census_governments, census_gus
 from src.sources.census_2020_population import DecennialPopulationTable
+from src.sources.division_names import DivisionNames
 from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.government_units_merge import merge
@@ -2162,6 +2163,147 @@ def test_a_state_legislative_district_records_its_namelsad() -> None:
     )
 
     assert _census_values(division, "namelsad") == ["State Senate District 14"]
+
+
+SAUSALITO_SD = (
+    "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
+)
+
+
+def _sausalito_sd_division() -> CensusDivisionRecord:
+    return _division(
+        layer="school_district_elementary",
+        geography_type="school_district",
+        geoid="0636000",
+        geoidfq="9500000US0636000",
+        name="Sausalito Elementary School District",
+        namelsad=None,
+        place_fips=None,
+        lea="36000",
+        lsad="00",
+        classfp=None,
+        mtfcc="G5400",
+        funcstat="E",
+    )
+
+
+def _sausalito_sd_verified() -> OCDIDValidationResult:
+    return OCDIDValidationResult(
+        status=OCDIDValidationStatus.VERIFIED,
+        candidate=_candidate(SAUSALITO_SD),
+        canonical_ocdid=SAUSALITO_SD,
+        canonical_name="Sausalito Marin City School District",
+        canonical_geoid="0636000",
+    )
+
+
+def _district_site() -> dict:
+    return {
+        "slug": "sausalito_marin_city_school_district_site",
+        "source_name": "Sausalito Marin City School District",
+        "source_type": "human_researched",
+        "license": "unknown",
+        "source_url": "https://www.smcsd.org/",
+        "retrieval_date": "2026-12-28",
+    }
+
+
+def _division_names(*names: str, division: str = SAUSALITO_SD) -> DivisionNames:
+    return DivisionNames.model_validate(
+        {
+            "division_names": [
+                {"division": division, "name": name, "source": _district_site()}
+                for name in names
+            ]
+        }
+    )
+
+
+def test_a_listed_name_follows_the_census_names_cited_to_its_source() -> None:
+    division = build_division(
+        division=_sausalito_sd_division(),
+        validation=_sausalito_sd_verified(),
+        division_names=_division_names("Sausalito Marin City School District"),
+    )
+
+    assert division.display_name == "Sausalito Elementary School District"
+    assert division.other_names == ["Sausalito Marin City School District"]
+    [source] = division.sourcing.sources_for("other_names")
+    assert source.slug == "sausalito_marin_city_school_district_site"
+    assert str(source.source_url) == "https://www.smcsd.org/"
+
+
+def test_a_listed_name_comes_after_the_tiger_names() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        division_names=_division_names(
+            "City of Sausalito", division="ocd-division/country:us/state:ca/place:sausalito"
+        ),
+    )
+
+    assert division.other_names == ["Sausalito city", "City of Sausalito"]
+    assert [source.slug for source in division.sourcing.sources_for("other_names")] == [
+        division.sourcing.sources_for("geometries")[0].slug,
+        "sausalito_marin_city_school_district_site",
+    ]
+
+
+def test_tiger_other_names_are_cited_to_tiger() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        division_names=DivisionNames(),
+    )
+
+    assert division.sourcing.fields["other_names"] == division.sourcing.fields["geometries"]
+
+
+def test_a_listed_name_already_given_is_not_repeated_or_cited() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        division_names=_division_names(
+            "Sausalito", "Sausalito city",
+            division="ocd-division/country:us/state:ca/place:sausalito",
+        ),
+    )
+
+    assert division.other_names == ["Sausalito city"]
+    assert division.sourcing.fields["other_names"] == division.sourcing.fields["geometries"]
+
+
+def test_names_listed_for_another_division_are_ignored() -> None:
+    division = build_division(
+        division=_austin_isd_division(),
+        validation=_austin_isd_verified(),
+        division_names=_division_names("Sausalito Marin City School District"),
+    )
+
+    assert division.other_names == []
+    assert "other_names" not in division.sourcing.fields
+
+
+def test_the_repository_file_names_the_sausalito_school_district() -> None:
+    division = build_division(
+        division=_sausalito_sd_division(), validation=_sausalito_sd_verified()
+    )
+
+    assert division.other_names == ["Sausalito Marin City School District"]
+
+
+def test_canonical_models_carry_the_listed_division_names() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
+        division_names=_division_names(
+            "City of Sausalito", division="ocd-division/country:us/state:ca/place:sausalito"
+        ),
+    )
+
+    assert models.division.other_names == ["Sausalito city", "City of Sausalito"]
 
 
 def test_a_school_district_records_no_namelsad() -> None:

@@ -108,6 +108,14 @@ def test_inputs_read_the_researched_websites(inputs) -> None:
     ) is not None
 
 
+def test_inputs_read_the_researched_division_names(inputs) -> None:
+    assert inputs.division_names is not None
+    [entry] = inputs.division_names.for_division(
+        "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
+    )
+    assert entry.name == "Sausalito Marin City School District"
+
+
 def test_inputs_read_the_dotgov_registry(inputs) -> None:
     assert inputs.dotgov is not None
     assert inputs.dotgov.candidates("CA", ["City of Sausalito"]) == ["sausalito.gov"]
