@@ -214,6 +214,19 @@ def test_school_district_verifies_by_the_roster_census_geoid(run) -> None:
     assert division["display_name"] == "Sausalito Elementary School District"
     assert division["other_names"] == ["Sausalito Marin City School District"]
     assert _identifiers(division)["geoid"] == ["0636000"]
+    assert _identifiers(division)["lea"] == ["0636000"]
+
+
+def test_school_district_lists_its_nces_and_state_district_ids(run) -> None:
+    root, summary = run
+
+    division = _written(root, _outcome(summary, "213227"), "divisions")
+    identifiers = _identifiers(division)
+    assert identifiers["lea"] == ["4808940"]
+    assert identifiers["st_leaid"] == ["TX-227901"]
+    assert division["sourcing"]["fields"]["identifiers.nces.st_leaid"] == [
+        "nces_ccd_lea_2024_2025"
+    ]
 
 
 def test_listed_division_names_come_from_the_inputs(inputs, tmp_path) -> None:

@@ -101,6 +101,20 @@ downloads write the same id without leading zeros; pad it to 8 digits to
 join on it. See
 [identifier_schemes_alignment.md](../schemas/docs/schema_alignment/identifier_schemes_alignment.md).
 
+## School district identifiers
+
+A school district Division records its NCES local education agency id as
+`nces` / `lea`: the 7-digit `LEAID`, which is the state FIPS code followed
+by the district's TIGER/Line LEA code (`UNSDLEA`, `SCSDLEA` or `ELSDLEA`),
+and so equals its GEOID (Austin ISD's is `4808940`). It is cited to
+TIGER/Line, and also to the NCES Common Core of Data LEA directory when the
+directory lists that `LEAID`.
+
+The directory also gives the state's own id for the district, `ST_LEAID`,
+which the Division records as `nces` / `st_leaid`, as the directory
+publishes it with the state's USPS code (`TX-227901`), cited to the
+directory. A district the directory does not list has no `st_leaid` entry.
+
 ## Government identifier
 
 Jurisdictions carry the Census of Governments / Government Units ID of the

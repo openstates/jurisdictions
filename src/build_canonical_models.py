@@ -60,7 +60,7 @@ from src.sources.jurisdiction_websites import (
     JurisdictionWebsites,
     load_jurisdiction_websites,
 )
-from src.sources.nces_lea_directory import LeaDirectory
+from src.sources.nces_lea_directory import LeaDirectory, LeaDirectoryEntry
 from src.sources.place_legislative_districts import (
     LEGISLATIVE_DISTRICT_ID_TYPES,
     Chamber,
@@ -141,6 +141,7 @@ def _source_observation_time(source: Source, *, label: str):
 
 
 COUNTY_ID_TYPES = ("countyfp", "county_names")
+NCES_STATE_ID_TYPE = "st_leaid"
 SCHOOL_DISTRICT_GEOGRAPHY = "school_district"
 # Incorporated places and census designated places (both ``place``),
 # consolidated cities, and county subdivisions.
@@ -180,9 +181,25 @@ def _place_districts(
     return found
 
 
+def _nces_leaid(division: CensusDivisionRecord) -> str | None:
+    """The NCES ``LEAID`` of a school district: its state FIPS code and TIGER LEA code."""
+    return f"{division.state_fips}{division.lea}" if division.lea else None
+
+
+def _lea_directory_entry(
+    division: CensusDivisionRecord, lea_directory: LeaDirectory | None
+) -> LeaDirectoryEntry | None:
+    """The directory entry for a school district's ``LEAID``, when the directory is cited."""
+    leaid = _nces_leaid(division)
+    if leaid is None or lea_directory is None or lea_directory.source is None:
+        return None
+    return lea_directory.entry_for(leaid)
+
+
 def _division_identifiers(
     division: CensusDivisionRecord,
     place_districts: Sequence[tuple[Chamber, PlaceDistricts]] = (),
+    st_leaid: str | None = None,
 ) -> list[Identifier]:
     counties = division.counties
     namelsad = (
@@ -199,7 +216,8 @@ def _division_identifiers(
         ("census", "placefp", division.place_fips),
         ("census", "cousubfp", division.cousub_fips),
         ("census", "concityfp", division.concity_fips),
-        ("nces", "lea", division.lea),
+        ("nces", "lea", _nces_leaid(division)),
+        ("nces", "st_leaid", st_leaid),
         ("usgs", "gnis", division.gnis),
         ("census", "lsad", division.lsad),
         ("census", "classfp", division.classfp),
@@ -288,6 +306,7 @@ def build_division(
     decennial_population: DecennialPopulationTable | None = None,
     place_legislative_districts: PlaceLegislativeDistricts | None = None,
     division_names: DivisionNames | None = None,
+    lea_directory: LeaDirectory | None = None,
 ) -> Division:
     """Build a canonical Division from resolved geography and verified OCD identity.
 
@@ -311,11 +330,22 @@ def build_division(
     ``sldust`` for the upper chamber, then ``census`` / ``sldlst`` for the
     lower, one per district sorted by code, each cited to the relationship
     files that list it.
+
+    A school district lists its seven-digit NCES ``LEAID`` (``nces`` /
+    ``lea``: its state FIPS code and TIGER/Line LEA code), cited to TIGER.
+    When ``lea_directory`` lists that ``LEAID``, the directory is also cited
+    for it, and the state's own id for the district follows as ``nces`` /
+    ``st_leaid``, as the directory publishes it, cited to the directory.
     """
     canonical_ocdid = _require_verified_ocdid(validation)
     parsed = OCDIdParsed.parse_ocdid(canonical_ocdid)
     place_districts = _place_districts(division, place_legislative_districts)
-    identifiers = _division_identifiers(division, place_districts)
+    directory_entry = _lea_directory_entry(division, lea_directory)
+    identifiers = _division_identifiers(
+        division,
+        place_districts,
+        st_leaid=directory_entry.st_leaid if directory_entry is not None else None,
+    )
     display_name = (
         division.name
         if division.geography_type in TIGER_NAME_GEOGRAPHIES
@@ -340,10 +370,15 @@ def build_division(
                 for identifier in identifiers
                 if identifier.id_type not in COUNTY_ID_TYPES
                 and identifier.id_type not in LEGISLATIVE_DISTRICT_ID_TYPE_VALUES
+                and identifier.id_type != NCES_STATE_ID_TYPE
             ),
             "geometries",
         ],
     )
+    if directory_entry is not None and lea_directory is not None:
+        sourcing.add("identifiers.nces.lea", lea_directory.source)
+        if directory_entry.st_leaid is not None:
+            sourcing.add(f"identifiers.nces.{NCES_STATE_ID_TYPE}", lea_directory.source)
     for chamber, entry in place_districts:
         for source in entry.sources:
             sourcing.add(
@@ -736,6 +771,7 @@ def build_canonical_models(
         government=government,
         place_legislative_districts=place_legislative_districts,
         division_names=division_names,
+        lea_directory=lea_directory,
     )
     jurisdiction = build_jurisdiction(
         government=government,

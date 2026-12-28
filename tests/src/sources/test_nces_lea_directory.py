@@ -10,11 +10,11 @@ from src.sources.nces_lea_directory import (
 )
 from src.sources.snapshot import SnapshotStore
 
-HEADER = "SCHOOL_YEAR,FIPST,ST,LEA_NAME,LEAID,WEBSITE,SY_STATUS_TEXT\n"
+HEADER = "SCHOOL_YEAR,FIPST,ST,LEA_NAME,ST_LEAID,LEAID,WEBSITE,SY_STATUS_TEXT\n"
 ROWS = (
-    "2024-2025,48,TX,AUSTIN ISD,4808940,http://www.austinisd.org,Open\n"
-    "2024-2025,53,WA,Tacoma School District,5308700,,Open\n"
-    "2024-2025,48,TX,BROKEN,48089,http://example.org,Open\n"
+    "2024-2025,48,TX,AUSTIN ISD,TX-227901,4808940,http://www.austinisd.org,Open\n"
+    "2024-2025,53,WA,Tacoma School District,,5308700,,Open\n"
+    "2024-2025,48,TX,BROKEN,TX-000000,48089,http://example.org,Open\n"
 )
 
 
@@ -33,6 +33,18 @@ def test_a_district_without_a_website_has_none() -> None:
     tacoma = directory.entry_for("5308700")
     assert tacoma is not None
     assert tacoma.website is None
+
+
+def test_the_directory_gives_each_district_its_state_id_as_published() -> None:
+    directory = parse_lea_directory(HEADER + ROWS, "excerpt.csv")
+
+    assert directory.entry_for("4808940").st_leaid == "TX-227901"
+
+
+def test_a_district_without_a_state_id_has_none() -> None:
+    directory = parse_lea_directory(HEADER + ROWS, "excerpt.csv")
+
+    assert directory.entry_for("5308700").st_leaid is None
 
 
 def test_a_malformed_leaid_is_reported_not_read() -> None:

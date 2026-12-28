@@ -38,6 +38,7 @@ from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.government_units_merge import merge
 from src.sources.jurisdiction_urls import JurisdictionUrls
 from src.sources.jurisdiction_websites import JurisdictionWebsites
+from src.sources.nces_lea_directory import LeaDirectory, LeaDirectoryEntry
 from src.sources.place_legislative_districts import (
     PlaceDistricts,
     PlaceLegislativeDistricts,
@@ -2282,6 +2283,113 @@ def test_names_listed_for_another_division_are_ignored() -> None:
 
     assert division.other_names == []
     assert "other_names" not in division.sourcing.fields
+
+
+LEA_DIRECTORY_SOURCE = _source(dataset="LEA Universe Survey, Directory")
+
+
+def _lea_directory(**entries: str | None) -> LeaDirectory:
+    return LeaDirectory(
+        entries={
+            leaid: LeaDirectoryEntry(leaid=leaid, name="AUSTIN ISD", st_leaid=st_leaid)
+            for leaid, st_leaid in entries.items()
+        },
+        source=LEA_DIRECTORY_SOURCE,
+    )
+
+
+def _nces_values(division, id_type: str) -> list[str]:
+    return [
+        identifier.value
+        for identifier in division.identifiers or []
+        if (identifier.authority, identifier.id_type) == ("nces", id_type)
+    ]
+
+
+def test_a_school_district_lists_its_seven_digit_nces_leaid_cited_to_tiger() -> None:
+    division = build_division(
+        division=_austin_isd_division(), validation=_austin_isd_verified()
+    )
+
+    assert _nces_values(division, "lea") == ["4808940"]
+    assert division.sourcing.fields["identifiers.nces.lea"] == (
+        division.sourcing.fields["geometries"]
+    )
+
+
+def test_the_lea_directory_gives_the_state_district_id_after_the_leaid() -> None:
+    division = build_division(
+        division=_austin_isd_division(),
+        validation=_austin_isd_verified(),
+        lea_directory=_lea_directory(**{"4808940": "TX-227901"}),
+    )
+
+    assert _nces_values(division, "st_leaid") == ["TX-227901"]
+    ids = [(i.authority, i.id_type) for i in division.identifiers]
+    assert ids.index(("nces", "st_leaid")) == ids.index(("nces", "lea")) + 1
+    assert division.sourcing.sources_for("identifiers.nces.st_leaid") == [
+        LEA_DIRECTORY_SOURCE
+    ]
+    assert LEA_DIRECTORY_SOURCE in division.sourcing.sources_for("identifiers.nces.lea")
+
+
+def test_a_district_the_directory_does_not_list_has_no_state_district_id() -> None:
+    division = build_division(
+        division=_austin_isd_division(),
+        validation=_austin_isd_verified(),
+        lea_directory=_lea_directory(**{"5308700": "WA-27010"}),
+    )
+
+    assert _nces_values(division, "st_leaid") == []
+    assert "identifiers.nces.st_leaid" not in division.sourcing.fields
+    assert LEA_DIRECTORY_SOURCE not in division.sourcing.sources_for(
+        "identifiers.nces.lea"
+    )
+
+
+def test_a_directory_entry_without_a_state_id_cites_only_the_leaid() -> None:
+    division = build_division(
+        division=_austin_isd_division(),
+        validation=_austin_isd_verified(),
+        lea_directory=_lea_directory(**{"4808940": None}),
+    )
+
+    assert _nces_values(division, "st_leaid") == []
+    assert LEA_DIRECTORY_SOURCE in division.sourcing.sources_for("identifiers.nces.lea")
+
+
+def test_a_place_has_no_nces_identifiers_even_with_a_directory() -> None:
+    division = build_division(
+        division=_division(),
+        validation=_verified(),
+        lea_directory=_lea_directory(**{"0670364": "CA-0000000"}),
+    )
+
+    assert _nces_values(division, "lea") == []
+    assert _nces_values(division, "st_leaid") == []
+
+
+def test_canonical_models_give_the_division_the_state_district_id() -> None:
+    models = build_canonical_models(
+        government=_government(
+            census_government_id="213227",
+            name="AUSTIN IND SCH DIST 901",
+            normalized_name="austin ind sch dist 901",
+            government_type=GovernmentType.SCHOOL_DISTRICT,
+            government_subtype="03 - ELEMENTARY AND SECONDARY",
+            state="TX",
+            state_fips="48",
+            county_fips="453",
+            place_fips=None,
+            county_name="TRAVIS",
+            website=None,
+        ),
+        resolved_division=_austin_isd_division(),
+        validation=_austin_isd_verified(),
+        lea_directory=_lea_directory(**{"4808940": "TX-227901"}),
+    )
+
+    assert _nces_values(models.division, "st_leaid") == ["TX-227901"]
 
 
 def test_the_repository_file_names_the_sausalito_school_district() -> None:

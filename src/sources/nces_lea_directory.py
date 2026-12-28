@@ -3,8 +3,9 @@ School district websites from the NCES Common Core of Data LEA directory.
 
 The directory has one row per local education agency, keyed by its
 seven-digit NCES ``LEAID`` (state FIPS code and agency number), with the
-agency's ``WEBSITE``. A TIGER/Line school district's GEOID is the same seven
-digits, so a district's website is found by identifier. The snapshot is a
+agency's ``WEBSITE`` and its state's own id for it, ``ST_LEAID`` (as
+published: ``TX-227901``). A TIGER/Line school district's GEOID is the same
+seven digits, so a district's website and state id are found by identifier. The snapshot is a
 zip holding the directory as CSV (and as SAS); a fixture may be the CSV
 itself.
 """
@@ -45,13 +46,14 @@ class LeaDirectoryRowError(BaseModel):
 
 
 class LeaDirectoryEntry(BaseModel):
-    """One school district's directory row: its NCES id, name and website."""
+    """One school district's directory row: its NCES id, name, website and state id."""
 
     model_config = ConfigDict(frozen=True)
 
     leaid: str
     name: str
     website: str | None = None
+    st_leaid: str | None = None
 
 
 class LeaDirectory(BaseModel):
@@ -94,10 +96,12 @@ def parse_lea_directory(text: str, file: str, source: Source | None = None) -> L
             )
             continue
         website = (row.get("WEBSITE") or "").strip()
+        st_leaid = (row.get("ST_LEAID") or "").strip()
         entries[leaid] = LeaDirectoryEntry(
             leaid=leaid,
             name=(row.get("LEA_NAME") or "").strip(),
             website=website or None,
+            st_leaid=st_leaid or None,
         )
     logger.info(
         "lea directory parsed",
