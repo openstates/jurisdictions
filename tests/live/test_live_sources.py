@@ -25,8 +25,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from src.init_migration.downloader import AsyncDownloader
 from src.sources import census_governments, census_gus, census_tiger, ocd_master
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import GovernmentKind
 from src.sources.snapshot import Snapshot, SnapshotSpec, SnapshotStore, load_snapshot
 

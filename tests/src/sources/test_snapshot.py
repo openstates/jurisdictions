@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from civic_schemas.shared.source import SourceType
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError, SourceLicenseError
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.licenses import CC0, FEDERAL_WORK
 from src.sources.snapshot import (
     Snapshot,

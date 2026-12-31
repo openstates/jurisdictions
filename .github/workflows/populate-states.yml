@@ -55,7 +55,7 @@ jobs:
             -v "$PWD/jurisdictions:/app/jurisdictions" \
             -v "$PWD/data:/app/data" \
             -v "$PWD/logs:/app/logs" \
-            jurisdictions:ci --state "$STATES" --force 2>&1 | tee run.log
+            jurisdictions:ci --state "$STATES" --out /app 2>&1 | tee run.log
           sudo chown -R "$(id -u):$(id -g)" divisions jurisdictions data logs
 
       - name: Build PR body and paths
@@ -67,7 +67,7 @@ jobs:
           {
             echo "Populated states: \`$STATES\`"
             echo
-            echo "Generated with \`python -m src.init_migration.main --state $STATES --force\` in the Docker image."
+            echo "Generated with \`python -m src.survey_run --state $STATES --out /app\` in the Docker image."
             echo
             echo '```text'
             sed -n '/Pipeline Summary/,/Total runtime/p' run.log

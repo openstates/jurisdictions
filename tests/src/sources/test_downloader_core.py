@@ -6,7 +6,7 @@ import pytest
 from httpx import Response
 
 from src.errors import DownloaderNotInitializedError
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 
 
 class TestAsyncDownloaderContextManager:

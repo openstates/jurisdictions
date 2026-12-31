@@ -9,7 +9,6 @@ from typing import ClassVar
 import httpx
 import pytest
 
-from src.init_migration.downloader import AsyncDownloader
 from src.sources.census_tiger import (
     DEFAULT_CONFIG_PATH,
     TigerRecord,
@@ -30,6 +29,7 @@ from src.sources.census_tiger import (
     tigerweb_query_url,
     tigerweb_service_url,
 )
+from src.sources.downloader import AsyncDownloader
 from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 
 FIXTURES = Path("tests/fixtures/tiger")

@@ -30,8 +30,8 @@ from pathlib import Path
 
 from civic_schemas.shared.source import SourceType
 from src.errors import SnapshotIntegrityError, SnapshotMetadataError
-from src.init_migration.downloader import AsyncDownloader
 from src.models.shared.source import Source
+from src.sources.downloader import AsyncDownloader
 from src.sources.licenses import SourceLicense, license_for
 
 logger = getLogger(__name__)

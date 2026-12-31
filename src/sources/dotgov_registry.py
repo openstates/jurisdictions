@@ -26,7 +26,7 @@ from logging import getLogger
 
 from pydantic import BaseModel, ConfigDict
 
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.snapshot import Snapshot, SnapshotSpec, SnapshotStore
 from src.utils.state_lookup import load_state_code_lookup
 

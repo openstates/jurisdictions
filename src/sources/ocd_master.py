@@ -43,9 +43,8 @@ from rapidfuzz import fuzz
 from civic_schemas.shared.ocdid import OCDIdParsed
 from civic_schemas.shared.source import SourceType
 from src.errors import OCDIdParsingError
-from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
-from src.init_migration.downloader import AsyncDownloader
 from src.models.shared.source import Source
+from src.sources.downloader import AsyncDownloader
 from src.sources.ocd_aliases import OCDAlias
 from src.sources.ocd_master_overrides import (
     CENSUS_GEOID,
@@ -71,6 +70,9 @@ SLUG = "ocd_division_ids"
 DATASET_MASTER = "ocd-division-ids/identifiers/country-us.csv"
 DATASET_LOCAL = "ocd-division-ids/identifiers/country-us/state-{state}-local_gov.csv"
 DEFAULT_RELEASE = "master"
+RAW_BASE = "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers"
+MASTER_PATH = "country-us.csv"
+LOCAL_TEMPLATE = "country-us/state-{state}-local_gov.csv"
 MASTER_FILENAME = MASTER_PATH
 LOCAL_FILENAME = "state-{state}-local_gov.csv"
 LOCAL_COLUMNS = ("id", "name")

@@ -10,7 +10,6 @@ import openpyxl
 import pytest
 
 from civic_schemas.shared.source import SourceType
-from src.init_migration.downloader import AsyncDownloader
 from src.sources.census_governments import (
     LAYOUT,
     census_of_governments_spec,
@@ -20,6 +19,7 @@ from src.sources.census_governments import (
     parse_sheet_snapshot,
     parse_snapshot,
 )
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 

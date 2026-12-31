@@ -23,8 +23,8 @@ from pathlib import Path
 
 import yaml
 
-from src.init_migration.downloader import AsyncDownloader
 from src.sources.dbf import read_dbf
+from src.sources.downloader import AsyncDownloader
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import (
     GovernmentKind,
     Layout,

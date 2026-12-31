@@ -23,7 +23,7 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 | 🚀 **Getting Started** | [Quickstart](#quickstart-new-contributor) • [Requirements](#requirements) • [Installation](#installation) |
 | 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Schemas](SCHEMAS.md) • [Model Relationships](schemas/docs/model_relationships.md) |
 | 🤝 **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) • [Ways to Contribute](#ways-to-contribute) • [Making Code Changes](#making-code-changes) |
-| 🔧 **Advanced Topics** | [Using DuckDB](#using-duckdb) • [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
+| 🔧 **Advanced Topics** | [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
 
 ## Core Concepts
 
@@ -41,6 +41,7 @@ For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)*
 - Output YAML under:
   - `divisions/<state>/local/`
   - `jurisdictions/<state>/local/`
+  - `organizations/<state>/local/`
 - Tests under `tests/` (pipeline) and `schemas/tests/` (models)
 - Human-facing docs under `docs/`
 
@@ -55,7 +56,6 @@ For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)*
 
 ### Optional Dependencies
 
-- **DuckDB** - Automatically instantiated in pipeline; can be used manually for data exploration
 - **macOS** - `brew` for system package management
 
 ## Installation
@@ -229,75 +229,6 @@ uv run pytest -k "test_division" -v
 uv run pytest --cov=src --cov-report=html
 ```
 
-## Using DuckDB
-
-DuckDB is used in the pipeline for data exploration and validation. It's automatically instantiated when the pipeline runs, but you can also use it manually.
-
-### Automatic Instantiation
-
-When you run the Stage 1 pipeline, DuckDB database is automatically created:
-
-```sh
-uv run python src/init_migration/main.py
-```
-
-This creates `data/ocdid_pipeline.duckdb` with OCD ID data.
-
-### Manual Usage
-
-**Explore the database:**
-
-```python
-import duckdb
-
-# Connect to existing database
-conn = duckdb.connect('data/ocdid_pipeline.duckdb')
-
-# List all tables
-print(conn.execute("SELECT * FROM information_schema.tables").fetchall())
-
-# Query OCD ID data
-result = conn.execute("""
-    SELECT * FROM ocdid_data 
-    WHERE state = 'ca' 
-    LIMIT 5
-""").fetchall()
-
-for row in result:
-    print(row)
-
-conn.close()
-```
-
-**Create a new database for analysis:**
-
-```python
-import duckdb
-
-# Create in-memory database for testing
-conn = duckdb.connect(':memory:')
-
-# Create a table
-conn.execute("""
-    CREATE TABLE jurisdictions AS
-    SELECT 'ca' as state, 'Los Angeles' as name
-    UNION ALL
-    SELECT 'wa' as state, 'Seattle' as name
-""")
-
-# Query it
-result = conn.execute("SELECT * FROM jurisdictions").fetchall()
-print(result)
-
-conn.close()
-```
-
-### DuckDB Resources
-
-- [DuckDB Documentation](https://duckdb.org/docs/)
-- [Python API Reference](https://duckdb.org/docs/api/python/overview)
-- See `data/` directory for available databases
-
 ## Common Commands
 
 ### Development Workflow
@@ -318,20 +249,6 @@ uv run pytest -m "not integration and not slow"
 ```
 
 ### Data Pipeline
-
-```sh
-# Run full Stage 1 pipeline
-uv run python src/init_migration/main.py
-
-# Run pipeline for specific states
-uv run python src/init_migration/main.py --state ca,wa,tx
-
-# Force re-run (bypass cache)
-uv run python src/init_migration/main.py --force
-
-# Run with verbose output
-uv run python src/init_migration/main.py --state ca --verbose
-```
 
 #### Government Units Survey run
 

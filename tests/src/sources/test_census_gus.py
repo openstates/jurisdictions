@@ -12,7 +12,6 @@ import openpyxl
 import pytest
 
 from civic_schemas.shared.source import SourceType
-from src.init_migration.downloader import AsyncDownloader
 from src.sources.census_gus import (
     EXPORT_COLUMNS,
     LAYOUT,
@@ -27,6 +26,7 @@ from src.sources.census_gus import (
     pension_systems,
     records_to_csv,
 )
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import GovernmentKind, ParseResult, listing_slug
 from src.sources.snapshot import (
     SnapshotStore,

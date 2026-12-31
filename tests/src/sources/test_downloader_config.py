@@ -2,7 +2,7 @@
 
 from httpx import Timeout
 
-from src.init_migration.downloader import DownloaderConfig, _http2_available
+from src.sources.downloader import DownloaderConfig, _http2_available
 
 
 class TestDownloaderConfig:

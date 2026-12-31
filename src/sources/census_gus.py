@@ -23,7 +23,7 @@ from datetime import datetime
 from logging import getLogger
 from pathlib import Path
 
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import (
     EXPORT_COLUMNS,
     CensusGovernmentRecord,

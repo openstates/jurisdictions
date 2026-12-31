@@ -13,7 +13,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 
-# Output is written relative to /app, so mount divisions/, jurisdictions/,
-# data/ and logs/ to keep results. Pass state codes as arguments, e.g.
-#   docker run ... jurisdictions --state wa,tx
-ENTRYPOINT ["python", "-m", "src.init_migration.main"]
+# The run reads source snapshots from data/raw/, so mount data/ with the
+# snapshots in place, and mount the output directory to keep the records, e.g.
+#   docker run ... jurisdictions --state wa,tx --out /app
+ENTRYPOINT ["python", "-m", "src.survey_run"]

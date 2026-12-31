@@ -7,8 +7,7 @@ import httpx
 import pytest
 
 from civic_schemas.shared.source import SourceType
-from src.init_migration.download_manager import DownloadManager
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.ocd_aliases import OCDAlias
 from src.sources.ocd_master import (
     OCDCorrection,
@@ -509,10 +508,11 @@ class TestOverrides:
 
 
 class TestSpecsAndFetch:
-    def test_urls_match_download_manager(self):
-        manager = DownloadManager(states=["wa", "TX"])
-        assert master_url() == manager.master_url()
-        assert [local_url("wa"), local_url("TX")] == manager.local_urls()
+    def test_urls_point_at_the_upstream_identifiers(self):
+        base = "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers"
+        assert master_url() == f"{base}/country-us.csv"
+        assert local_url("wa") == f"{base}/country-us/state-wa-local_gov.csv"
+        assert local_url("TX") == f"{base}/country-us/state-tx-local_gov.csv"
 
     def test_specs(self):
         spec = master_spec()
