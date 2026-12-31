@@ -4,7 +4,10 @@ The sources are tried in this order:
 
 1. ``config/jurisdiction_websites.yaml`` (``src.sources.jurisdiction_websites``):
    a website a person researched for the Jurisdiction, cited only to its
-   entry's source.
+   entry's source. An entry corrects the Government Units Survey: when the
+   survey lists the same host and path, whatever the scheme or case, the
+   entry is skipped and logged as ``jurisdiction website redundant``, and
+   the steps below apply.
 2. For a state government and the District of Columbia government, the
    USA.gov state government directory (``src.sources.usagov_state_governments``),
    matched by the USPS code the Jurisdiction's OCD ID names (``state:tx``,
@@ -24,6 +27,9 @@ from the last step: ``url`` stays empty and uncited.
 
 from __future__ import annotations
 
+from logging import getLogger
+from urllib.parse import urlsplit
+
 from pydantic import BaseModel, ConfigDict
 
 from civic_schemas.shared.ocdid import OCDIdParsed
@@ -34,6 +40,8 @@ from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.sources.nces_lea_directory import LeaDirectory
 from src.sources.usagov_state_governments import StateWebsites
 from src.sources.website_checks import WebsiteChecks, normalize_url, website_source
+
+logger = getLogger(__name__)
 
 GOVERNMENT_CLASSIFICATION = "government"
 # OCD segment types of a Jurisdiction the USA.gov directory lists, each named
@@ -88,6 +96,19 @@ def _listed(
     return listed
 
 
+def _same_website(first: str, second: str) -> bool:
+    """Whether two addresses name the same host and path, whatever their scheme or case."""
+    a, b = urlsplit(_with_scheme(first)), urlsplit(_with_scheme(second))
+    return (a.hostname or "").lower() == (b.hostname or "").lower() and (
+        a.path.rstrip("/") == b.path.rstrip("/")
+    )
+
+
+def _with_scheme(url: str) -> str:
+    stripped = url.strip()
+    return stripped if "://" in stripped else f"http://{stripped}"
+
+
 def _from_usagov(
     usps: str, state_websites: StateWebsites, checks: WebsiteChecks
 ) -> JurisdictionWebsite | None:
@@ -128,6 +149,18 @@ def jurisdiction_website(
             if listed_websites is not None
             else None
         )
+        if researched is not None and government.website and _same_website(
+            str(researched.url), government.website
+        ):
+            logger.warning(
+                "jurisdiction website redundant",
+                extra={
+                    "jurisdiction": jurisdiction_ocdid,
+                    "researched_website": str(researched.url),
+                    "survey_website": government.website,
+                },
+            )
+            researched = None
         if researched is not None:
             return JurisdictionWebsite(url=str(researched.url), sources=[researched.source])
         usps = state_level_usps(jurisdiction_ocdid)

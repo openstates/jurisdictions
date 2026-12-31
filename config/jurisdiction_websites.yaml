@@ -6,6 +6,9 @@
 # the Jurisdiction's url ahead of every other source, cited only to the
 # entry's source. Add an entry only after loading the page and confirming it
 # shows the government's own site, not a server default or placeholder page.
+# An entry corrects the Government Units Survey's website: one whose address
+# the survey already lists (same host and path) is skipped and logged as
+# "jurisdiction website redundant"; delete it from the file then.
 #
 # Fields:
 #   jurisdiction  the Jurisdiction's OCD ID
@@ -25,9 +28,7 @@ jurisdiction_websites:
       source_type: human_researched
       license: unknown
       source_url: https://www.sausalito.gov/
-      source_description: >-
-        The City of Sausalito's official website; it loaded with the title
-        "Sausalito, CA".
+      source_description: The City of Sausalito's official website.
       retrieval_date: 2026-12-27
 
   - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government

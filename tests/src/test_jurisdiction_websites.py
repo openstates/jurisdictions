@@ -218,6 +218,46 @@ def test_a_researched_website_takes_precedence_and_is_cited_only_to_its_source()
     assert website.sources == [RESEARCHED]
 
 
+@pytest.mark.parametrize(
+    "survey_website",
+    [
+        "https://www.sausalito.gov/",
+        "http://www.sausalito.gov",
+        "HTTPS://WWW.SAUSALITO.GOV",
+    ],
+)
+def test_a_researched_website_the_survey_already_lists_is_skipped_and_logged(
+    survey_website, caplog
+) -> None:
+    check = _loaded(survey_website, "https://www.sausalito.gov/")
+
+    with caplog.at_level("WARNING", logger="src.jurisdiction_websites"):
+        website = jurisdiction_website(
+            _government(GovernmentType.MUNICIPAL, survey_website),
+            _record(),
+            jurisdiction_ocdid=SAUSALITO_GOV,
+            website_checks=WebsiteChecks.from_checks([check]),
+            listed_websites=LISTED,
+        )
+
+    assert website.url == "https://www.sausalito.gov/"
+    assert website.sources == [SURVEY, website_source(check)]
+    record = next(r for r in caplog.records if r.msg == "jurisdiction website redundant")
+    assert record.jurisdiction == SAUSALITO_GOV
+    assert record.survey_website == survey_website
+
+
+def test_a_researched_website_on_another_path_of_the_survey_host_is_kept() -> None:
+    website = jurisdiction_website(
+        _government(GovernmentType.MUNICIPAL, "https://www.sausalito.gov/old"),
+        _record(),
+        jurisdiction_ocdid=SAUSALITO_GOV,
+        listed_websites=LISTED,
+    )
+
+    assert website.sources == [RESEARCHED]
+
+
 def test_a_researched_website_applies_only_to_its_jurisdiction() -> None:
     website = jurisdiction_website(
         _government(GovernmentType.COUNTY, None),
