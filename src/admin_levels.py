@@ -18,7 +18,9 @@ Level definitions live in ``civic_schemas.shared.administrative_level``.
 
 from pathlib import Path
 
+from civic_schemas.ids import key_link
 from civic_schemas.jurisdiction import Jurisdiction
+from civic_schemas.organization import Organization
 from civic_schemas.post import Post
 from civic_schemas.shared.administrative_level import (
     REPRESENTATION_SUBDIVISIONS,
@@ -97,24 +99,27 @@ def governing_level(ocdid: str) -> AdministrativeLevel:
     return level
 
 
-def post_levels(post: Post, jurisdiction: Jurisdiction) -> list[AdministrativeLevel]:
+def post_levels(
+    post: Post, organization: Organization, jurisdiction: Jurisdiction
+) -> list[AdministrativeLevel]:
     """The levels of the government a Post belongs to.
 
     A Post has no level of its own: it takes ``administrative_levels`` from
-    the Jurisdiction of the Organization that holds it. The Division a seat is
-    elected from does not decide its level, so a U.S. senator is at
-    ``country`` and a state legislator at ``administrativeArea1``.
+    the Jurisdiction of ``organization``, the Organization that holds it. The
+    Division a seat is elected from does not decide its level, so a U.S.
+    senator is at ``country`` and a state legislator at
+    ``administrativeArea1``.
 
-    Raises ``ValueError`` when no Organization in ``jurisdiction`` holds
-    ``post``.
+    Raises ``ValueError`` when ``organization`` does not hold ``post`` or
+    does not belong to ``jurisdiction``.
     """
-    if post.organization_id is None or not any(
-        organization.id == post.organization_id
-        for organization in jurisdiction.organizations
-    ):
+    if post.organization_id is None or post.organization_id != organization.id:
+        raise ValueError(f"post {post.label!r} is not held by {organization.name!r}")
+    if organization.jurisdiction_id is None or key_link(
+        organization.jurisdiction_id
+    ) != key_link(jurisdiction.ocdid or jurisdiction.id):
         raise ValueError(
-            f"post {post.label!r} is not held by any organization of "
-            f"{jurisdiction.ocdid}"
+            f"{organization.name!r} is not an organization of {jurisdiction.ocdid}"
         )
     return list(jurisdiction.administrative_levels)
 

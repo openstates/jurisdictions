@@ -211,8 +211,8 @@ def test_school_district_verifies_by_the_roster_census_geoid(run) -> None:
         "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
     )
     division = _written(root, district, "divisions")
-    assert division["display_name"] == "Sausalito Elementary School District"
-    assert division["other_names"] == ["Sausalito Marin City School District"]
+    assert division["display_name"] == "Sausalito Marin City School District"
+    assert division["other_names"] == ["Sausalito Elementary School District"]
     assert _identifiers(division)["geoid"] == ["0636000"]
     assert _identifiers(division)["lea"] == ["0636000"]
 
@@ -374,13 +374,28 @@ def test_written_records_use_the_recorded_website_checks(run) -> None:
 
     [tacoma] = [o for o in summary.outcomes if o.census_government_id == "176868"]
     kinds = sorted(Path(path).parts[0] for path in tacoma.paths)
-    assert kinds == ["divisions", "jurisdictions"]
+    assert kinds == ["divisions", "jurisdictions", "organizations"]
     [jurisdiction_path] = [p for p in tacoma.paths if p.startswith("jurisdictions/")]
     jurisdiction = yaml.safe_load((root / jurisdiction_path).read_text())
     assert jurisdiction["ocdid"] == (
         "ocd-jurisdiction/country:us/state:wa/place:tacoma/government"
     )
     assert jurisdiction["url"] == "https://tacoma.gov/"
+
+
+def test_each_organization_is_written_in_its_own_file(run) -> None:
+    root, summary = run
+
+    [tacoma] = [o for o in summary.outcomes if o.census_government_id == "176868"]
+    [organization_path] = [p for p in tacoma.paths if p.startswith("organizations/")]
+    assert Path(organization_path).parts[1:3] == ("wa", "local")
+    council = yaml.safe_load((root / organization_path).read_text())
+    assert council["name"] == "Tacoma City Council"
+    assert council["jurisdiction_id"] == (
+        "ocd-jurisdiction/country:us/state:wa/place:tacoma/government"
+    )
+    [jurisdiction_path] = [p for p in tacoma.paths if p.startswith("jurisdictions/")]
+    assert "organizations" not in yaml.safe_load((root / jurisdiction_path).read_text())
 
 
 def _division_yaml(root: Path, summary: SurveyRunSummary, census_id: str) -> dict:

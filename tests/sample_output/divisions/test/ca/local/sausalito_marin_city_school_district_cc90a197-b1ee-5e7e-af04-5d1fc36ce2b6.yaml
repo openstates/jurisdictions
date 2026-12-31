@@ -6,20 +6,14 @@ other_names:
 - Sausalito Elementary School District
 classification: school_district
 geometries:
-- valid_from: '2025-01-01T00:00:00Z'
-  valid_to: null
-  boundary:
+- boundary:
     centroid: null
     extent: null
   land_area_m2: 32993119
   water_area_m2: 22496559
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer/2/query?where=GEOID%3D%270636000%27&outFields=*&outSR=4326&f=geojson
-valid_from: null
-valid_to: null
-accurate_asof: '2026-12-12T00:00:00Z'
-created_at: '2026-12-12T00:00:00Z'
-updated_at: '2026-12-12T00:00:00Z'
-deleted_at: null
+  valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
 jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/school_district:sausalito_marin_city/school_system
 relationships:
 - id: e681f2e3-9866-5b63-a847-ce1361b86c0a
@@ -36,34 +30,105 @@ relationships:
   description: Marin City lies entirely within the school district.
   valid_from: null
   valid_to: null
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-19T17:12:09Z'
+created_at: '2026-09-19T17:12:09Z'
+updated_at: '2026-09-19T17:12:09Z'
+deleted_at: null
 identifiers:
 - authority: census
-  id_type: namelsad
-  value: Sausalito Elementary School District
+  id_type: geoid
+  value: '0636000'
+- authority: census
+  id_type: geoidfq
+  value: 9500000US0636000
 - authority: census
   id_type: statefp
   value: '06'
+- authority: nces
+  id_type: lea
+  value: '0636000'
+- authority: nces
+  id_type: st_leaid
+  value: CA-2165474
 - authority: census
   id_type: lsad
   value: '00'
 - authority: census
-  id_type: geoid
-  value: '0636000'
+  id_type: mtfcc
+  value: G5400
+- authority: census
+  id_type: funcstat
+  value: E
+- authority: cde
+  id_type: cds_code
+  value: '2165474'
 - authority: census
   id_type: countyfp
   value: '041'
 - authority: census
   id_type: county_names
   value: Marin
-- authority: nces
-  id_type: lea
-  value: '0636000'
-- authority: cde
-  id_type: cds_code
-  value: '2165474'
 sourcing:
   sources:
+    census_tiger_elsd_2025:
+      slug: census_tiger_elsd_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/ELSD/tl_2025_06_elsd.zip
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, ELSD (attribute table excerpt of tl_2025_06_elsd)
+      release: '2025'
+      publication_date: '2025-09-22T23:47:18Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    nces_ccd_lea_2024_2025:
+      slug: nces_ccd_lea_2024_2025
+      source_name: NCES Common Core of Data
+      source_type: programmatically_generated
+      source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
+      source_description: null
+      dataset: Local Education Agency (School District) Universe Survey, Directory
+        (excerpt of ccd_lea_029_2425_w_1a_073025)
+      release: 2024-2025
+      publication_date: '2025-12-26T22:31:08Z'
+      retrieval_date: '2026-12-27T06:05:19Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    sausalito_marin_city_school_district_site:
+      slug: sausalito_marin_city_school_district_site
+      source_name: Sausalito Marin City School District
+      source_type: human_researched
+      source_url: https://www.smcsd.org/
+      source_description: The district's own website; its title ("Sausalito Marin
+        City School District - Home"), header and footer name it "Sausalito Marin
+        City School District".
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-28T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    census_gus_2026_school_district:
+      slug: census_gus_2026_school_district
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
     census_tiger_line_2025:
+      slug: census_tiger_line_2025
       source_name: Census TIGER/Line
       source_type: human_researched
       source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/School/MapServer
@@ -76,6 +141,7 @@ sourcing:
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
     ocd_master:
+      slug: ocd_master
       source_name: Open Civic Data
       source_type: human_researched
       source_url: https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv
@@ -88,25 +154,38 @@ sourcing:
       license_url: https://creativecommons.org/publicdomain/zero/1.0/
       credit: null
   fields:
-    geometries:
-    - census_tiger_line_2025
-    relationships:
-    - census_tiger_line_2025
-    identifiers.census.namelsad:
-    - census_tiger_line_2025
-    identifiers.census.statefp:
-    - census_tiger_line_2025
-    identifiers.census.lsad:
-    - census_tiger_line_2025
+    display_name:
+    - nces_ccd_lea_2024_2025
+    - sausalito_marin_city_school_district_site
     identifiers.census.geoid:
+    - census_tiger_elsd_2025
+    identifiers.census.geoidfq:
+    - census_tiger_elsd_2025
+    identifiers.census.statefp:
+    - census_tiger_elsd_2025
+    identifiers.nces.lea:
+    - census_tiger_elsd_2025
+    - nces_ccd_lea_2024_2025
+    identifiers.census.lsad:
+    - census_tiger_elsd_2025
+    identifiers.census.mtfcc:
+    - census_tiger_elsd_2025
+    identifiers.census.funcstat:
+    - census_tiger_elsd_2025
+    geometries:
+    - census_tiger_elsd_2025
+    identifiers.nces.st_leaid:
+    - nces_ccd_lea_2024_2025
+    other_names:
+    - census_tiger_elsd_2025
+    jurisdiction_id:
+    - census_gus_2026_school_district
+    relationships:
     - census_tiger_line_2025
     identifiers.census.countyfp:
     - census_tiger_line_2025
     identifiers.census.county_names:
     - census_tiger_line_2025
-    identifiers.nces.lea:
-    - census_tiger_line_2025
-    - ocd_master
     identifiers.cde.cds_code:
     - ocd_master
 reviews: []

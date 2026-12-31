@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from civic_schemas.jurisdiction import ClassificationEnum
 from civic_schemas.shared.administrative_level import AdministrativeLevel
@@ -79,6 +80,7 @@ def _government(**overrides) -> GovernmentRecord:
         "normalized_name": "city of sausalito",
         "government_type": GovernmentType.MUNICIPAL,
         "government_subtype": "2 - MUNICIPAL",
+        "unit_type_code": "2",
         "state_fips": "06",
         "county_fips": "041",
         "place_fips": "70364",
@@ -389,6 +391,30 @@ def test_build_jurisdiction_carries_government_identity_and_governs_edge() -> No
     assert models.division.jurisdiction_id == jurisdiction.ocdid
     [edge_source] = models.division.sourcing.sources_for("jurisdiction_id")
     assert edge_source.dataset == "Government Units Survey"
+
+
+def test_build_jurisdiction_records_the_gus_unit_type_after_its_gus_pid() -> None:
+    jurisdiction = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+    ).jurisdiction
+
+    assert [(i.authority, i.id_type, i.value) for i in jurisdiction.identifiers] == [
+        ("census", "gus_pid", "161205"),
+        ("census", "gus_unit_type", "2"),
+    ]
+    [source] = jurisdiction.sourcing.sources_for("identifiers.census.gus_unit_type")
+    assert source.dataset == "Government Units Survey"
+
+
+def test_build_jurisdiction_rejects_a_government_without_a_unit_type_code() -> None:
+    with pytest.raises(ValidationError, match="gus_unit_type"):
+        build_canonical_models(
+            government=_government(unit_type_code=None),
+            resolved_division=_division(),
+            validation=_verified(),
+        )
 
 
 def test_a_listed_website_that_loads_is_the_jurisdiction_url() -> None:
@@ -773,7 +799,6 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
     assert models.jurisdiction.feature_flags == [
         "identifiers",
         "metadata",
-        "organizations",
         "sourcing",
         "url",
     ]
@@ -855,7 +880,7 @@ def test_build_division_classification_is_the_ocd_type_not_the_tiger_layer() -> 
     assert division.classification == "place"
 
 
-def test_build_jurisdiction_takes_its_organizations_from_the_resolver(monkeypatch) -> None:
+def test_canonical_models_take_the_organizations_from_the_resolver(monkeypatch) -> None:
     import src.build_canonical_models as builder
     from src.models.organization import Organization
 
@@ -864,7 +889,9 @@ def test_build_jurisdiction_takes_its_organizations_from_the_resolver(monkeypatc
     def fake_resolver(jurisdiction_ocdid: str) -> list[Organization]:
         seen.append(jurisdiction_ocdid)
         return [
-            Organization(created_at=CREATED_AT, 
+            Organization(
+                created_at=CREATED_AT,
+                jurisdiction_id=jurisdiction_ocdid,
                 name="Sausalito City Council",
                 classification="legislature",
                 posts=[{"label": "Seat 1", "classification": "at_large"}],
@@ -879,9 +906,27 @@ def test_build_jurisdiction_takes_its_organizations_from_the_resolver(monkeypatc
     )
     jurisdiction = models.jurisdiction
     assert seen == [jurisdiction.ocdid]
-    [council] = jurisdiction.organizations
+    assert "organizations" not in type(jurisdiction).model_fields
+    [council] = models.organizations
     assert council.jurisdiction_id == jurisdiction.ocdid
     assert council.posts[0].organization_id == council.id
+
+
+def test_canonical_models_reject_an_organization_of_another_jurisdiction() -> None:
+    from src.models.organization import Organization
+
+    tacoma = Organization(
+        created_at=CREATED_AT,
+        jurisdiction_id="ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
+        name="Tacoma City Council",
+    )
+    with pytest.raises(ValueError, match="belongs to"):
+        build_canonical_models(
+            government=_government(),
+            resolved_division=_division(),
+            validation=_verified(),
+            organizations=[tacoma],
+        )
 
 
 SF_PLACE = "ocd-division/country:us/state:ca/place:san_francisco"
@@ -2398,6 +2443,77 @@ def test_the_repository_file_names_the_sausalito_school_district() -> None:
     )
 
     assert division.other_names == ["Sausalito Marin City School District"]
+
+
+def _named_directory(leaid: str, name: str, st_leaid: str | None = None) -> LeaDirectory:
+    return LeaDirectory(
+        entries={leaid: LeaDirectoryEntry(leaid=leaid, name=name, st_leaid=st_leaid)},
+        source=LEA_DIRECTORY_SOURCE,
+    )
+
+
+def test_an_nces_name_that_differs_from_tiger_names_the_district_in_its_researched_full_form() -> None:
+    division = build_division(
+        division=_sausalito_sd_division(),
+        validation=_sausalito_sd_verified(),
+        division_names=_division_names("Sausalito Marin City School District"),
+        lea_directory=_named_directory("0636000", "Sausalito Marin City", "CA-2165474"),
+    )
+
+    assert division.display_name == "Sausalito Marin City School District"
+    assert division.other_names == ["Sausalito Elementary School District"]
+    assert [s.slug for s in division.sourcing.sources_for("display_name")] == [
+        LEA_DIRECTORY_SOURCE.slug,
+        "sausalito_marin_city_school_district_site",
+    ]
+    assert division.sourcing.fields["other_names"] == division.sourcing.fields["geometries"]
+
+
+@pytest.mark.parametrize(
+    "leaid, nces_name, tiger_name",
+    [
+        ("4808940", "AUSTIN ISD", "Austin Independent School District"),
+        ("5308700", "Tacoma School District", "Tacoma School District"),
+        ("1100030", "District of Columbia Public Schools", "District of Columbia Public Schools"),
+    ],
+)
+def test_an_nces_name_that_agrees_with_tiger_keeps_the_tiger_name(
+    leaid: str, nces_name: str, tiger_name: str
+) -> None:
+    division = build_division(
+        division=_austin_isd_division().model_copy(
+            update={"geoid": leaid, "state_fips": leaid[:2], "lea": leaid[2:], "name": tiger_name}
+        ),
+        validation=_austin_isd_verified(),
+        division_names=DivisionNames(),
+        lea_directory=_named_directory(leaid, nces_name),
+    )
+
+    assert division.display_name == tiger_name
+    assert division.sourcing.fields["display_name"] == division.sourcing.fields["geometries"]
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [(), ("Marin City Schools",)],
+    ids=["no listed name", "listed name not starting with the nces name"],
+)
+def test_an_nces_name_without_a_researched_full_form_keeps_the_tiger_name_and_is_logged(
+    listed: tuple[str, ...], caplog
+) -> None:
+    with caplog.at_level("WARNING", logger="src.build_canonical_models"):
+        division = build_division(
+            division=_sausalito_sd_division(),
+            validation=_sausalito_sd_verified(),
+            division_names=_division_names(*listed),
+            lea_directory=_named_directory("0636000", "Sausalito Marin City"),
+        )
+
+    assert division.display_name == "Sausalito Elementary School District"
+    assert division.sourcing.fields["display_name"] == division.sourcing.fields["geometries"]
+    record = next(r for r in caplog.records if r.msg == "school district name has no full form")
+    assert record.nces_name == "Sausalito Marin City"
+    assert record.tiger_name == "Sausalito Elementary School District"
 
 
 def test_canonical_models_carry_the_listed_division_names() -> None:

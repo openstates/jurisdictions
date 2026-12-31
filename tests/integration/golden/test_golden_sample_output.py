@@ -17,18 +17,20 @@ from tests.integration.golden.harness import (
     FILE_PATH_FIELD,
     GOLDEN_ROOT,
     JURISDICTIONS,
+    ORGANIZATIONS,
     Difference,
     diff_structures,
     format_differences,
     load_yaml_tree,
+    record_key,
     regenerate_from_fixtures,
 )
 
-# Division and Jurisdiction records regenerate from fixture objects; quarantine
+# Division, Jurisdiction and Organization records regenerate from fixture objects; quarantine
 # records are produced by the pipeline and have their own test.
 GOLDEN_FILES = sorted(
     p.relative_to(GOLDEN_ROOT)
-    for kind in (DIVISIONS, JURISDICTIONS)
+    for kind in (DIVISIONS, JURISDICTIONS, ORGANIZATIONS)
     for p in (GOLDEN_ROOT / kind).rglob("*.yaml")
 )
 
@@ -45,11 +47,9 @@ def regenerated(tmp_path_factory):
 @pytest.mark.parametrize("relative", GOLDEN_FILES, ids=str)
 def test_golden_file_matches_regenerated_record(relative: Path, regenerated):
     expected = yaml.safe_load((GOLDEN_ROOT / relative).read_text())
-    key = (relative.parts[0], expected["ocdid"])
+    key = (relative.parts[0], record_key(expected))
     counterparts = regenerated.get(key, [])
-    assert counterparts, (
-        f"{relative}: no regenerated counterpart for {expected['ocdid']}"
-    )
+    assert counterparts, f"{relative}: no regenerated counterpart for {key[1]}"
     assert len(counterparts) == 1, f"{relative}: more than one regenerated file"
 
     actual_relative, actual = counterparts[0]

@@ -1,4 +1,4 @@
-"""Deterministic YAML rendering for canonical Division and Jurisdiction models.
+"""Deterministic YAML rendering for canonical Division, Jurisdiction and Organization models.
 
 Rendering is intentionally a terminal stage. It accepts already-constructed
 models, performs no resolution or canonicalization, and writes byte-stable YAML
@@ -17,8 +17,9 @@ from pydantic import BaseModel
 from civic_schemas.shared.ocdid import OCDIdParsed
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
+from src.models.organization import Organization
 
-CanonicalRecord = Division | Jurisdiction
+CanonicalRecord = Division | Jurisdiction | Organization
 
 
 def slugify(name: str) -> str:
@@ -45,6 +46,9 @@ def record_relative_path(
     Production:
         divisions/<state>/local/<slug>_<uuid>.yaml
         jurisdictions/<state>/local/<slug>_<uuid>.yaml
+        organizations/<state>/local/<slug>_<uuid>.yaml
+
+    An Organization goes under the state of its Jurisdiction.
 
     Controlled golden fixtures insert a namespace after the collection:
         divisions/test/<state>/local/<slug>_<uuid>.yaml
@@ -56,9 +60,15 @@ def record_relative_path(
     if isinstance(record, Division):
         kind = "divisions"
         name = record.display_name
+        ocdid = record.ocdid
     elif isinstance(record, Jurisdiction):
         kind = "jurisdictions"
         name = record.name
+        ocdid = record.ocdid
+    elif isinstance(record, Organization):
+        kind = "organizations"
+        name = record.name
+        ocdid = record.jurisdiction_id
     else:
         raise TypeError(f"unsupported canonical record: {type(record).__name__}")
 
@@ -75,7 +85,7 @@ def record_relative_path(
 
     parts.extend(
         [
-            state_segment(record.ocdid),
+            state_segment(ocdid),
             "local",
             f"{slugify(name)}_{record.id}.yaml",
         ]

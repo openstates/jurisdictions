@@ -164,8 +164,8 @@ that describe it get different ones. An application that needs stable `id`s
 for these records subclasses them and requires the key fields.
 Some are generated only once the record's parent is known:
 
-- An Organization's, once it has a `jurisdiction_id` or is placed in a
-  Jurisdiction's `organizations`. Without either, it has no `id`.
+- An Organization's, once it has a `jurisdiction_id`. Without one, it has
+  no `id`.
 - A Post's or LegislativeSession's, by the Organization that holds it, once
   that Organization has an `id`.
 
@@ -225,11 +225,13 @@ class MyOrganization(Organization):
 
 #### Records placed in other records are copied
 
-A Jurisdiction keeps copies of the Organizations placed in it, and an
-Organization keeps copies of its Posts and sessions. The copies get the
-parent's link and their ids; the objects you passed in are not changed, so
-one object can be placed in two parents. Read the linked copies from the
-parent, as in `seattle.organizations[0].id`.
+An Organization keeps copies of its Posts and sessions. The copies get the
+Organization's link and their ids; the objects you passed in are not
+changed, so one object can be placed in two Organizations. Read the linked
+copies from the Organization, as in `council.posts[0].id`.
+
+An Organization is a record of its own, not part of its Jurisdiction: it
+names the Jurisdiction in `jurisdiction_id`, by its OCD ID or its `id`.
 
 #### When an id is not stable
 
@@ -786,8 +788,6 @@ class PopoloOrganization(Organization):
 ```
 
 ```python
-from civic_schemas.jurisdiction import Jurisdiction
-
 SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 
 council = PopoloOrganization.from_app(
@@ -809,21 +809,12 @@ council = PopoloOrganization.from_app(
 )
 council.id  # built from the jurisdiction and the name
 council.posts[0].organization_id == council.id  # True: the Organization links each post to itself
-
-seattle = Jurisdiction(
-    ocdid=SEATTLE,
-    name="City of Seattle",
-    organizations=[council],
-    created_at=datetime.now(UTC),
-)
-seattle.organizations[0].id == council.id  # True: the Jurisdiction keeps a linked copy
-organization, posts = council.to_app()      # back to Popolo JSON; each post names its organization_id
+organization, posts = council.to_app()  # back to Popolo JSON; each post names its organization_id
 ```
 
 A Post gets its `id` and `organization_id` once its Organization has an `id`:
 here from the `jurisdiction_id` passed to `from_app`. An Organization with no
-`jurisdiction_id` gets one, and so its Posts' ids, when placed in a
-Jurisdiction's `organizations`; read them from the Jurisdiction's copy.
+`jurisdiction_id` has no `id`, and neither do its Posts.
 
 An override may take extra arguments, like the posts above or a Post's
 `organization_id`, as long as the first argument is your data.

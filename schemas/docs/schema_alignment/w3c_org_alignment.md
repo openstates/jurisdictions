@@ -52,7 +52,7 @@ Jurisdiction that governs it; ORG itself does not cover it.
 
 | | |
 |---|---|
-| Same idea | `name` = `skos:prefLabel`; `display_name` and `other_names` = `skos:altLabel`; `classification` ≈ `org:classification` (a SKOS concept; a mapper publishes the classification values as a concept scheme); `ocdid` and `identifiers` = `org:identifier`; `organizations` = `org:hasSubOrganization` (or `org:hasUnit` for a department); `contact_details` (address) ≈ `org:hasPrimarySite` with a vCard `org:siteAddress` |
+| Same idea | `name` = `skos:prefLabel`; `display_name` and `other_names` = `skos:altLabel`; `classification` ≈ `org:classification` (a SKOS concept; a mapper publishes the classification values as a concept scheme); `ocdid` and `identifiers` = `org:identifier`; `org:hasSubOrganization` (or `org:hasUnit` for a department) = the Organizations whose `jurisdiction_id` names this Jurisdiction, the inverse of their `jurisdiction_id` (`org:subOrganizationOf`, or `org:unitOf`); `contact_details` (address) ≈ `org:hasPrimarySite` with a vCard `org:siteAddress` |
 | Relationships | `member_of` = `org:memberOf` (an organization is an agent in ORG, so it can be a member). The other government roles (`legislative_authority`, `funder`, `boundary_authority`, `appointing_authority`) are specializations of `org:linkedTo`, which ORG leaves to applications. |
 | Only in ORG | `org:purpose`; `org:hasRegisteredSite`; `org:changedBy` / `org:resultedFrom` (mergers and reorganizations as change events) |
 | Only here | `administrative_levels`, `url`, `governing_charter`, `feature_flags`, the Divisions it governs, `valid_from` / `valid_to` (ORG: the change events that created and ended it), `metadata`, `sourcing` |

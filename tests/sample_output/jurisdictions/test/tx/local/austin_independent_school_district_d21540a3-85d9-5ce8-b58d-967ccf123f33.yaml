@@ -11,9 +11,9 @@ url: https://www.austinisd.org/
 classification: school_system
 feature_flags:
 - identifiers
+- metadata
 - sourcing
 - url
-organizations: []
 governing_charter: null
 relationships: []
 valid_from: null
@@ -26,9 +26,13 @@ identifiers:
 - authority: census
   id_type: gus_pid
   value: '213227'
+- authority: census
+  id_type: gus_unit_type
+  value: '5'
 sourcing:
   sources:
-    u_s_census_bureau_government_units_survey_2026:
+    census_gus_2026_school_district:
+      slug: census_gus_2026_school_district
       source_name: U.S. Census Bureau
       source_type: programmatically_generated
       source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
@@ -40,8 +44,9 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    ? census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
-    : source_name: Census TIGER/Line
+    census_tiger_unsd_2025:
+      slug: census_tiger_unsd_2025
+      source_name: Census TIGER/Line
       source_type: programmatically_generated
       source_url: https://www2.census.gov/geo/tiger/TIGER2025/UNSD/
       source_description: TIGER geography resolver input
@@ -53,8 +58,9 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    ? nces_common_core_of_data_local_education_agency_school_district_universe_survey_directory_excerpt_of_ccd_lea_029_2425_w_1a_073025_2024_2025
-    : source_name: NCES Common Core of Data
+    nces_ccd_lea_2024_2025:
+      slug: nces_ccd_lea_2024_2025
+      source_name: NCES Common Core of Data
       source_type: programmatically_generated
       source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
       source_description: null
@@ -66,7 +72,8 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    www_austinisd_org:
+    austinisd_org:
+      slug: austinisd_org
       source_name: www.austinisd.org
       source_type: programmatically_generated
       source_url: https://www.austinisd.org/
@@ -74,23 +81,61 @@ sourcing:
       dataset: null
       release: null
       publication_date: null
-      retrieval_date: '2026-12-27T06:09:52Z'
+      retrieval_date: '2026-12-27T17:30:01Z'
+      license: unknown
+      license_url: null
+      credit: null
+    austin_isd_board_members:
+      slug: austin_isd_board_members
+      source_name: Austin ISD Board Members
+      source_type: human_researched
+      source_url: https://www.austinisd.org/board/members
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    austin_isd_board_meetings:
+      slug: austin_isd_board_meetings
+      source_name: Austin ISD Board Meetings
+      source_type: human_researched
+      source_url: https://www.austinisd.org/board/meetings
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
       license: unknown
       license_url: null
       credit: null
   fields:
     administrative_levels:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_school_district
     classification:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_school_district
     identifiers.census.gus_pid:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_school_district
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_school_district
     name:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     other_names:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_school_district
     url:
-    - nces_common_core_of_data_local_education_agency_school_district_universe_survey_directory_excerpt_of_ccd_lea_029_2425_w_1a_073025_2024_2025
-    - www_austinisd_org
+    - nces_ccd_lea_2024_2025
+    - austinisd_org
+    metadata.urls:
+    - austin_isd_board_members
+    - austin_isd_board_meetings
 reviews: []
-metadata: null
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://www.austinisd.org/board/members
+  - url_type: meetings
+    description: null
+    url: https://www.austinisd.org/board/meetings

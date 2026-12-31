@@ -4,30 +4,22 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from civic_schemas.jurisdiction import Jurisdiction
-from civic_schemas.organization import organization_id
+from civic_schemas.organization import Organization, organization_id
 from civic_schemas.post import Post, PostClassificationEnum, Term, post_id
 
-ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 DISTRICT_1 = "ocd-division/country:us/state:wa/place:seattle/council_district:1"
 
 
-def _jurisdiction(posts: list[dict]) -> Jurisdiction:
-    return Jurisdiction.model_validate(
+def _council(posts: list[dict]) -> Organization:
+    return Organization.model_validate(
         {
-            "ocdid": SEATTLE,
-            "name": "Seattle City Government",
-            "classification": "government",
-            "accurate_asof": ACCURATE_ASOF, "created_at": ACCURATE_ASOF,
-            "organizations": [
-                {
-                    "created_at": CREATED_AT, "name": "Seattle City Council",
-                    "classification": "legislature",
-                    "posts": posts,
-                }
-            ],
+            "created_at": CREATED_AT,
+            "name": "Seattle City Council",
+            "classification": "legislature",
+            "jurisdiction_id": SEATTLE,
+            "posts": posts,
         }
     )
 
@@ -80,10 +72,8 @@ def test_post_other_labels_and_links_round_trip() -> None:
 
 
 def test_post_other_labels_do_not_change_the_post_id() -> None:
-    plain = _jurisdiction([_district()]).organizations[0].posts[0]
-    labelled = (
-        _jurisdiction([_district(other_labels=["Ward 1"])]).organizations[0].posts[0]
-    )
+    plain = _council([_district()]).posts[0]
+    labelled = _council([_district(other_labels=["Ward 1"])]).posts[0]
     assert labelled.id == plain.id
 
 
@@ -144,8 +134,7 @@ def test_post_selection_keeps_other_values() -> None:
 
 
 def test_posts_get_ids_and_their_organization() -> None:
-    jurisdiction = _jurisdiction([_district(role="Councilmember")])
-    council = jurisdiction.organizations[0]
+    council = _council([_district(role="Councilmember")])
     [post] = council.posts
     assert council.id == organization_id(SEATTLE, "Seattle City Council")
     assert post.organization_id == council.id
@@ -153,20 +142,20 @@ def test_posts_get_ids_and_their_organization() -> None:
     assert post.division_id == DISTRICT_1
 
 
-def test_post_round_trips_through_the_jurisdiction() -> None:
-    jurisdiction = _jurisdiction(
+def test_post_round_trips_through_the_organization() -> None:
+    council = _council(
         [
             _district(),
             {"label": "Position 8 (At-Large)", "classification": "at_large"},
         ]
     )
-    restored = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
-    assert restored == jurisdiction
+    restored = Organization.model_validate(council.model_dump(mode="json"))
+    assert restored == council
 
 
 def test_post_labels_are_unique_within_an_organization() -> None:
     with pytest.raises(ValidationError, match="District 1"):
-        _jurisdiction([_district(), _district()])
+        _council([_district(), _district()])
 
 
 def test_post_division_must_be_a_division_ocdid() -> None:
@@ -176,7 +165,7 @@ def test_post_division_must_be_a_division_ocdid() -> None:
 
 def test_post_from_another_organization_is_rejected() -> None:
     with pytest.raises(ValidationError, match="belongs to"):
-        _jurisdiction(
+        _council(
             [
                 _district(
                     organization_id=str(organization_id(SEATTLE, "Other Board"))

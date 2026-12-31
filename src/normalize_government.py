@@ -36,7 +36,12 @@ class GovernmentType(str, Enum):
 
 
 class GovernmentRecord(BaseModel):
-    """Normalized representation of one Census government record."""
+    """Normalized representation of one Census government record.
+
+    ``unit_type_code`` is the number that leads the listing's ``UNIT_TYPE``
+    (``2`` for ``2 - MUNICIPAL``); a state government, which the listing names
+    only as a parent, has ``0``.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -47,6 +52,7 @@ class GovernmentRecord(BaseModel):
 
     government_type: GovernmentType
     government_subtype: str | None = None
+    unit_type_code: str | None = None
     political_code: str | None = None
 
     state_fips: str
@@ -137,6 +143,7 @@ def normalize_record(
         normalized_name=normalize_name(record.name),
         government_type=government_type,
         government_subtype=government_subtype,
+        unit_type_code=_unit_type_code(record.unit_type),
         political_code=record.political_code,
         state_fips=record.fips_state,
         county_fips=record.fips_county,
@@ -196,6 +203,7 @@ def state_governments(
                 normalized_name=normalize_name(name),
                 government_type=GovernmentType.STATE,
                 government_subtype=STATE_UNIT_TYPE,
+                unit_type_code=STATE_UNIT_TYPE_CODE,
                 state_fips=fips_state,
                 state=state,
                 is_active=any(u.is_active for u in listed),

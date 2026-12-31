@@ -42,9 +42,13 @@ identifiers:
 - authority: census
   id_type: funcstat
   value: N
+- authority: census
+  id_type: namelsad
+  value: State Senate District 14
 sourcing:
   sources:
-    census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025:
+    census_tiger_sldu_2025:
+      slug: census_tiger_sldu_2025
       source_name: Census TIGER/Line
       source_type: programmatically_generated
       source_url: https://www2.census.gov/geo/tiger/TIGER2025/SLDU/
@@ -56,7 +60,8 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    open_states_openstates_metadata_2026_12_22:
+    openstates_metadata:
+      slug: openstates_metadata
       source_name: Open States
       source_type: programmatically_generated
       source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
@@ -70,22 +75,26 @@ sourcing:
       credit: null
   fields:
     display_name:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.geoid:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.geoidfq:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.statefp:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.lsad:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.mtfcc:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
     identifiers.census.funcstat:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
+    identifiers.census.namelsad:
+    - census_tiger_sldu_2025
     geometries:
-    - census_tiger_line_tiger_line_shapefiles_sldu_attribute_table_excerpt_of_tl_2025_48_sldu_2025
+    - census_tiger_sldu_2025
+    other_names:
+    - census_tiger_sldu_2025
     jurisdiction_id:
-    - open_states_openstates_metadata_2026_12_22
+    - openstates_metadata
 reviews: []
 metadata: null

@@ -29,19 +29,18 @@ def _seat(
     label: str,
     division_id: str | None = None,
     selection: str | None = None,
-) -> tuple[Post, Jurisdiction]:
+) -> tuple[Post, Organization, Jurisdiction]:
     jurisdiction = Jurisdiction(
         ocdid=jurisdiction_ocdid,
         name="Government",
         administrative_levels=levels,
-        organizations=[
-            Organization(
-                name=body,
-                posts=[Post(label=label, division_id=division_id, selection=selection)],
-            )
-        ],
     )
-    return jurisdiction.organizations[0].posts[0], jurisdiction
+    organization = Organization(
+        jurisdiction_id=jurisdiction_ocdid,
+        name=body,
+        posts=[Post(label=label, division_id=division_id, selection=selection)],
+    )
+    return organization.posts[0], organization, jurisdiction
 
 
 US = "ocd-jurisdiction/country:us/government"
@@ -97,19 +96,29 @@ WA = "ocd-jurisdiction/country:us/state:wa/government"
 def test_a_post_takes_its_jurisdictions_levels(
     jurisdiction_ocdid, levels, body, label, division_id, selection, expected
 ):
-    post, jurisdiction = _seat(
+    post, organization, jurisdiction = _seat(
         jurisdiction_ocdid, levels, body, label, division_id, selection
     )
 
-    assert post_levels(post, jurisdiction) == expected
+    assert post_levels(post, organization, jurisdiction) == expected
 
 
 def test_a_post_outside_the_jurisdiction_has_no_levels_there():
-    _, washington = _seat(WA, ["administrativeArea1"], "Washington State Senate", "Senator")
-    senator, _ = _seat(US, ["country"], "United States Senate", "Senator")
+    _, _, washington = _seat(WA, ["administrativeArea1"], "Washington State Senate", "Senator")
+    senator, senate, _ = _seat(US, ["country"], "United States Senate", "Senator")
 
-    with pytest.raises(ValueError, match="not held by any organization"):
-        post_levels(senator, washington)
+    with pytest.raises(ValueError, match="not an organization of"):
+        post_levels(senator, senate, washington)
+
+
+def test_a_post_of_another_organization_has_no_levels_there():
+    _, state_senate, washington = _seat(
+        WA, ["administrativeArea1"], "Washington State Senate", "Senator"
+    )
+    senator, _, _ = _seat(US, ["country"], "United States Senate", "Senator")
+
+    with pytest.raises(ValueError, match="not held by"):
+        post_levels(senator, state_senate, washington)
 
 # --- Classification of the most specific segment ---
 

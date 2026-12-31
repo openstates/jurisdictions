@@ -1,17 +1,16 @@
 """Organizations established by a Jurisdiction's charter or statute.
 
 The bodies of a government (council, board, commission) are stable data this
-pipeline populates on ``Jurisdiction.organizations``. Both Jurisdiction
-builders take them from ``resolve_organizations``, which writes each body
-listed for the Jurisdiction in ``config/governing_bodies.yaml`` (see
+pipeline writes as Organization records, each naming its Jurisdiction in
+``jurisdiction_id``. ``resolve_organizations`` writes each body listed for
+the Jurisdiction in ``config/governing_bodies.yaml`` (see
 ``src.sources.governing_bodies``). Every field written is cited to every
 source of the body's entry, and the Organization is dated by the latest of
-those sources. The owning Jurisdiction fills in each organization's and
-post's ids and links.
+those sources. Each Organization derives its own id, and its posts' ids,
+from its Jurisdiction's OCD ID and its name.
 
 Organizations and their posts are returned in display order (see
-``src.administrative_ordering``), so every Jurisdiction file lists them that
-way.
+``src.administrative_ordering``).
 """
 
 from src.administrative_ordering import in_display_order

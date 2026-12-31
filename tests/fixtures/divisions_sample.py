@@ -61,6 +61,7 @@ TRAVIS_COUNTY_DIVISION = _BY_OCDID["ocd-division/country:us/state:tx/county:trav
 AUSTIN_ISD_DIVISION = _BY_OCDID[
     "ocd-division/country:us/state:tx/county:travis/school_district:austin_isd"
 ]
+DC_DIVISION = _BY_OCDID["ocd-division/country:us/district:dc"]
 
 div_list = [
     SEATTLE_DIVISION,
@@ -82,4 +83,5 @@ div_list = [
     TEXAS_HOUSE_49_DIVISION,
     TRAVIS_COUNTY_DIVISION,
     AUSTIN_ISD_DIVISION,
+    DC_DIVISION,
 ]

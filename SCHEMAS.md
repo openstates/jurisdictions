@@ -163,8 +163,7 @@ package's own:
   elected from does not change it: a U.S. senator is at `country`, a state
   legislator at `administrativeArea1`.
 - **`feature_flags`** on a Jurisdiction lists the eligible top-level fields
-  (`url`, `metadata`, `sourcing`, `organizations`, `governing_charter`,
-  `identifiers`) the record has had populated since it was first written,
+  (`url`, `metadata`, `sourcing`, `governing_charter`, `identifiers`) the record has had populated since it was first written,
   sorted. Flags are never removed, so a record that loses a flagged field
   fails validation.
 - **A district Post names its Division** in `division_id`.
@@ -198,8 +197,8 @@ The pipeline fills them this way:
 
 `src/administrative_ordering.py` gives sort keys that list records the way
 representatives are usually shown: federal, state, regional, county, city.
-A Jurisdiction file lists its `organizations`, and each Organization's
-`posts`, in this order. See [Display Order](docs/display_order.md) for the
+The pipeline writes a Jurisdiction's Organizations, and each
+Organization's `posts`, in this order. See [Display Order](docs/display_order.md) for the
 rules.
 
 ---

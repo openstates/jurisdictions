@@ -10,7 +10,6 @@ from src.models.jurisdiction import (
     JurisdictionMetadata,
     URLObject,
 )
-from src.models.organization import Organization
 from src.models.shared.identifiers import Identifier
 from src.models.shared.source import (
     Source,
@@ -54,7 +53,10 @@ def _metadata() -> JurisdictionMetadata:
 
 
 def _identifiers() -> list[Identifier]:
-    return [Identifier(authority="census", id_type="gus_pid", value="161205")]
+    return [
+        Identifier(authority="census", id_type="gus_pid", value="161205"),
+        Identifier(authority="census", id_type="gus_unit_type", value="2"),
+    ]
 
 
 def _jurisdiction(**overrides) -> Jurisdiction:
@@ -75,7 +77,6 @@ def _full() -> Jurisdiction:
         url="https://www.sausalito.gov/",
         metadata=_metadata(),
         sourcing=_sourcing(),
-        organizations=[Organization(created_at=CREATED_AT, name="City Council", classification="legislature")],
         governing_charter="https://www.sausalito.gov/charter.pdf",
         identifiers=_identifiers(),
     )
@@ -101,12 +102,15 @@ def test_every_eligible_field_is_flagged_when_populated() -> None:
     assert compute_feature_flags(_full()) == sorted(ELIGIBLE_FIELDS)
 
 
+def test_organizations_are_not_a_jurisdiction_field() -> None:
+    assert "organizations" not in ELIGIBLE_FIELDS
+
+
 def test_empty_none_and_placeholder_fields_are_not_flagged() -> None:
     jurisdiction = _jurisdiction(
         url=STUB_URL,
         metadata=JurisdictionMetadata(urls=[]),
         sourcing=Sourcing(),
-        organizations=[],
         governing_charter=STUB_URL,
         identifiers=[],
     )

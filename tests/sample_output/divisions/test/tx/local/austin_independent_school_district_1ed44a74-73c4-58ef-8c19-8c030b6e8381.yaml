@@ -33,7 +33,10 @@ identifiers:
   value: '48'
 - authority: nces
   id_type: lea
-  value: 08940
+  value: '4808940'
+- authority: nces
+  id_type: st_leaid
+  value: TX-227901
 - authority: census
   id_type: lsad
   value: '00'
@@ -45,8 +48,9 @@ identifiers:
   value: E
 sourcing:
   sources:
-    ? census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
-    : source_name: Census TIGER/Line
+    census_tiger_unsd_2025:
+      slug: census_tiger_unsd_2025
+      source_name: Census TIGER/Line
       source_type: programmatically_generated
       source_url: https://www2.census.gov/geo/tiger/TIGER2025/UNSD/
       source_description: TIGER geography resolver input
@@ -58,7 +62,22 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    u_s_census_bureau_government_units_survey_2026:
+    nces_ccd_lea_2024_2025:
+      slug: nces_ccd_lea_2024_2025
+      source_name: NCES Common Core of Data
+      source_type: programmatically_generated
+      source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
+      source_description: null
+      dataset: Local Education Agency (School District) Universe Survey, Directory
+        (excerpt of ccd_lea_029_2425_w_1a_073025)
+      release: 2024-2025
+      publication_date: '2025-12-26T22:31:08Z'
+      retrieval_date: '2026-12-27T06:05:19Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_gus_2026_school_district:
+      slug: census_gus_2026_school_district
       source_name: U.S. Census Bureau
       source_type: programmatically_generated
       source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
@@ -72,24 +91,27 @@ sourcing:
       credit: null
   fields:
     display_name:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.census.geoid:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.census.geoidfq:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.census.statefp:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.nces.lea:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
+    - nces_ccd_lea_2024_2025
     identifiers.census.lsad:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.census.mtfcc:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     identifiers.census.funcstat:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
     geometries:
-    - census_tiger_line_tiger_line_shapefiles_unsd_attribute_table_excerpt_of_tl_2025_48_unsd_tl_2025_53_unsd_tl_2025_11_unsd_2025
+    - census_tiger_unsd_2025
+    identifiers.nces.st_leaid:
+    - nces_ccd_lea_2024_2025
     jurisdiction_id:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_school_district
 reviews: []
 metadata: null

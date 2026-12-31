@@ -11,7 +11,6 @@ from civic_schemas import jurisdiction
 from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.ocdid import OCDIdStr
 from civic_schemas.shared.source import missing_item_citations
-from src.models.organization import Organization
 from src.models.shared.contact import ContactDetail
 from src.models.shared.fields import narrowed
 from src.models.shared.identifiers import Identifiers
@@ -46,10 +45,10 @@ class JurisdictionMetadata(jurisdiction.JurisdictionMetadata):
 class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     """A Jurisdiction as this pipeline writes it.
 
-    It requires an ocdid, classification, accurate_asof, and created_at.
-    An organization's parent_id must name another organization of this
-    Jurisdiction. Its sourcing may cite only the identifiers and
-    relationships it has; each Organization is cited in its own sourcing.
+    It requires an ocdid, classification, accurate_asof, and created_at. A
+    Jurisdiction with a ``census`` / ``gus_pid`` identifier also requires its
+    ``census`` / ``gus_unit_type``: the Government Units Survey ``UNIT_TYPE``
+    code. Its sourcing may cite only the identifiers and relationships it has.
     """
 
     model_config = FORBID_EXTRA
@@ -67,10 +66,7 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     identifiers: Identifiers | None = identifiers_field(jurisdiction.Jurisdiction)
     feature_flags: list[str] = Field(
         default_factory=list,
-        description="The eligible top-level fields (url, metadata, sourcing, organizations, governing_charter, identifiers) this record has had populated since it was first written, sorted. Flags are never removed, so validation fails a record that loses a flagged field instead of the data silently regressing.",
-    )
-    organizations: list[Organization] = narrowed(
-        jurisdiction.Jurisdiction, "organizations", default_factory=list
+        description="The eligible top-level fields (url, metadata, sourcing, governing_charter, identifiers) this record has had populated since it was first written, sorted. Flags are never removed, so validation fails a record that loses a flagged field instead of the data silently regressing.",
     )
     relationships: list[Relationship] = narrowed(
         jurisdiction.Jurisdiction, "relationships", default_factory=list
@@ -82,29 +78,15 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     reviews: list[Review] = reviews_field()
 
     @model_validator(mode="after")
-    def check_parents(self) -> "Jurisdiction":
-        ids = {organization.id for organization in self.organizations}
-        for organization in self.organizations:
-            if organization.parent_id is not None and organization.parent_id not in ids:
-                raise ValueError(
-                    f"Organization {organization.name!r} has a parent_id that is "
-                    "not an organization of this jurisdiction"
-                )
-        return self
-
-    @model_validator(mode="after")
     def check_citations(self) -> "Jurisdiction":
-        for organization in self.organizations or []:
-            organization.check_citations()
-        organization_paths = [
-            path
-            for path in self.sourcing.fields
-            if path == "organizations" or path.startswith("organizations.")
-        ]
-        if organization_paths:
+        identifiers = self.identifiers
+        if (
+            identifiers is not None
+            and identifiers.get("gus_pid", "census") is not None
+            and identifiers.get("gus_unit_type", "census") is None
+        ):
             raise ValueError(
-                "Cite an organization in its own sourcing, not the Jurisdiction's: "
-                f"{', '.join(organization_paths)}"
+                "a Jurisdiction with a census gus_pid needs its census gus_unit_type"
             )
         missing = missing_item_citations(
             self.sourcing,

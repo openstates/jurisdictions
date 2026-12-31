@@ -2,62 +2,118 @@ id: 8a753a83-8087-5484-83cf-5907061767e8
 ocdid: ocd-division/country:us/state:ca/county:marin
 country: us
 display_name: Marin County
-other_names: []
+other_names:
+- Marin
 classification: county
 geometries:
-- valid_from: '2025-01-01T00:00:00Z'
-  valid_to: null
-  boundary:
+- boundary:
     centroid: null
     extent: null
   land_area_m2: 1347160151
   water_area_m2: 797807338
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/1/query?where=GEOID%3D%2706041%27&outFields=*&outSR=4326&f=geojson
-valid_from: null
-valid_to: null
-accurate_asof: '2026-12-12T00:00:00Z'
-created_at: '2026-12-12T00:00:00Z'
-updated_at: '2026-12-12T00:00:00Z'
-deleted_at: null
+  valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
 jurisdiction_id: ocd-jurisdiction/country:us/state:ca/county:marin/government
 relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-19T17:12:09Z'
+created_at: '2026-09-19T17:12:09Z'
+updated_at: '2026-09-19T17:12:09Z'
+deleted_at: null
 identifiers:
-- authority: census
-  id_type: namelsad
-  value: Marin County
-- authority: census
-  id_type: statefp
-  value: '06'
-- authority: usgs
-  id_type: gnis
-  value: '00277285'
-- authority: census
-  id_type: lsad
-  value: '06'
 - authority: census
   id_type: geoid
   value: '06041'
 - authority: census
+  id_type: geoidfq
+  value: 0500000US06041
+- authority: census
+  id_type: statefp
+  value: '06'
+- authority: census
   id_type: countyfp
   value: '041'
+- authority: usgs
+  id_type: gnis
+  value: 00277285
+- authority: census
+  id_type: lsad
+  value: '06'
+- authority: census
+  id_type: classfp
+  value: H1
+- authority: census
+  id_type: mtfcc
+  value: G4020
+- authority: census
+  id_type: funcstat
+  value: A
+- authority: census
+  id_type: namelsad
+  value: Marin County
 sourcing:
   sources:
-    census_tiger_line_2025:
+    census_tiger_county_2025:
+      slug: census_tiger_county_2025
       source_name: Census TIGER/Line
-      source_type: human_researched
-      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer
-      source_description: null
-      dataset: null
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, COUNTY (attribute table excerpt of tl_2025_us_county)
       release: '2025'
-      publication_date: null
-      retrieval_date: '2026-12-12T00:00:00Z'
+      publication_date: '2025-09-23T02:15:55Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
   fields:
+    display_name:
+    - census_tiger_county_2025
+    identifiers.census.geoid:
+    - census_tiger_county_2025
+    identifiers.census.geoidfq:
+    - census_tiger_county_2025
+    identifiers.census.statefp:
+    - census_tiger_county_2025
+    identifiers.usgs.gnis:
+    - census_tiger_county_2025
+    identifiers.census.lsad:
+    - census_tiger_county_2025
+    identifiers.census.classfp:
+    - census_tiger_county_2025
+    identifiers.census.mtfcc:
+    - census_tiger_county_2025
+    identifiers.census.funcstat:
+    - census_tiger_county_2025
+    identifiers.census.namelsad:
+    - census_tiger_county_2025
     geometries:
-    - census_tiger_line_2025
-    identifiers:
-    - census_tiger_line_2025
+    - census_tiger_county_2025
+    identifiers.census.countyfp:
+    - census_tiger_county_2025
+    other_names:
+    - census_tiger_county_2025
+    metadata.population:
+    - census_gus_2026_general_purpose
+    jurisdiction_id:
+    - census_gus_2026_general_purpose
 reviews: []
-metadata: null
+metadata:
+  population:
+    value: 256400
+    asof: '2024-01-01T00:00:00Z'

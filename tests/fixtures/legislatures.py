@@ -64,6 +64,9 @@ def legislature(
     )
 
 
+MTFCC = {UPPER: "G5210", LOWER: "G5220"}
+
+
 def census(layer: str, statefp: str, code: str, name: str) -> TigerRecord:
     return TigerRecord(
         layer=layer,
@@ -71,6 +74,7 @@ def census(layer: str, statefp: str, code: str, name: str) -> TigerRecord:
         geoid=statefp + code,
         name=name,
         statefp=statefp,
+        mtfcc=MTFCC[layer],
     )
 
 

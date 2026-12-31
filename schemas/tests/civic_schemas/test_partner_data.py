@@ -209,12 +209,9 @@ def test_listing_some_of_a_bodys_seats_is_accepted():
         Organization(name="Board", total_seats=1, posts=[{"label": "D1"}, {"label": "D2"}])
 
 
-def test_a_jurisdiction_may_list_a_committee_whose_parent_it_does_not_list():
-    Jurisdiction(
-        ocdid=SEATTLE,
-        name="Seattle",
-        organizations=[{"name": "Budget Committee", "parent_id": A}],
-    )
+def test_a_committee_may_name_a_parent_that_is_not_given():
+    committee = Organization(name="Budget Committee", jurisdiction_id=SEATTLE, parent_id=A)
+    assert committee.parent_id == A
 
 
 def test_leaving_and_rejoining_are_two_relationships():

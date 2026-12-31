@@ -1,0 +1,78 @@
+id: e05a33aa-93ca-5fe8-8873-176975f0491b
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
+parent_id: null
+name: Austin City Council
+classification: legislature
+other_names: []
+description: null
+image: null
+term_rules: The council is composed of a mayor elected from the city at large and
+  10 council members elected from single-member districts; "council member(s)" includes
+  the mayor (City Charter Art. II §1). The regular term of the mayor and council members
+  is four years. Council terms are staggered so that a general election is held every
+  two years, and half, or as near to half as is practical, of the council is elected
+  at each election (Art. III §2). No person may be elected to or serve as mayor, or
+  in another council position, for more than two consecutive terms, unless the candidate's
+  application is accompanied by a petition signed by at least five per cent of the
+  qualified voters of the territory from which the office is elected (Art. II §5).
+url: null
+contact_details: []
+posts: null
+total_seats: 11
+number_of_employees: null
+legislative_sessions: []
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    austin_city_charter:
+      slug: austin_city_charter
+      source_name: Austin City Charter
+      source_type: human_researched
+      source_url: https://services.austintexas.gov/edims/document.cfm?id=426975
+      source_description: City of Austin charter review document that reproduces the
+        City Charter (Supp. No. 162); Art. II §§1, 5 and Art. III §2.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: public-domain
+      license_url: null
+      credit: null
+    austin_city_council:
+      slug: austin_city_council
+      source_name: Austin City Council
+      source_type: human_researched
+      source_url: https://www.austintexas.gov/council
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    name:
+    - austin_city_charter
+    - austin_city_council
+    classification:
+    - austin_city_charter
+    - austin_city_council
+    jurisdiction_id:
+    - austin_city_charter
+    - austin_city_council
+    total_seats:
+    - austin_city_charter
+    - austin_city_council
+    term_rules:
+    - austin_city_charter
+    - austin_city_council
+reviews: []
+metadata: null

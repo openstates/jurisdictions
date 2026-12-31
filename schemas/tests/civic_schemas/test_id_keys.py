@@ -71,15 +71,9 @@ def test_an_ocd_id_link_and_a_uuid_link_give_the_same_id():
     )
 
 
-def test_a_jurisdiction_accepts_an_organization_named_by_its_uuid():
-    jurisdiction = Jurisdiction(
-        ocdid=SEATTLE,
-        name="City of Seattle",
-        organizations=[{"name": "City Council", "jurisdiction_id": str(generate_id(SEATTLE))}],
-    )
-    assert jurisdiction.organizations[0].id == Organization(
-        name="City Council", jurisdiction_id=SEATTLE
-    ).id
+def test_an_organization_naming_its_jurisdiction_by_uuid_has_the_same_id():
+    by_uuid = Organization(name="City Council", jurisdiction_id=str(generate_id(SEATTLE)))
+    assert by_uuid.id == Organization(name="City Council", jurisdiction_id=SEATTLE).id
 
 
 @pytest.mark.parametrize(
@@ -153,13 +147,12 @@ def test_an_organization_rejects_duplicate_post_labels_on_its_own():
 
 
 def test_building_a_parent_does_not_change_the_objects_passed_in():
-    council = Organization(name="City Council", posts=[{"label": "District 1"}])
-    seattle = Jurisdiction(ocdid=SEATTLE, name="City of Seattle", organizations=[council])
-    assert council.id is None
-    assert council.jurisdiction_id is None
-    assert council.posts[0].id is None
-    assert seattle.organizations[0].id is not None
-    assert seattle.organizations[0].posts[0].id is not None
+    seat = Post(label="District 1")
+    council = Organization(name="City Council", jurisdiction_id=SEATTLE, posts=[seat])
+    assert seat.id is None
+    assert seat.organization_id is None
+    assert council.posts[0].id is not None
+    assert council.posts[0].organization_id == council.id
 
 
 def test_one_relationship_object_can_be_shared_by_two_holders():
@@ -178,25 +171,23 @@ def test_one_relationship_object_can_be_shared_by_two_holders():
     assert seattle.relationships[0].id != tacoma.relationships[0].id
 
 
-def test_one_organization_object_can_be_placed_in_two_jurisdictions():
-    council = Organization(name="City Council")
-    seattle = Jurisdiction(ocdid=SEATTLE, name="Seattle", organizations=[council])
-    tacoma = Jurisdiction(
-        ocdid="ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
-        name="Tacoma",
-        organizations=[council],
+def test_the_same_organization_name_in_two_jurisdictions_has_two_ids():
+    seattle = Organization(name="City Council", jurisdiction_id=SEATTLE)
+    tacoma = Organization(
+        name="City Council",
+        jurisdiction_id="ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
     )
-    assert seattle.organizations[0].id != tacoma.organizations[0].id
+    assert seattle.id != tacoma.id
 
 
 def test_a_subclass_kept_when_placed_in_a_parent():
-    class MyOrganization(Organization):
+    class MyPost(Post):
         pass
 
-    seattle = Jurisdiction(
-        ocdid=SEATTLE, name="Seattle", organizations=[MyOrganization(name="City Council")]
+    council = Organization(
+        name="City Council", jurisdiction_id=SEATTLE, posts=[MyPost(label="District 1")]
     )
-    assert type(seattle.organizations[0]) is MyOrganization
+    assert type(council.posts[0]) is MyPost
 
 
 def test_division_and_jurisdiction_ids_are_the_hash_of_the_ocd_id():

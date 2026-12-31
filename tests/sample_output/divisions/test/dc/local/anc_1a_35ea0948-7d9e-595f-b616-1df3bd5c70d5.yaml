@@ -6,22 +6,22 @@ other_names:
 - Advisory Neighborhood Commission 1A
 classification: anc
 geometries:
-- valid_from: '2023-01-01T00:00:00Z'
-  valid_to: null
-  boundary:
+- boundary:
     centroid: null
     extent: null
   land_area_m2: null
   water_area_m2: null
   url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/54/query?where=ANC_ID=%271A%27&outFields=*&f=geojson
+  valid_from: '2023-01-01T00:00:00Z'
+  valid_to: null
+jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+relationships: []
 valid_from: null
 valid_to: null
 accurate_asof: '2026-12-12T00:00:00Z'
 created_at: '2026-12-12T00:00:00Z'
 updated_at: '2026-12-12T00:00:00Z'
 deleted_at: null
-jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
-relationships: []
 identifiers:
 - authority: dcgis
   id_type: anc_id
@@ -35,6 +35,7 @@ identifiers:
 sourcing:
   sources:
     dcgis_advisory_neighborhood_commission_2023:
+      slug: dcgis_advisory_neighborhood_commission_2023
       source_name: DCGIS
       source_type: human_researched
       source_url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/54

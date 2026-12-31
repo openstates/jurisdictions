@@ -8,7 +8,9 @@ itself "Sausalito Marin City School District". Each entry in
 ``config/division_names.yaml`` gives one such name for a Division, cited to
 the page that uses it with the date it was read. A listed name is added to
 the Division's ``other_names`` after the Census names, and cited to its
-entry's source.
+entry's source. For a school district whose NCES directory name differs
+from its TIGER/Line name, the listed name that begins with the NCES name is
+its ``display_name`` instead.
 """
 
 from __future__ import annotations

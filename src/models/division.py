@@ -69,7 +69,10 @@ class Division(PipelineRecord, division.Division):
     """A Division as this pipeline writes it.
 
     It requires an ocdid, country, accurate_asof, and created_at. A
-    Division file holds geometry from a single Census series: its
+    Division with a ``census`` / ``geoid`` identifier also requires its
+    ``census`` / ``mtfcc``: the TIGER/Line feature class code of the
+    Census geography it was built from. A Division file holds geometry
+    from a single Census series: its
     geometries are parts of one boundary and share one validity window.
     Boundary history is kept by versioning files across runs, not on the
     record.
@@ -106,6 +109,13 @@ class Division(PipelineRecord, division.Division):
                 "geometries must come from one series and share one validity "
                 "window; boundary history belongs in versioned files"
             )
+        identifiers = self.identifiers
+        if (
+            identifiers is not None
+            and identifiers.get("geoid", "census") is not None
+            and identifiers.get("mtfcc", "census") is None
+        ):
+            raise ValueError("a Division with a census geoid needs its census mtfcc")
         missing = missing_item_citations(
             self.sourcing,
             "identifiers",

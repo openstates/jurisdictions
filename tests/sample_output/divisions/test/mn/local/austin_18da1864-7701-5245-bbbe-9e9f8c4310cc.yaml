@@ -2,68 +2,156 @@ id: 18da1864-7701-5245-bbbe-9e9f8c4310cc
 ocdid: ocd-division/country:us/state:mn/place:austin
 country: us
 display_name: Austin
-other_names: []
+other_names:
+- Austin city
 classification: place
 geometries:
-- valid_from: '2025-01-01T00:00:00Z'
-  valid_to: null
-  boundary:
+- boundary:
     centroid: null
     extent: null
   land_area_m2: 34791345
   water_area_m2: 274906
   url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D%272702908%27&outFields=*&outSR=4326&f=geojson
-valid_from: null
-valid_to: null
-accurate_asof: '2026-12-12T00:00:00Z'
-created_at: '2026-12-12T00:00:00Z'
-updated_at: '2026-12-12T00:00:00Z'
-deleted_at: null
+  valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
 jurisdiction_id: ocd-jurisdiction/country:us/state:mn/place:austin/government
 relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-19T17:12:09Z'
+created_at: '2026-09-19T17:12:09Z'
+updated_at: '2026-09-19T17:12:09Z'
+deleted_at: null
 identifiers:
-- authority: census
-  id_type: namelsad
-  value: Austin city
-- authority: census
-  id_type: statefp
-  value: '27'
-- authority: usgs
-  id_type: gnis
-  value: '02394037'
-- authority: census
-  id_type: lsad
-  value: '25'
 - authority: census
   id_type: geoid
   value: '2702908'
 - authority: census
-  id_type: placefp
-  value: 02908
+  id_type: geoidfq
+  value: 1600000US2702908
+- authority: census
+  id_type: statefp
+  value: '27'
 - authority: census
   id_type: countyfp
   value: 099
 - authority: census
   id_type: county_names
   value: Mower
+- authority: census
+  id_type: placefp
+  value: 02908
+- authority: usgs
+  id_type: gnis
+  value: 02394037
+- authority: census
+  id_type: lsad
+  value: '25'
+- authority: census
+  id_type: classfp
+  value: C5
+- authority: census
+  id_type: mtfcc
+  value: G4110
+- authority: census
+  id_type: funcstat
+  value: A
+- authority: census
+  id_type: namelsad
+  value: Austin city
 sourcing:
   sources:
-    census_tiger_line_2025:
+    census_tiger_place_2025:
+      slug: census_tiger_place_2025
       source_name: Census TIGER/Line
-      source_type: human_researched
-      source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
-      source_description: null
-      dataset: null
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/PLACE/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, PLACE (attribute table excerpt of tl_2025_06_place,
+        tl_2025_48_place, tl_2025_53_place, tl_2025_11_place)
       release: '2025'
-      publication_date: null
-      retrieval_date: '2026-12-12T00:00:00Z'
+      publication_date: '2025-09-22T23:49:10Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_fips_place_by_county_2020:
+      slug: census_fips_place_by_county_2020
+      source_name: Census Bureau FIPS Codes
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt
+      source_description: Counties each Census place lies in
+      dataset: '2020 FIPS Codes, National Place by County (excerpt: Marin City, Sausalito,
+        Washington, Austin, Seattle, Tacoma)'
+      release: '2020'
+      publication_date: '2023-02-13T00:00:00Z'
+      retrieval_date: '2026-12-13T00:00:00Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_county_2025:
+      slug: census_tiger_county_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
+      source_description: TIGER county names
+      dataset: TIGER/Line Shapefiles, COUNTY (attribute table excerpt of tl_2025_us_county)
+      release: '2025'
+      publication_date: '2025-09-23T02:15:55Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
   fields:
+    display_name:
+    - census_tiger_place_2025
+    identifiers.census.geoid:
+    - census_tiger_place_2025
+    identifiers.census.geoidfq:
+    - census_tiger_place_2025
+    identifiers.census.statefp:
+    - census_tiger_place_2025
+    identifiers.census.placefp:
+    - census_tiger_place_2025
+    identifiers.usgs.gnis:
+    - census_tiger_place_2025
+    identifiers.census.lsad:
+    - census_tiger_place_2025
+    identifiers.census.classfp:
+    - census_tiger_place_2025
+    identifiers.census.mtfcc:
+    - census_tiger_place_2025
+    identifiers.census.funcstat:
+    - census_tiger_place_2025
+    identifiers.census.namelsad:
+    - census_tiger_place_2025
     geometries:
-    - census_tiger_line_2025
-    identifiers:
-    - census_tiger_line_2025
+    - census_tiger_place_2025
+    identifiers.census.countyfp:
+    - census_fips_place_by_county_2020
+    identifiers.census.county_names:
+    - census_tiger_county_2025
+    other_names:
+    - census_tiger_place_2025
+    metadata.population:
+    - census_gus_2026_general_purpose
+    jurisdiction_id:
+    - census_gus_2026_general_purpose
 reviews: []
-metadata: null
+metadata:
+  population:
+    value: 26690
+    asof: '2024-01-01T00:00:00Z'

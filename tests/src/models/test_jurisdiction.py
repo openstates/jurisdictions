@@ -9,8 +9,6 @@ from civic_schemas import jurisdiction as schema
 from civic_schemas.organization import organization_id
 from civic_schemas.shared.source import SourceType
 from src.models.jurisdiction import Jurisdiction
-from src.models.organization import Organization
-from src.models.post import Post
 from src.models.shared.source import Source, Sourcing
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
@@ -60,39 +58,11 @@ def test_jurisdiction_rejects_unknown_fields() -> None:
         Jurisdiction.model_validate(_data(legislative_sessions={}))
 
 
-def test_nested_organizations_and_posts_are_strict() -> None:
-    jurisdiction = Jurisdiction.model_validate(
-        _data(
-            organizations=[
-                {
-                    "created_at": ACCURATE_ASOF,
-                    "name": "Seattle City Council",
-                    "posts": [{"label": "District 1", "classification": "at_large"}],
-                }
-            ]
-        )
-    )
-    [council] = jurisdiction.organizations
-    assert isinstance(council, Organization)
-    assert isinstance(council.posts[0], Post)
-
-    with pytest.raises(ValidationError, match="Extra inputs"):
+def test_jurisdiction_rejects_organizations() -> None:
+    """Organizations are records of their own, each naming its Jurisdiction."""
+    with pytest.raises(ValidationError, match="organizations"):
         Jurisdiction.model_validate(
-            _data(
-                organizations=[
-                    {
-                        "created_at": ACCURATE_ASOF,
-                        "name": "Seattle City Council",
-                        "posts": [
-                            {
-                                "label": "District 1",
-                                "classification": "at_large",
-                                "term": {"duration": 4},
-                            }
-                        ],
-                    }
-                ]
-            )
+            _data(organizations=[{"created_at": ACCURATE_ASOF, "name": "Seattle City Council"}])
         )
 
 
@@ -104,15 +74,8 @@ def test_jurisdiction_rejects_a_citation_for_a_missing_relationship() -> None:
 def test_jurisdiction_rejects_a_citation_for_an_organization() -> None:
     """An organization is cited in its own sourcing, not the Jurisdiction's."""
     council_id = organization_id(SEATTLE, "Seattle City Council")
-    with pytest.raises(ValidationError, match="its own sourcing"):
-        Jurisdiction.model_validate(
-            _data(
-                organizations=[
-                    {"created_at": ACCURATE_ASOF, "name": "Seattle City Council"}
-                ],
-                sourcing=_cited(f"organizations.{council_id}"),
-            )
-        )
+    with pytest.raises(ValidationError, match="organizations"):
+        Jurisdiction.model_validate(_data(sourcing=_cited(f"organizations.{council_id}")))
 
 
 def test_jurisdiction_rejects_a_citation_for_a_missing_identifier() -> None:
@@ -120,6 +83,51 @@ def test_jurisdiction_rejects_a_citation_for_a_missing_identifier() -> None:
         Jurisdiction.model_validate(
             _data(sourcing=_cited("identifiers.census.gus_pid"))
         )
+
+
+def _gus_cited() -> dict:
+    sourcing = Sourcing()
+    source = Source(
+        slug="census_gus",
+        source_name="Government Units Survey",
+        source_type=SourceType.SCRAPED,
+        license="public-domain",
+        source_url="https://www.census.gov/",
+    )
+    sourcing.add("identifiers.census.gus_pid", source)
+    sourcing.add("identifiers.census.gus_unit_type", source)
+    return sourcing.model_dump(mode="json")
+
+
+def test_a_jurisdiction_with_a_gus_pid_requires_its_gus_unit_type() -> None:
+    with pytest.raises(ValidationError, match="census gus_unit_type"):
+        Jurisdiction.model_validate(
+            _data(
+                identifiers=[{"authority": "census", "id_type": "gus_pid", "value": "184255"}],
+                sourcing=_cited("identifiers.census.gus_pid"),
+            )
+        )
+
+
+def test_a_jurisdiction_with_a_gus_pid_and_unit_type_is_valid() -> None:
+    jurisdiction = Jurisdiction.model_validate(
+        _data(
+            identifiers=[
+                {"authority": "census", "id_type": "gus_pid", "value": "184255"},
+                {"authority": "census", "id_type": "gus_unit_type", "value": "2"},
+            ],
+            sourcing=_gus_cited(),
+        )
+    )
+    assert jurisdiction.identifiers.get("gus_unit_type", "census").value == "2"
+
+
+def test_a_jurisdiction_without_a_gus_pid_needs_no_unit_type() -> None:
+    """A DC Advisory Neighborhood Commission has no Government Units Survey row."""
+    jurisdiction = Jurisdiction.model_validate(
+        _data(ocdid="ocd-jurisdiction/country:us/district:dc/anc:1a/government")
+    )
+    assert jurisdiction.identifiers is None
 
 
 def test_jurisdiction_rejects_sourcing_paths_it_does_not_have() -> None:
@@ -137,21 +145,6 @@ def test_pipeline_jurisdiction_requires_fields_the_schema_leaves_optional(field)
     del data[field]
     with pytest.raises(ValidationError, match=field):
         Jurisdiction.model_validate(data)
-
-
-def test_an_organization_parent_must_belong_to_the_jurisdiction() -> None:
-    with pytest.raises(ValidationError, match="parent_id"):
-        Jurisdiction.model_validate(
-            _data(
-                organizations=[
-                    {
-                        "created_at": ACCURATE_ASOF,
-                        "name": "Finance Committee",
-                        "parent_id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
-                    }
-                ]
-            )
-        )
 
 
 def test_a_stale_id_is_kept_and_recorded_as_an_issue() -> None:
@@ -172,26 +165,3 @@ def test_a_recorded_mismatch_is_not_recorded_twice() -> None:
     )
     reloaded = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
     assert len(reloaded.reviews) == 1
-
-
-def test_a_stale_post_id_is_recorded_on_its_organization() -> None:
-    jurisdiction = Jurisdiction.model_validate(
-        _data(
-            organizations=[
-                {
-                    "created_at": ACCURATE_ASOF,
-                    "name": "Seattle City Council",
-                    "posts": [
-                        {
-                            "id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
-                            "label": "Position 8",
-                            "classification": "at_large",
-                        }
-                    ],
-                }
-            ]
-        )
-    )
-    [council] = jurisdiction.organizations
-    [review] = council.reviews
-    assert review.field == "posts.0.id"

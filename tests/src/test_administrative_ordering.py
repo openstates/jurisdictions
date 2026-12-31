@@ -31,19 +31,28 @@ def _shuffled(items: list) -> list:
     return list(reversed(items[1::2])) + items[::2]
 
 
+BODIES: dict[str, list[Organization]] = {}
+
+
+def _belonging_to(ocdid: str, organizations: list[Organization]) -> list[Organization]:
+    """``organizations`` naming the Jurisdiction ``ocdid``, with their ids derived."""
+    return [
+        Organization.model_validate({**o.model_dump(), "jurisdiction_id": ocdid})
+        for o in organizations
+    ]
+
+
 def _jurisdiction(
     ocdid: str, name: str, levels: list[str], organizations: list[Organization] | None = None
 ) -> Jurisdiction:
-    return Jurisdiction(
-        ocdid=ocdid,
-        name=name,
-        administrative_levels=levels,
-        organizations=organizations or [],
-    )
+    """A Jurisdiction; its ``organizations``, when given, are kept in ``BODIES`` under its OCD ID."""
+    if organizations is not None:
+        BODIES[ocdid] = _belonging_to(ocdid, organizations)
+    return Jurisdiction(ocdid=ocdid, name=name, administrative_levels=levels)
 
 
 def _organization(jurisdiction: Jurisdiction, name: str) -> Organization:
-    return next(o for o in jurisdiction.organizations if o.name == name)
+    return next(o for o in BODIES[jurisdiction.ocdid] if o.name == name)
 
 
 def _post(jurisdiction: Jurisdiction, organization: str, label: str) -> Post:
@@ -198,6 +207,7 @@ SEATTLE = _jurisdiction(
     ],
 )
 GOVERNMENTS = [US, WA, SOUND_TRANSIT, KING, SCHOOLS, SEATTLE]
+ORGANIZATIONS = [o for j in GOVERNMENTS for o in BODIES.get(j.ocdid, [])]
 
 
 # --- Division ---
@@ -405,11 +415,16 @@ def test_seats_over_a_seattle_address_sort_from_federal_to_city():
         (SEATTLE, "Seattle City Council", "District 2"),
         (SEATTLE, "Seattle City Council", "District 10"),
     ]
-    seats = [(j, _post(j, organization, label)) for j, organization, label in expected]
+    seats = [
+        (j, _organization(j, organization), _post(j, organization, label))
+        for j, organization, label in expected
+    ]
 
-    ordered = sorted(_shuffled(seats), key=lambda seat: post_sort_key(seat[1], seat[0]))
+    ordered = sorted(
+        _shuffled(seats), key=lambda seat: post_sort_key(seat[2], seat[1], seat[0])
+    )
 
-    assert [post.id for _, post in ordered] == [post.id for _, post in seats]
+    assert [post.id for *_, post in ordered] == [post.id for *_, post in seats]
 
 
 def test_a_head_of_government_sorts_first_within_its_body():
@@ -428,10 +443,11 @@ def test_a_head_of_government_sorts_first_within_its_body():
             )
         ],
     )
+    body = _organization(council, "Tacoma City Council")
     member = _post(council, "Tacoma City Council", "District 1")
     mayor = _post(council, "Tacoma City Council", "Mayor")
 
-    assert post_sort_key(mayor, council) < post_sort_key(member, council)
+    assert post_sort_key(mayor, body, council) < post_sort_key(member, body, council)
 
 
 def test_a_seat_without_a_classification_or_division_sorts_as_at_large():
@@ -449,15 +465,23 @@ def test_a_seat_without_a_classification_or_division_sorts_as_at_large():
             )
         ],
     )
+    body = _organization(city, "Tacoma City Council")
     district = _post(city, "Tacoma City Council", "A District")
     at_large = _post(city, "Tacoma City Council", "Z Position")
 
-    assert post_sort_key(at_large, city) < post_sort_key(district, city)
+    assert post_sort_key(at_large, body, city) < post_sort_key(district, body, city)
 
 
 def test_a_post_outside_the_jurisdiction_is_rejected():
-    with pytest.raises(ValueError, match="not held by any organization of"):
-        post_sort_key(_post(SEATTLE, "Office of the Mayor", "Mayor"), WA)
+    mayor = _post(SEATTLE, "Office of the Mayor", "Mayor")
+    with pytest.raises(ValueError, match="not an organization of"):
+        post_sort_key(mayor, _organization(SEATTLE, "Office of the Mayor"), WA)
+
+
+def test_a_post_of_another_organization_is_rejected():
+    mayor = _post(SEATTLE, "Office of the Mayor", "Mayor")
+    with pytest.raises(ValueError, match="not held by"):
+        post_sort_key(mayor, _organization(SEATTLE, "Seattle City Council"), SEATTLE)
 
 
 # --- Person ---
@@ -478,7 +502,7 @@ def _held(person: Person, post: Post, valid_from: str = "2024-01-01", valid_to: 
 
 
 def test_people_sort_by_the_seats_they_hold():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     senator = _person("Patty Murray", "Murray, Patty")
     governor = _person("Bob Ferguson", "Ferguson, Bob")
     mayor = _person("Katie Wilson", "Wilson, Katie")
@@ -494,7 +518,7 @@ def test_people_sort_by_the_seats_they_hold():
 
 
 def test_a_person_with_two_seats_sorts_by_the_higher_one():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     both = _person("Ana Both", "Both, Ana")
     county = _person("Cy County", "County, Cy")
     memberships = [
@@ -509,7 +533,7 @@ def test_a_person_with_two_seats_sorts_by_the_higher_one():
 
 
 def test_people_sharing_one_seat_sort_by_sort_name():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     seat = _post(SEATTLE, "Seattle City Council", "Position 8 (At-Large)")
     zed = _person("Ann Zed", "Zed, Ann")
     able = _person("Bo Able", "Able, Bo")
@@ -521,7 +545,7 @@ def test_people_sharing_one_seat_sort_by_sort_name():
 
 
 def test_a_person_without_a_sort_name_sorts_by_name():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     seat = _post(SEATTLE, "Seattle City Council", "Position 8 (At-Large)")
     zed = _person("Zed Ann")
     able = _person("Able Bo")
@@ -531,7 +555,7 @@ def test_a_person_without_a_sort_name_sorts_by_name():
 
 
 def test_only_seats_held_on_the_date_count():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     former = _person("Fay Former", "Former, Fay")
     future = _person("Fred Future", "Future, Fred")
     mayor = _person("Katie Wilson", "Wilson, Katie")
@@ -547,7 +571,7 @@ def test_only_seats_held_on_the_date_count():
 
 
 def test_a_person_holding_no_seat_sorts_after_every_office_holder():
-    keys = post_sort_keys(GOVERNMENTS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
     nobody = _person("Aaron Aardvark", "Aardvark, Aaron")
     member = _person("Zoe Zed", "Zed, Zoe")
     memberships = [_held(member, _post(SEATTLE, "Seattle City Council", "District 10"))]
@@ -556,15 +580,16 @@ def test_a_person_holding_no_seat_sorts_after_every_office_holder():
 
 
 def test_post_sort_keys_index_every_post_by_id():
-    keys = post_sort_keys([SEATTLE])
+    keys = post_sort_keys([SEATTLE], ORGANIZATIONS)
     mayor = _post(SEATTLE, "Office of the Mayor", "Mayor")
+    office = _organization(SEATTLE, "Office of the Mayor")
 
     assert isinstance(next(iter(keys)), UUID)
-    assert keys[mayor.id] == post_sort_key(mayor, SEATTLE)
-    assert len(keys) == sum(len(o.posts) for o in SEATTLE.organizations)
+    assert keys[mayor.id] == post_sort_key(mayor, office, SEATTLE)
+    assert len(keys) == sum(len(o.posts) for o in BODIES[SEATTLE.ocdid])
 
 
-# --- Stored order: a Jurisdiction's organizations and their posts ---
+# --- Stored order: a Jurisdiction's Organizations and their posts ---
 
 
 def _unordered_city_bodies() -> list[Organization]:
@@ -621,18 +646,12 @@ def test_putting_organizations_in_display_order_leaves_the_given_ones_unchanged(
     assert bodies[1].posts[0].label == "District 10"
 
 
-def test_a_jurisdiction_keeps_the_display_order_it_is_given():
-    city = _jurisdiction(
-        "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-        "Seattle City Government",
-        ["locality"],
-        in_display_order(_unordered_city_bodies()),
-    )
+def test_organizations_in_display_order_sort_in_display_order():
+    city = SEATTLE
+    bodies = _belonging_to(city.ocdid, in_display_order(_unordered_city_bodies()))
 
-    organization_keys = [organization_sort_key(o, city) for o in city.organizations]
-    post_keys = [
-        [post_sort_key(p, city) for p in o.posts] for o in city.organizations
-    ]
+    organization_keys = [organization_sort_key(o, city) for o in bodies]
+    post_keys = [[post_sort_key(p, o, city) for p in o.posts] for o in bodies]
 
     assert organization_keys == sorted(organization_keys)
     assert all(keys == sorted(keys) for keys in post_keys)

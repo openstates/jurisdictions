@@ -172,7 +172,7 @@ class Organization(Record, RelationshipHolder):
     )
     jurisdiction_id: JurisdictionRef | None = Field(
         default=None,
-        description="The Jurisdiction this organization belongs to: its OCD ID, or its id when it has no OCD ID. Set by the owning Jurisdiction when omitted.",
+        description="The Jurisdiction this organization belongs to: its OCD ID, or its id when it has no OCD ID. None for a body outside any government, such as a party.",
     )
     parent_id: UUID | None = Field(
         default=None,
@@ -239,11 +239,7 @@ class Organization(Record, RelationshipHolder):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Organization":
-        """Derive or check the id when the jurisdiction is known, then link the parts.
-
-        An organization nested in a Jurisdiction gets its jurisdiction_id, and
-        so its id, from the Jurisdiction.
-        """
+        """Derive or check the id when the jurisdiction is known, then link the parts."""
         if self.jurisdiction_id is not None:
             self._settle_id(
                 organization_id(self.jurisdiction_id, self.name, self.parent_id)

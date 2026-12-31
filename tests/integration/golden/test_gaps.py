@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from tests.integration.golden.gaps import (
     GAPS,
     GoldenGap,
+    fills,
     gaps_for,
     present_in,
     record_gap,
@@ -83,6 +84,23 @@ def test_present_in_reports_whether_the_field_has_data() -> None:
     assert not present_in(RECORD, _gap("identifiers.census.countyfp"))
     assert present_in(RECORD, _gap("relationships"))
     assert not present_in({**RECORD, "relationships": []}, _gap("relationships"))
+
+
+@pytest.mark.integration
+@pytest.mark.golden
+def test_a_gap_is_filled_only_by_the_golden_value() -> None:
+    other_name = {**RECORD, "display_name": "Sausalito Marin City School Dist"}
+    golden = {**RECORD, "display_name": "Sausalito Marin City School District"}
+    other_code = {
+        **RECORD,
+        "identifiers": [{"authority": "cde", "id_type": "cds_code", "value": "1"}],
+    }
+
+    assert not fills(golden, other_name, _gap("display_name"))
+    assert fills(golden, golden, _gap("display_name"))
+    assert not fills(golden, RECORD, _gap("display_name"))
+    assert fills(RECORD, RECORD, _gap("identifiers.cde.cds_code"))
+    assert not fills(RECORD, other_code, _gap("identifiers.cde.cds_code"))
 
 
 @pytest.mark.integration

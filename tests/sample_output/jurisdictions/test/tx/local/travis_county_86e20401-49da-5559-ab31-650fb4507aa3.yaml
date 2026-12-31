@@ -11,9 +11,9 @@ url: https://www.traviscountytx.gov/
 classification: government
 feature_flags:
 - identifiers
+- metadata
 - sourcing
 - url
-organizations: []
 governing_charter: null
 relationships: []
 valid_from: null
@@ -26,9 +26,13 @@ identifiers:
 - authority: census
   id_type: gus_pid
   value: '191593'
+- authority: census
+  id_type: gus_unit_type
+  value: '1'
 sourcing:
   sources:
-    u_s_census_bureau_government_units_survey_2026:
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
       source_name: U.S. Census Bureau
       source_type: programmatically_generated
       source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
@@ -40,7 +44,8 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    census_tiger_line_tiger_line_shapefiles_county_attribute_table_excerpt_of_tl_2025_us_county_2025:
+    census_tiger_county_2025:
+      slug: census_tiger_county_2025
       source_name: Census TIGER/Line
       source_type: programmatically_generated
       source_url: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
@@ -52,7 +57,8 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
-    www_traviscountytx_gov:
+    traviscountytx_gov:
+      slug: traviscountytx_gov
       source_name: www.traviscountytx.gov
       source_type: programmatically_generated
       source_url: https://www.traviscountytx.gov/
@@ -61,23 +67,61 @@ sourcing:
       dataset: null
       release: null
       publication_date: null
-      retrieval_date: '2026-12-27T06:09:52Z'
+      retrieval_date: '2026-12-27T17:30:01Z'
+      license: unknown
+      license_url: null
+      credit: null
+    travis_county_commissioners_court:
+      slug: travis_county_commissioners_court
+      source_name: Travis County Commissioners Court
+      source_type: human_researched
+      source_url: https://www.traviscountytx.gov/commissioners-court
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    travis_county_commissioners_court_meetings:
+      slug: travis_county_commissioners_court_meetings
+      source_name: Travis County Clerk Commissioners Court
+      source_type: human_researched
+      source_url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
       license: unknown
       license_url: null
       credit: null
   fields:
     administrative_levels:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_general_purpose
     classification:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_general_purpose
     identifiers.census.gus_pid:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_general_purpose
     name:
-    - census_tiger_line_tiger_line_shapefiles_county_attribute_table_excerpt_of_tl_2025_us_county_2025
+    - census_tiger_county_2025
     other_names:
-    - u_s_census_bureau_government_units_survey_2026
+    - census_gus_2026_general_purpose
     url:
-    - u_s_census_bureau_government_units_survey_2026
-    - www_traviscountytx_gov
+    - census_gus_2026_general_purpose
+    - traviscountytx_gov
+    metadata.urls:
+    - travis_county_commissioners_court
+    - travis_county_commissioners_court_meetings
 reviews: []
-metadata: null
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://www.traviscountytx.gov/commissioners-court
+  - url_type: meetings
+    description: null
+    url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/

@@ -56,6 +56,18 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   - Incorporated places, census-designated places, consolidated cities,
     county subdivisions, and school districts: the TIGER/Line name (`NAME`),
     such as "Sausalito" rather than Open Civic Data's "Sausalito city".
+  - A school district whose NCES Common Core of Data directory name
+    (`LEA_NAME`, found by its NCES `LEAID`) differs from its TIGER/Line
+    name, once the directory's abbreviations (`ISD`, `CISD`, `USD`, `SD`,
+    `DIST`) are spelled out: the name listed for it in
+    `config/division_names.yaml` that begins with the directory name, cited
+    to the directory and to that name's source. NCES lists district 0636000
+    as "Sausalito Marin City" and TIGER/Line as "Sausalito Elementary School
+    District"; the district's site gives the full name, "Sausalito Marin City
+    School District". "AUSTIN ISD" spells out to TIGER/Line's "Austin
+    Independent School District", so that name stays. A district without
+    such a listed name keeps its TIGER/Line name, and the difference is
+    logged as `school district name has no full form`.
   - Other divisions: the Open Civic Data name when OCD has one, otherwise
     the TIGER/Line name. Notes in parentheses in OCD names, such as
     "(effective Jan 2015)", are removed.
@@ -64,10 +76,9 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   "Tacoma") or a government's own label ("SMD 1A01"). The TIGER/Line names
   come first, cited to TIGER/Line, then each name listed for the Division in
   `config/division_names.yaml`: a name a person found on a government's own
-  page, cited to that page. The Sausalito school district's `display_name`
-  is its TIGER/Line name "Sausalito Elementary School District", and the
-  name the district uses, "Sausalito Marin City School District", is listed
-  there.
+  page, cited to that page. A name that became `display_name` is not
+  repeated: the Sausalito school district lists only its TIGER/Line name,
+  "Sausalito Elementary School District".
 - **`valid_from`**: the date the division came into existence, such as an
   incorporation date, a charter or charter-amendment date, or the date a
   district plan was adopted.
@@ -163,7 +174,10 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
      reviewed, cited only to that entry's source (the page itself, with the
      date it was read). Sausalito's listing address
      `http://www.ci.sausalito.ca.us/` serves a stock IIS page, so the file
-     lists `https://www.sausalito.gov/`.
+     lists `https://www.sausalito.gov/`. An entry only corrects the
+     Government Units Survey: one whose address the survey already lists
+     (same host and path) is skipped and logged as `jurisdiction website
+     redundant`.
   2. For a state government and the District of Columbia government, the
      USA.gov state government directory, cited to the state's USA.gov page
      (`https://www.usa.gov/states/texas` for `https://www.texas.gov/`). An

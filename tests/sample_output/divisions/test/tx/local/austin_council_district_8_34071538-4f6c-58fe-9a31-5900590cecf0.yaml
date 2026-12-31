@@ -5,14 +5,14 @@ display_name: Austin Council District 8
 other_names: []
 classification: council_district
 geometries: []
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
+relationships: []
 valid_from: null
 valid_to: null
 accurate_asof: '2025-10-27T01:29:51Z'
 created_at: '2025-10-27T01:29:51Z'
 updated_at: '2025-10-27T01:29:51Z'
 deleted_at: null
-jurisdiction_id: ocd-jurisdiction/country:us/state:tx/place:austin/government
-relationships: []
 identifiers:
 - authority: city_of_austin
   id_type: council_district
@@ -50,6 +50,7 @@ identifiers:
 sourcing:
   sources:
     city_of_austin_arcgis_hub:
+      slug: city_of_austin_arcgis_hub
       source_name: City of Austin ArcGIS Hub
       source_type: human_researched
       source_url: https://services.arcgis.com/0L95CJ0VTaxqcmED/ArcGIS/rest/services/
@@ -62,6 +63,7 @@ sourcing:
       license_url: null
       credit: null
     civicdata_tech:
+      slug: civicdata_tech
       source_name: civicdata.tech
       source_type: human_researched
       source_url: https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/edit?usp=drive_web&ouid=105992325138979778362

@@ -52,6 +52,7 @@ from src.governed_counties import verify_governed_counties
 from src.jurisdiction_websites import survey_website_failure
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
+from src.models.organization import Organization
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
@@ -308,13 +309,14 @@ class GovernmentBuild(BaseModel):
     county_quarantines: list[OCDIDQuarantineRecord] = []
 
     @property
-    def records(self) -> list[Division | Jurisdiction]:
-        """The records to write: Division, Jurisdiction, governed counties, districts."""
+    def records(self) -> list[Division | Jurisdiction | Organization]:
+        """The records to write: Division, Jurisdiction, its Organizations, governed counties, districts."""
         if self.canonical is None:
             return []
         return [
             self.canonical.division,
             self.canonical.jurisdiction,
+            *self.canonical.organizations,
             *self.canonical.counties,
             *self.districts,
         ]
@@ -655,8 +657,8 @@ def run_survey(
 ) -> SurveyRunSummary:
     """Run every survey record of ``states`` (postal codes; ``None`` for all).
 
-    Records are written under ``out``: ``divisions/`` and ``jurisdictions/``
-    by the deterministic renderer, ``quarantine/`` and ``unresolved/`` as
+    Records are written under ``out``: ``divisions/``, ``jurisdictions/`` and
+    ``organizations/`` by the deterministic renderer, ``quarantine/`` and ``unresolved/`` as
     YAML, each in ``<state>/local/``. ``namespace``, when given, is inserted
     after the top directory. Each state is run against its own TIGER records
     and Government Units listing.

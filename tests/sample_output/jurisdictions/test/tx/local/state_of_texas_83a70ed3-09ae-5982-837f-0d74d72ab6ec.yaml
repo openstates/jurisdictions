@@ -10,210 +10,8 @@ url: https://www.texas.gov/
 classification: government
 feature_flags:
 - identifiers
-- organizations
 - sourcing
-organizations:
-- id: 4f460e6b-c707-5167-ace8-7e49bd5d49ac
-  jurisdiction_id: ocd-jurisdiction/country:us/state:tx/government
-  parent_id: null
-  name: Texas Legislature
-  classification: legislature
-  other_names: []
-  description: null
-  image: null
-  term_rules: null
-  url: null
-  contact_details: []
-  posts: []
-  total_seats: 181
-  number_of_employees: null
-  legislative_sessions: []
-  relationships: []
-  valid_from: null
-  valid_to: null
-  accurate_asof: '2026-12-27T00:00:00Z'
-  created_at: '2026-12-27T00:00:00Z'
-  updated_at: '2026-12-27T00:00:00Z'
-  deleted_at: null
-  identifiers:
-  - authority: openstates
-    id_type: organization
-    value: ocd-organization/8ab77a54-0646-413c-a63a-dc85154282b7
-  sourcing:
-    sources:
-      open_states_openstates_metadata_2026_12_22:
-        source_name: Open States
-        source_type: programmatically_generated
-        source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
-        source_description: null
-        dataset: openstates-metadata
-        release: 2026.12.22
-        publication_date: null
-        retrieval_date: '2026-12-27T00:00:00Z'
-        license: MIT
-        license_url: https://opensource.org/license/mit
-        credit: null
-    fields:
-      name:
-      - open_states_openstates_metadata_2026_12_22
-      classification:
-      - open_states_openstates_metadata_2026_12_22
-      jurisdiction_id:
-      - open_states_openstates_metadata_2026_12_22
-      total_seats:
-      - open_states_openstates_metadata_2026_12_22
-      identifiers.openstates.organization:
-      - open_states_openstates_metadata_2026_12_22
-  reviews: []
-  metadata: null
-- id: 03cfbf71-3506-5f7b-b0a1-6fa39a6e7444
-  jurisdiction_id: ocd-jurisdiction/country:us/state:tx/government
-  parent_id: 4f460e6b-c707-5167-ace8-7e49bd5d49ac
-  name: Senate
-  classification: upper
-  other_names: []
-  description: null
-  image: null
-  term_rules: null
-  url: null
-  contact_details: []
-  posts:
-  - id: 734922ff-23f8-5bd5-b3d1-dad2a28ab464
-    organization_id: 03cfbf71-3506-5f7b-b0a1-6fa39a6e7444
-    label: '14'
-    other_labels: []
-    role: Senator
-    classification: district
-    division_id: ocd-division/country:us/state:tx/sldu:14
-    contact_details: []
-    links: []
-    is_partisan: null
-    selection: null
-    maximum_memberships: 1
-    term: null
-    concurrent: false
-    identifiers: null
-    valid_from: null
-    valid_to: null
-  total_seats: 31
-  number_of_employees: null
-  legislative_sessions: []
-  relationships: []
-  valid_from: null
-  valid_to: null
-  accurate_asof: '2026-12-27T00:00:00Z'
-  created_at: '2026-12-27T00:00:00Z'
-  updated_at: '2026-12-27T00:00:00Z'
-  deleted_at: null
-  identifiers:
-  - authority: openstates
-    id_type: organization
-    value: ocd-organization/cabf1716-c572-406a-bfdd-1917c11ac629
-  sourcing:
-    sources:
-      open_states_openstates_metadata_2026_12_22:
-        source_name: Open States
-        source_type: programmatically_generated
-        source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
-        source_description: null
-        dataset: openstates-metadata
-        release: 2026.12.22
-        publication_date: null
-        retrieval_date: '2026-12-27T00:00:00Z'
-        license: MIT
-        license_url: https://opensource.org/license/mit
-        credit: null
-    fields:
-      name:
-      - open_states_openstates_metadata_2026_12_22
-      classification:
-      - open_states_openstates_metadata_2026_12_22
-      jurisdiction_id:
-      - open_states_openstates_metadata_2026_12_22
-      parent_id:
-      - open_states_openstates_metadata_2026_12_22
-      total_seats:
-      - open_states_openstates_metadata_2026_12_22
-      identifiers.openstates.organization:
-      - open_states_openstates_metadata_2026_12_22
-      posts.734922ff-23f8-5bd5-b3d1-dad2a28ab464:
-      - open_states_openstates_metadata_2026_12_22
-  reviews: []
-  metadata: null
-- id: 7204a297-468e-556d-8a67-dbf70f0a2e95
-  jurisdiction_id: ocd-jurisdiction/country:us/state:tx/government
-  parent_id: 4f460e6b-c707-5167-ace8-7e49bd5d49ac
-  name: House
-  classification: lower
-  other_names: []
-  description: null
-  image: null
-  term_rules: null
-  url: null
-  contact_details: []
-  posts:
-  - id: 838ef418-58d9-5a70-85d5-7f63302d57c0
-    organization_id: 7204a297-468e-556d-8a67-dbf70f0a2e95
-    label: '49'
-    other_labels: []
-    role: Representative
-    classification: district
-    division_id: ocd-division/country:us/state:tx/sldl:49
-    contact_details: []
-    links: []
-    is_partisan: null
-    selection: null
-    maximum_memberships: 1
-    term: null
-    concurrent: false
-    identifiers: null
-    valid_from: null
-    valid_to: null
-  total_seats: 150
-  number_of_employees: null
-  legislative_sessions: []
-  relationships: []
-  valid_from: null
-  valid_to: null
-  accurate_asof: '2026-12-27T00:00:00Z'
-  created_at: '2026-12-27T00:00:00Z'
-  updated_at: '2026-12-27T00:00:00Z'
-  deleted_at: null
-  identifiers:
-  - authority: openstates
-    id_type: organization
-    value: ocd-organization/d6189dbb-417e-429e-ae4b-2ee6747eddc0
-  sourcing:
-    sources:
-      open_states_openstates_metadata_2026_12_22:
-        source_name: Open States
-        source_type: programmatically_generated
-        source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
-        source_description: null
-        dataset: openstates-metadata
-        release: 2026.12.22
-        publication_date: null
-        retrieval_date: '2026-12-27T00:00:00Z'
-        license: MIT
-        license_url: https://opensource.org/license/mit
-        credit: null
-    fields:
-      name:
-      - open_states_openstates_metadata_2026_12_22
-      classification:
-      - open_states_openstates_metadata_2026_12_22
-      jurisdiction_id:
-      - open_states_openstates_metadata_2026_12_22
-      parent_id:
-      - open_states_openstates_metadata_2026_12_22
-      total_seats:
-      - open_states_openstates_metadata_2026_12_22
-      identifiers.openstates.organization:
-      - open_states_openstates_metadata_2026_12_22
-      posts.838ef418-58d9-5a70-85d5-7f63302d57c0:
-      - open_states_openstates_metadata_2026_12_22
-  reviews: []
-  metadata: null
+- url
 governing_charter: null
 relationships: []
 valid_from: null
@@ -226,9 +24,13 @@ identifiers:
 - authority: census
   id_type: gus_pid
   value: '227541'
+- authority: census
+  id_type: gus_unit_type
+  value: '0'
 sourcing:
   sources:
-    u_s_census_bureau_government_units_survey_public_pension_sys_sheet_2026:
+    census_gus_2026_public_pension_system:
+      slug: census_gus_2026_public_pension_system
       source_name: U.S. Census Bureau
       source_type: programmatically_generated
       source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
@@ -241,6 +43,7 @@ sourcing:
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
     texas_gov:
+      slug: texas_gov
       source_name: Texas.gov
       source_type: human_researched
       source_url: https://www.texas.gov/
@@ -252,16 +55,32 @@ sourcing:
       license: unknown
       license_url: null
       credit: null
+    usagov_state_directory:
+      slug: usagov_state_directory
+      source_name: USA.gov
+      source_type: programmatically_generated
+      source_url: https://www.usa.gov/states/texas
+      source_description: USA.gov lists https://www.texas.gov/ as the state government
+        website of Texas.
+      dataset: 'State government websites (excerpt: District of Columbia and Texas)'
+      release: current
+      publication_date: null
+      retrieval_date: '2026-12-27T17:16:04Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
   fields:
     administrative_levels:
-    - u_s_census_bureau_government_units_survey_public_pension_sys_sheet_2026
+    - census_gus_2026_public_pension_system
+    classification:
+    - census_gus_2026_public_pension_system
+    identifiers.census.gus_pid:
+    - census_gus_2026_public_pension_system
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_public_pension_system
     name:
     - texas_gov
-    classification:
-    - u_s_census_bureau_government_units_survey_public_pension_sys_sheet_2026
-    identifiers.census.gus_pid:
-    - u_s_census_bureau_government_units_survey_public_pension_sys_sheet_2026
     url:
-    - texas_gov
+    - usagov_state_directory
 reviews: []
 metadata: null

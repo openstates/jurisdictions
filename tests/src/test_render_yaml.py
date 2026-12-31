@@ -7,6 +7,7 @@ import src.render_yaml as renderer
 from civic_schemas.jurisdiction import ClassificationEnum
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
+from src.models.organization import Organization
 from src.render_yaml import (
     record_relative_path,
     render_yaml,
@@ -71,6 +72,18 @@ def test_record_relative_path_supports_controlled_golden_namespace() -> None:
 
     assert record_relative_path(jurisdiction, namespace="test") == Path(
         f"jurisdictions/test/ca/local/city_of_sausalito_{jurisdiction.id}.yaml"
+    )
+
+
+def test_an_organization_is_filed_under_its_jurisdictions_state() -> None:
+    council = Organization(
+        created_at=ACCURATE_ASOF,
+        jurisdiction_id="ocd-jurisdiction/country:us/state:ca/place:sausalito/government",
+        name="Sausalito City Council",
+    )
+
+    assert record_relative_path(council, namespace="test") == Path(
+        f"organizations/test/ca/local/sausalito_city_council_{council.id}.yaml"
     )
 
 

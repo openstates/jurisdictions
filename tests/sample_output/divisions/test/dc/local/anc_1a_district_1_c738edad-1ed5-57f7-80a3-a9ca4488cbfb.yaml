@@ -5,22 +5,22 @@ display_name: ANC 1A District 1
 other_names: []
 classification: council_district
 geometries:
-- valid_from: '2023-01-01T00:00:00Z'
-  valid_to: null
-  boundary:
+- boundary:
     centroid: null
     extent: null
   land_area_m2: null
   water_area_m2: null
   url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/54/query?where=ANC_ID=%271A%27&outFields=*&f=geojson
+  valid_from: '2023-01-01T00:00:00Z'
+  valid_to: null
+jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+relationships: []
 valid_from: '2023-01-01T00:00:00Z'
 valid_to: null
 accurate_asof: '2025-10-27T01:29:51Z'
 created_at: '2025-10-27T01:29:51Z'
 updated_at: '2025-10-27T01:29:51Z'
 deleted_at: null
-jurisdiction_id: ocd-jurisdiction/country:us/district:dc/anc:1a/government
-relationships: []
 identifiers:
 - authority: census
   id_type: namelsad
@@ -31,27 +31,13 @@ identifiers:
 - authority: census
   id_type: countyfp
   value: '001'
-- authority: census
-  id_type: geoid
-  value: '11001'
 - authority: dcgis
   id_type: anc_id
   value: 1A
 sourcing:
   sources:
-    dcgis_advisory_neighborhood_commission_2023_2023:
-      source_name: DCGIS
-      source_type: human_researched
-      source_url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA
-      source_description: null
-      dataset: Advisory Neighborhood Commission - 2023
-      release: '2023'
-      publication_date: '2022-12-21T00:00:00Z'
-      retrieval_date: '2025-10-27T01:29:51Z'
-      license: CC-BY-4.0
-      license_url: https://creativecommons.org/licenses/by/4.0/
-      credit: 'Data: Open Data DC, CC BY 4.0'
-    dcgis_advisory_neighborhood_commission_2023_2023_2:
+    dcgis_advisory_neighborhood_commission_2023:
+      slug: dcgis_advisory_neighborhood_commission_2023
       source_name: DCGIS
       source_type: human_researched
       source_url: https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Administrative_Other_Boundaries_WebMercator/MapServer/54
@@ -65,17 +51,15 @@ sourcing:
       credit: 'Data: Open Data DC, CC BY 4.0'
   fields:
     geometries:
-    - dcgis_advisory_neighborhood_commission_2023_2023
+    - dcgis_advisory_neighborhood_commission_2023
     identifiers.census.namelsad:
-    - dcgis_advisory_neighborhood_commission_2023_2023_2
+    - dcgis_advisory_neighborhood_commission_2023
     identifiers.census.statefp:
-    - dcgis_advisory_neighborhood_commission_2023_2023_2
+    - dcgis_advisory_neighborhood_commission_2023
     identifiers.census.countyfp:
-    - dcgis_advisory_neighborhood_commission_2023_2023_2
-    identifiers.census.geoid:
-    - dcgis_advisory_neighborhood_commission_2023_2023_2
+    - dcgis_advisory_neighborhood_commission_2023
     identifiers.dcgis.anc_id:
-    - dcgis_advisory_neighborhood_commission_2023_2023
+    - dcgis_advisory_neighborhood_commission_2023
 reviews: []
 metadata:
   population: null

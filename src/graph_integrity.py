@@ -40,6 +40,7 @@ class IssueKind(str, Enum):
     POST_DIVISION_NOT_GOVERNED = "post_division_not_governed"
     MISSING_PERSON = "missing_person"
     MISSING_ORGANIZATION = "missing_organization"
+    MISSING_PARENT_ORGANIZATION = "missing_parent_organization"
     MISSING_POST = "missing_post"
     POST_NOT_IN_ORGANIZATION = "post_not_in_organization"
     UNREACHABLE_RECORD = "unreachable_record"
@@ -124,8 +125,8 @@ def check_integrity(
 ) -> list[IntegrityIssue]:
     """Return every cross-record issue in the corpus; empty when it is consistent.
 
-    ``organizations`` adds bodies that live outside a Jurisdiction, such as
-    parties. ``persons``, ``memberships``, and ``records`` (elections,
+    ``organizations`` are the bodies of the Jurisdictions, and bodies outside
+    any government, such as parties. ``persons``, ``memberships``, and ``records`` (elections,
     contests, candidacies, events, motions, votes, speeches) are populated by
     applications, not the pipeline, and are checked only when given. Every
     record must be reachable from a Division or Jurisdiction by following
@@ -211,28 +212,51 @@ def check_integrity(
                     reference=expected_level.civic_name,
                 )
             )
-        for organization in jurisdiction.organizations or []:
-            for post in organization.posts or []:
-                if post.division_id is None:
-                    continue
-                if post.division_id not in division_ids:
-                    issues.append(
-                        IntegrityIssue(
-                            kind=IssueKind.MISSING_POST_DIVISION,
-                            record_id=jurisdiction.ocdid,
-                            reference=post.division_id,
-                        )
+
+    organization_ids = {organization.id for organization in organizations}
+    for organization in organizations:
+        record_id = str(organization.id)
+        owner = organization.jurisdiction_id
+        if owner is not None and str(owner) not in jurisdiction_ids:
+            issues.append(
+                IntegrityIssue(
+                    kind=IssueKind.MISSING_JURISDICTION,
+                    record_id=record_id,
+                    reference=str(owner),
+                )
+            )
+        if (
+            organization.parent_id is not None
+            and organization.parent_id not in organization_ids
+        ):
+            issues.append(
+                IntegrityIssue(
+                    kind=IssueKind.MISSING_PARENT_ORGANIZATION,
+                    record_id=record_id,
+                    reference=str(organization.parent_id),
+                )
+            )
+        for post in organization.posts or []:
+            if post.division_id is None:
+                continue
+            if post.division_id not in division_ids:
+                issues.append(
+                    IntegrityIssue(
+                        kind=IssueKind.MISSING_POST_DIVISION,
+                        record_id=record_id,
+                        reference=post.division_id,
                     )
-                if not jurisdiction_governs_division(
-                    jurisdiction.ocdid, post.division_id
-                ):
-                    issues.append(
-                        IntegrityIssue(
-                            kind=IssueKind.POST_DIVISION_NOT_GOVERNED,
-                            record_id=jurisdiction.ocdid,
-                            reference=post.division_id,
-                        )
+                )
+            if owner is not None and not jurisdiction_governs_division(
+                str(owner), post.division_id
+            ):
+                issues.append(
+                    IntegrityIssue(
+                        kind=IssueKind.POST_DIVISION_NOT_GOVERNED,
+                        record_id=record_id,
+                        reference=post.division_id,
                     )
+                )
 
     issues += _check_memberships(jurisdictions, organizations, persons, memberships)
     issues += _check_relationships(jurisdictions, organizations, persons, records)
@@ -298,7 +322,7 @@ def _references(model: BaseModel) -> set[str]:
 
 
 def _nested_records(model: BaseModel) -> list[BaseModel]:
-    """Records stored inside another record, e.g. a Jurisdiction's organizations."""
+    """Records stored inside another record, e.g. an Organization's posts."""
     nested = []
     for name in type(model).model_fields:
         value = getattr(model, name)
@@ -378,10 +402,7 @@ def _check_memberships(
     persons: list[Person],
     memberships: list[Membership],
 ) -> list[IntegrityIssue]:
-    all_organizations = [
-        *(org for j in jurisdictions for org in j.organizations or []),
-        *organizations,
-    ]
+    all_organizations = organizations
     organization_ids = {org.id for org in all_organizations}
     post_organization = {
         post.id: org.id for org in all_organizations for post in org.posts or []
@@ -425,10 +446,7 @@ def _check_relationships(
     A target is found by its model and id; an id that belongs to a record of
     another model is missing.
     """
-    all_organizations = [
-        *(org for j in jurisdictions for org in j.organizations or []),
-        *organizations,
-    ]
+    all_organizations = organizations
     targets = (
         {(TargetModel.JURISDICTION, j.id) for j in jurisdictions}
         | {(TargetModel.ORGANIZATION, org.id) for org in all_organizations}
@@ -451,8 +469,14 @@ def _check_relationships(
     ]
 
 
-def load_corpus(root: Path | str) -> tuple[list[Division], list[Jurisdiction]]:
-    """Load every Division and Jurisdiction YAML under ``root/divisions`` and ``root/jurisdictions``."""
+def load_corpus(
+    root: Path | str,
+) -> tuple[list[Division], list[Jurisdiction], list[Organization]]:
+    """Load every Division, Jurisdiction and Organization YAML under ``root``.
+
+    They are read from ``root/divisions``, ``root/jurisdictions`` and
+    ``root/organizations``.
+    """
     root = Path(root)
     divisions = [
         Division.load_division(path)
@@ -462,4 +486,8 @@ def load_corpus(root: Path | str) -> tuple[list[Division], list[Jurisdiction]]:
         Jurisdiction.load_jurisdiction(path)
         for path in sorted((root / "jurisdictions").rglob("*.yaml"))
     ]
-    return divisions, jurisdictions
+    organizations = [
+        Organization.load_organization(path)
+        for path in sorted((root / "organizations").rglob("*.yaml"))
+    ]
+    return divisions, jurisdictions, organizations

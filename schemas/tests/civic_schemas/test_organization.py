@@ -245,24 +245,15 @@ def test_organization_sourcing_cites_its_own_fields() -> None:
     assert org.sourcing.fields["description"] == ["city_of_sausalito"]
 
 
-def _jurisdiction(organization: dict, sourcing: dict | None = None) -> Jurisdiction:
-    data = {
-        "ocdid": SAUSALITO,
-        "name": "City of Sausalito",
-        "classification": "government",
-        "accurate_asof": ACCURATE_ASOF,
-        "created_at": ACCURATE_ASOF,
-        "organizations": [organization],
-    }
-    if sourcing is not None:
-        data["sourcing"] = sourcing
-    return Jurisdiction.model_validate(data)
+def _sausalito(organization: dict) -> Organization:
+    """An Organization of the City of Sausalito."""
+    return Organization.model_validate({**organization, "jurisdiction_id": SAUSALITO})
 
 
 def test_organization_sourcing_cites_its_posts() -> None:
     council = organization_id(SAUSALITO, "Sausalito City Council")
     seat = post_id(council, "At-Large")
-    jurisdiction = _jurisdiction(
+    organization = _sausalito(
         {
             "created_at": CREATED_AT,
             "name": "Sausalito City Council",
@@ -273,7 +264,8 @@ def test_organization_sourcing_cites_its_posts() -> None:
             },
         }
     )
-    assert jurisdiction.organizations[0].sourcing.sources_for(f"posts.{seat}")
+    assert organization.posts[0].id == seat
+    assert organization.sourcing.sources_for(f"posts.{seat}")
 
 
 MAYOR = {
@@ -314,19 +306,18 @@ SESSION = {
 def test_legislative_sessions_belong_to_the_organization() -> None:
     from civic_schemas.organization import legislative_session_id
 
-    jurisdiction = _jurisdiction(
+    council = _sausalito(
         {
             "created_at": CREATED_AT,
             "name": "Sausalito City Council",
             "legislative_sessions": [SESSION],
         }
     )
-    council = jurisdiction.organizations[0]
     [session] = council.legislative_sessions
     assert session.organization_id == council.id
     assert session.id == legislative_session_id(council.id, "2025-2026")
-    restored = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
-    assert restored == jurisdiction
+    restored = Organization.model_validate(council.model_dump(mode="json"))
+    assert restored == council
 
 
 def test_standalone_organization_derives_session_ids() -> None:
@@ -386,7 +377,7 @@ def test_organization_sourcing_cites_its_sessions() -> None:
         "sources": {"city_of_sausalito": CITY_SITE},
         "fields": {f"legislative_sessions.{session}": ["city_of_sausalito"]},
     }
-    jurisdiction = _jurisdiction(
+    council_org = _sausalito(
         {
             "created_at": CREATED_AT,
             "name": "Sausalito City Council",
@@ -394,7 +385,7 @@ def test_organization_sourcing_cites_its_sessions() -> None:
             "sourcing": sourcing,
         }
     )
-    [council_org] = jurisdiction.organizations
+    assert council_org.legislative_sessions[0].id == session
     assert council_org.sourcing.sources_for(f"legislative_sessions.{session}")
 
 
@@ -406,17 +397,12 @@ DC_LAW = {
 }
 
 
-def _dc(*organizations: dict) -> Jurisdiction:
-    return Jurisdiction.model_validate(
-        {
-            "ocdid": DC_GOV,
-            "name": "District of Columbia",
-            "classification": "government",
-            "accurate_asof": ACCURATE_ASOF,
-            "created_at": ACCURATE_ASOF,
-            "organizations": list(organizations),
-        }
-    )
+def _dc(*organizations: dict) -> list[Organization]:
+    """Organizations of the District of Columbia government."""
+    return [
+        Organization.model_validate({**organization, "jurisdiction_id": DC_GOV})
+        for organization in organizations
+    ]
 
 
 def test_organization_relationships_point_at_a_peer() -> None:
@@ -425,7 +411,7 @@ def test_organization_relationships_point_at_a_peer() -> None:
     council = organization_id(DC_GOV, "Council of the District of Columbia")
     anc = organization_id(DC_GOV, "Advisory Neighborhood Commission 1A")
     link = relationship_id(anc, "legislative_authority", council)
-    jurisdiction = _dc(
+    organizations = _dc(
         {"created_at": CREATED_AT, "name": "Council of the District of Columbia"},
         {
             "created_at": CREATED_AT,
@@ -443,10 +429,11 @@ def test_organization_relationships_point_at_a_peer() -> None:
             },
         },
     )
-    [relationship] = jurisdiction.organizations[1].relationships
+    assert organizations[0].id == council
+    [relationship] = organizations[1].relationships
     assert relationship.id == link
-    restored = Jurisdiction.model_validate(jurisdiction.model_dump(mode="json"))
-    assert restored == jurisdiction
+    restored = Organization.model_validate(organizations[1].model_dump(mode="json"))
+    assert restored == organizations[1]
 
 
 def test_organization_cannot_relate_to_itself() -> None:

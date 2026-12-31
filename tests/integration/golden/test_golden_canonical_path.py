@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from src.render_yaml import render_yaml
 from tests.integration.golden.harness import (
-    DIVISIONS,
-    JURISDICTIONS,
+    RECORD_KINDS,
     compare_trees,
     render_canonical_golden_fixtures,
 )
@@ -29,12 +28,12 @@ def test_complete_canonical_path_renders_deterministically(tmp_path) -> None:
 
     assert set(first_models) == VERIFIED_CENSUS_IDS
     assert set(second_models) == VERIFIED_CENSUS_IDS
-    assert len(first_written) == len(second_written) == 12
+    assert len(first_written) == len(second_written) == 17
 
     assert compare_trees(
         first_root,
         second_root,
-        kinds=(DIVISIONS, JURISDICTIONS),
+        kinds=RECORD_KINDS,
     ) == []
 
     first_quarantine_yaml = {

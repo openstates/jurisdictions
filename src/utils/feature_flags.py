@@ -23,7 +23,6 @@ ELIGIBLE_FIELDS: tuple[str, ...] = (
     "url",
     "metadata",
     "sourcing",
-    "organizations",
     "governing_charter",
     "identifiers",
 )

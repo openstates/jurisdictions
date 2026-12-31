@@ -1,11 +1,14 @@
-"""Organizations and legislative sessions as this pipeline writes them.
+"""Organizations and legislative sessions as this pipeline writes them, and their YAML files.
 
 Unknown keys are rejected, and an Organization's sourcing may cite only the
 identifiers, posts, sessions, and relationships it has.
 """
 
+import logging
 from datetime import datetime
+from pathlib import Path
 
+import yaml
 from pydantic import ConfigDict, model_validator
 
 from civic_schemas import organization
@@ -30,6 +33,8 @@ from src.models.shared.relationship import Relationship
 from src.models.shared.review import Review
 from src.models.shared.source import Sourcing
 
+logger = logging.getLogger(__name__)
+
 
 class LegislativeSession(organization.LegislativeSession):
     model_config = ConfigDict(extra="forbid")
@@ -40,15 +45,16 @@ class LegislativeSession(organization.LegislativeSession):
 
 
 class Organization(PipelineRecord, organization.Organization):
-    """An Organization as this pipeline writes it; it requires created_at."""
+    """An Organization as this pipeline writes it, one record per file.
+
+    It requires created_at and the OCD ID of its Jurisdiction.
+    """
 
     model_config = FORBID_EXTRA
 
     created_at: CivicDateTime = created_at_field()
     updated_at: datetime = updated_at_field()
-    jurisdiction_id: OCDIdStr | None = narrowed(
-        organization.Organization, "jurisdiction_id", default=None
-    )
+    jurisdiction_id: OCDIdStr = narrowed(organization.Organization, "jurisdiction_id")
     image: Image | None = narrowed(organization.Organization, "image", default=None)
     identifiers: Identifiers | None = identifiers_field(organization.Organization)
     contact_details: list[ContactDetail] = narrowed(
@@ -68,13 +74,7 @@ class Organization(PipelineRecord, organization.Organization):
 
     @model_validator(mode="after")
     def check_sourcing(self) -> "Organization":
-        children = [
-            *(self.posts or []),
-            *self.legislative_sessions,
-            *self.relationships,
-        ]
-        if all(child.id is not None for child in children):
-            self.check_citations()
+        self.check_citations()
         return self
 
     def check_citations(self) -> None:
@@ -104,3 +104,15 @@ class Organization(PipelineRecord, organization.Organization):
             raise ValueError(
                 f"Sourcing cites items this Organization does not have: {', '.join(missing)}"
             )
+
+    @classmethod
+    def load_organization(cls, filepath: str | Path) -> "Organization":
+        try:
+            data = yaml.safe_load(Path(filepath).read_text())
+            return cls(**data)
+        except Exception as error:
+            logger.exception(
+                "Failed to load organization object",
+                extra={"filepath": str(filepath)},
+            )
+            raise ValueError("Failed to load organization. Check filepath") from error

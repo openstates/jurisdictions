@@ -84,6 +84,42 @@ def test_normalize_record_preserves_authoritative_name_and_identifiers():
     assert normalized.source == source
 
 
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        ({"unit_type": "1 - COUNTY"}, "1"),
+        ({"unit_type": "2 - MUNICIPAL"}, "2"),
+        ({"unit_type": "3 - TOWNSHIP"}, "3"),
+        (
+            {
+                "kind": GovernmentKind.SPECIAL_DISTRICT,
+                "unit_type": "4 - SPECIAL DISTRICT",
+                "function_name": "80 - SEWERAGE",
+            },
+            "4",
+        ),
+        (
+            {
+                "kind": GovernmentKind.SCHOOL_DISTRICT,
+                "unit_type": "5 - SCHOOL DISTRICT OR EDUCATIONAL SERVICE AGENCY",
+                "school_level": "03 - ELEMENTARY AND SECONDARY",
+            },
+            "5",
+        ),
+    ],
+)
+def test_normalize_record_keeps_the_unit_type_code(overrides, code):
+    normalized = normalize_record(_record(**overrides), source=_source())
+
+    assert normalized.unit_type_code == code
+
+
+def test_a_unit_type_without_a_code_has_none():
+    normalized = normalize_record(_record(unit_type="MUNICIPAL"), source=_source())
+
+    assert normalized.unit_type_code is None
+
+
 def test_normalize_record_keeps_the_political_code():
     record = _record(
         census_id="164911",
@@ -459,6 +495,7 @@ def test_state_government_is_named_by_its_state_units_parent():
     assert texas.normalized_name == "texas"
     assert texas.government_type is GovernmentType.STATE
     assert texas.government_subtype == "0 - STATE"
+    assert texas.unit_type_code == "0"
     assert (texas.state, texas.state_fips) == ("TX", "48")
     assert (texas.county_fips, texas.place_fips, texas.website) == (None, None, None)
     assert texas.is_active is True

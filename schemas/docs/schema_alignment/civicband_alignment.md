@@ -60,7 +60,7 @@ describe the Division.
 | Same idea | `name` ≈ `name` (Civic Band's display name, e.g. "Alameda" or "Citrus County"); `classification` ≈ `kind` (see below); the state in the OCD ID ≈ `state`; `identifiers` ∋ `subdomain`; `urls` ∋ the site URL, with `url_type` `meetings` |
 | `kind` | `city`, `town`, `village`, `borough`, `county`, and `parish` → `government`; `school_district` → `school_system`; `transit_agency` and `transit_district` → `transit_authority`; water, fire, sanitation, park, library, port, and other district kinds → `special_purpose_district`. Kinds for bodies that are not governments (for example `planning_commission`, `senate`, `health_department`) are Organizations within a Jurisdiction, not Jurisdictions. Civic Band's kinds vary in case and spelling, so a mapper normalizes them before matching. |
 | Only in Civic Band | `pages` (page count), `start_year` (earliest year archived), `lat` / `lng`, `scraper` (which fetcher reads the government's site), `has_finance_data` and the `finance_*` coverage fields, `extra`, and pipeline state (`current_stage`, fetch and OCR counters, errors) |
-| Only here | `ocdid`, `administrative_levels`, `organizations`, `contact_details`, `url` (the government's own site), `governing_charter`, `relationships`, `sourcing` |
+| Only here | `ocdid`, `administrative_levels`, `contact_details`, `url` (the government's own site), `governing_charter`, `relationships`, `sourcing` |
 
 ### Organization ↔ the page `meeting` value
 

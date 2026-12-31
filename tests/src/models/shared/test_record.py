@@ -69,7 +69,11 @@ MINIMAL = {
         "accurate_asof": AS_OF,
         "created_at": AS_OF,
     },
-    Organization: {"name": "Sausalito City Council", "created_at": AS_OF},
+    Organization: {
+        "jurisdiction_id": "ocd-jurisdiction/country:us/state:ca/place:sausalito/government",
+        "name": "Sausalito City Council",
+        "created_at": AS_OF,
+    },
 }
 REVIEW = {
     "kind": "issue",

@@ -48,7 +48,8 @@ def _division() -> Division:
         identifiers=[
             Identifier(
                 authority="census", id_type="geoid", value="5363000"
-            )
+            ),
+            Identifier(authority="census", id_type="mtfcc", value="G4110"),
         ],
         sourcing=_sourcing("identifiers"),
     )

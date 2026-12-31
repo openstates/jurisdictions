@@ -86,6 +86,14 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
+            "organizations/test/dc/local/"
+            "advisory_neighborhood_commission_1a_de87d19b-59be-5055-801e-c46dda7605d3.yaml"
+        ),
+        ticket=305,
+        reason="Advisory Neighborhood Commissions come from DC GIS",
+    ),
+    GoldenGap(
+        file=(
             "divisions/test/tx/local/"
             "austin_council_district_8_34071538-4f6c-58fe-9a31-5900590cecf0.yaml"
         ),
@@ -109,6 +117,14 @@ GAPS: tuple[GoldenGap, ...] = (
         file=(
             "jurisdictions/test/ca/local/"
             "marin_city_community_services_district_7419e909-23cf-52d6-97e0-c8e76ddc1017.yaml"
+        ),
+        ticket=307,
+        reason="special districts are built by a separate run",
+    ),
+    GoldenGap(
+        file=(
+            "organizations/test/ca/local/marin_city_community_services_district"
+            "_board_of_directors_c780a0d3-9342-5153-b3d3-b380d659f154.yaml"
         ),
         ticket=307,
         reason="special districts are built by a separate run",
@@ -196,6 +212,30 @@ def present_in(record: dict, gap: GoldenGap) -> bool:
         )
     value = _get(record, gap.field.split("."))
     return value not in (None, [], {}, "")
+
+
+def _selected(record: dict, field: str) -> Any:
+    identifier = _identifier_parts(field)
+    if identifier is not None:
+        return [
+            item
+            for item in record.get(IDENTIFIERS) or []
+            if _matches_identifier(item, *identifier)
+        ]
+    return _get(record, field.split("."))
+
+
+def fills(expected: dict, actual: dict, gap: GoldenGap) -> bool:
+    """Whether ``actual`` carries the golden value for the field ``gap`` selects.
+
+    A different value in that field leaves the gap open: the producer that
+    writes the golden value does not exist yet.
+    """
+    if gap.field is None:
+        raise ValueError("a whole-record gap selects no field")
+    return present_in(actual, gap) and _selected(actual, gap.field) == _selected(
+        expected, gap.field
+    )
 
 
 def without_gaps(record: dict, gaps: list[GoldenGap]) -> dict:

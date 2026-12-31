@@ -348,22 +348,20 @@ def test_jurisdiction_relationship_ids_derive_from_the_jurisdiction() -> None:
 
 
 def test_jurisdiction_leaves_citation_checks_to_the_caller() -> None:
-    """Citations of missing items, and of organizations, load; check them with ``missing_item_citations``."""
-    council_id = organization_id(_SEATTLE_JUR, "Seattle City Council")
-    for path in (
-        "relationships.not-a-link",
-        "identifiers.census.gus_pid",
-        f"organizations.{council_id}",
-    ):
+    """Citations of missing items load; check them with ``missing_item_citations``."""
+    for path in ("relationships.not-a-link", "identifiers.census.gus_pid"):
         jurisdiction = Jurisdiction.model_validate(
-            _jurisdiction_data(
-                organizations=[
-                    {"created_at": CREATED_AT, "name": "Seattle City Council"}
-                ],
-                sourcing=_cited(path, _SOURCE).model_dump(),
-            )
+            _jurisdiction_data(sourcing=_cited(path, _SOURCE).model_dump())
         )
         assert path in jurisdiction.sourcing.fields
+
+
+def test_jurisdiction_has_no_organizations_field() -> None:
+    """Organizations are records of their own; an ``organizations`` key is kept as given, unvalidated."""
+    given = [{"name": "Seattle City Council"}]
+    jurisdiction = Jurisdiction.model_validate(_jurisdiction_data(organizations=given))
+    assert "organizations" not in Jurisdiction.model_fields
+    assert jurisdiction.model_extra == {"organizations": given}
 
 
 def test_jurisdiction_cannot_relate_to_itself() -> None:
@@ -381,47 +379,39 @@ def test_jurisdiction_cannot_relate_to_itself() -> None:
         )
 
 
-def test_organizations_get_ids_and_their_jurisdiction() -> None:
+def test_organizations_derive_ids_from_their_jurisdiction() -> None:
     council = organization_id(_SEATTLE_JUR, "Seattle City Council")
-    jurisdiction = Jurisdiction.model_validate(
-        _jurisdiction_data(
-            organizations=[
-                {"created_at": CREATED_AT, "name": "Seattle City Council", "classification": "legislature"},
-                {
-                    "created_at": CREATED_AT, "name": "Finance Committee",
-                    "classification": "committee",
-                    "parent_id": str(council),
-                },
-            ]
-        )
+    council_org = Organization.model_validate(
+        {
+            "created_at": CREATED_AT,
+            "name": "Seattle City Council",
+            "classification": "legislature",
+            "jurisdiction_id": _SEATTLE_JUR,
+        }
     )
-    council_org, committee = jurisdiction.organizations
+    committee = Organization.model_validate(
+        {
+            "created_at": CREATED_AT,
+            "name": "Finance Committee",
+            "classification": "committee",
+            "jurisdiction_id": _SEATTLE_JUR,
+            "parent_id": str(council),
+        }
+    )
     assert council_org.id == council
-    assert council_org.jurisdiction_id == _SEATTLE_JUR
     assert committee.parent_id == council
     assert committee.id == organization_id(_SEATTLE_JUR, "Finance Committee", council)
 
 
-def test_organization_parent_need_not_be_listed_in_the_jurisdiction() -> None:
-    Jurisdiction.model_validate(
-        _jurisdiction_data(
-            organizations=[{"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(uuid4())}]
-        )
+def test_organization_parent_is_not_checked_on_its_own() -> None:
+    Organization.model_validate(
+        {
+            "created_at": CREATED_AT,
+            "name": "Finance Committee",
+            "jurisdiction_id": _SEATTLE_JUR,
+            "parent_id": str(uuid4()),
+        }
     )
-
-
-def test_organization_from_another_jurisdiction_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="belongs to"):
-        Jurisdiction.model_validate(
-            _jurisdiction_data(
-                organizations=[
-                    {
-                        "created_at": CREATED_AT, "name": "Tacoma City Council",
-                        "jurisdiction_id": "ocd-jurisdiction/country:us/state:wa/place:tacoma/government",
-                    }
-                ]
-            )
-        )
 
 
 def test_jurisdiction_cites_identifiers_by_authority_and_type() -> None:
@@ -438,17 +428,14 @@ def test_jurisdiction_cites_identifiers_by_authority_and_type() -> None:
 
 
 def test_organization_keeps_its_own_sourcing() -> None:
-    jurisdiction = Jurisdiction.model_validate(
-        _jurisdiction_data(
-            organizations=[
-                {
-                    "created_at": CREATED_AT, "name": "Seattle City Council",
-                    "sourcing": _cited("name", _SOURCE).model_dump(mode="json"),
-                }
-            ]
-        )
+    council = Organization.model_validate(
+        {
+            "created_at": CREATED_AT,
+            "name": "Seattle City Council",
+            "jurisdiction_id": _SEATTLE_JUR,
+            "sourcing": _cited("name", _SOURCE).model_dump(mode="json"),
+        }
     )
-    [council] = jurisdiction.organizations
     [source] = council.sourcing.sources_for("name")
     assert source.source_name == "Government Units Survey"
 
@@ -456,31 +443,27 @@ def test_organization_keeps_its_own_sourcing() -> None:
 # --- Organization identity ---
 
 
-def _with_orgs(organizations: list[dict]) -> Jurisdiction:
-    return Jurisdiction.model_validate(
-        _jurisdiction_data(accurate_asof=ACCURATE_ASOF, created_at=ACCURATE_ASOF, organizations=organizations)
+def _organization(name: str, parent_id=None) -> Organization:
+    return Organization(
+        created_at=CREATED_AT,
+        name=name,
+        jurisdiction_id=_SEATTLE_JUR,
+        parent_id=parent_id,
     )
 
 
 def test_same_name_under_different_parents_are_different_organizations() -> None:
-    council = organization_id(_SEATTLE_JUR, "Seattle City Council")
-    board = organization_id(_SEATTLE_JUR, "Seattle Library Board")
-    jurisdiction = _with_orgs(
-        [
-            {"created_at": CREATED_AT, "name": "Seattle City Council"},
-            {"created_at": CREATED_AT, "name": "Seattle Library Board"},
-            {"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(council)},
-            {"created_at": CREATED_AT, "name": "Finance Committee", "parent_id": str(board)},
-        ]
-    )
-    ids = [org.id for org in jurisdiction.organizations]
+    council = _organization("Seattle City Council")
+    board = _organization("Seattle Library Board")
+    under_council = _organization("Finance Committee", council.id)
+    under_board = _organization("Finance Committee", board.id)
+    ids = [org.id for org in (council, board, under_council, under_board)]
     assert len(set(ids)) == 4
-    assert ids[2] == organization_id(_SEATTLE_JUR, "Finance Committee", council)
+    assert under_council.id == organization_id(_SEATTLE_JUR, "Finance Committee", council.id)
 
 
-def test_same_name_under_the_same_parent_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="Finance Committee"):
-        _with_orgs([{"created_at": CREATED_AT, "name": "Finance Committee"}, {"created_at": CREATED_AT, "name": "Finance Committee"}])
+def test_same_name_under_the_same_parent_has_the_same_id() -> None:
+    assert _organization("Finance Committee").id == _organization("finance  committee").id
 
 
 def test_top_level_organization_ids_use_the_jurisdiction_id_and_normalized_name() -> None:
@@ -516,88 +499,30 @@ def test_jurisdiction_without_an_ocdid_round_trips() -> None:
     assert restored == jurisdiction
 
 
-def test_organizations_under_a_jurisdiction_without_an_ocdid_key_on_its_id() -> None:
+def test_organization_of_a_jurisdiction_without_an_ocdid_keys_on_its_id() -> None:
     own_id = uuid4()
-    jurisdiction = Jurisdiction.model_validate(
-        _without_ocdid(
-            id=str(own_id),
-            organizations=[
-                {
-                    "created_at": CREATED_AT,
-                    "name": "Seattle City Council",
-                    "posts": [{"label": "Position 8", "classification": "at_large"}],
-                }
-            ],
-        )
+    council = Organization.model_validate(
+        {
+            "created_at": CREATED_AT,
+            "name": "Seattle City Council",
+            "jurisdiction_id": str(own_id),
+            "posts": [{"label": "Position 8", "classification": "at_large"}],
+        }
     )
-    [council] = jurisdiction.organizations
     assert council.jurisdiction_id == own_id
     assert council.id == organization_id(str(own_id), "Seattle City Council")
     assert council.posts[0].organization_id == council.id
 
 
-def test_organization_names_a_jurisdiction_without_an_ocdid_by_its_id() -> None:
-    own_id = uuid4()
-    council = {
-        "created_at": CREATED_AT,
-        "name": "Seattle City Council",
-        "jurisdiction_id": str(own_id),
-    }
-    jurisdiction = Jurisdiction.model_validate(
-        _without_ocdid(id=str(own_id), organizations=[council])
-    )
-    standalone = Organization.model_validate(council)
-    assert jurisdiction.organizations[0].jurisdiction_id == own_id
-    assert jurisdiction.organizations[0].id == standalone.id
-    assert standalone.id == organization_id(str(own_id), "Seattle City Council")
-
-
-def test_organization_may_name_a_jurisdiction_by_its_ocdid_or_its_id() -> None:
+def test_organization_may_name_its_jurisdiction_by_its_ocdid_or_its_id() -> None:
     jurisdiction = Jurisdiction.model_validate(_jurisdiction_data())
-    by_id = Jurisdiction.model_validate(
-        _jurisdiction_data(
-            organizations=[
-                {
-                    "created_at": CREATED_AT,
-                    "name": "Seattle City Council",
-                    "jurisdiction_id": str(jurisdiction.id),
-                }
-            ]
-        )
+    by_ocdid = Organization(
+        created_at=CREATED_AT, name="Seattle City Council", jurisdiction_id=jurisdiction.ocdid
     )
-    assert by_id.organizations[0].jurisdiction_id == jurisdiction.ocdid
-
-
-def test_organization_naming_another_jurisdictions_id_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="belongs to"):
-        Jurisdiction.model_validate(
-            _without_ocdid(
-                id=str(uuid4()),
-                organizations=[
-                    {
-                        "created_at": CREATED_AT,
-                        "name": "Seattle City Council",
-                        "jurisdiction_id": str(uuid4()),
-                    }
-                ],
-            )
-        )
-
-
-def test_organization_naming_an_ocdid_is_rejected_by_a_jurisdiction_without_one() -> None:
-    with pytest.raises(ValidationError, match="belongs to"):
-        Jurisdiction.model_validate(
-            _without_ocdid(
-                id=str(uuid4()),
-                organizations=[
-                    {
-                        "created_at": CREATED_AT,
-                        "name": "Seattle City Council",
-                        "jurisdiction_id": _SEATTLE_JUR,
-                    }
-                ],
-            )
-        )
+    by_id = Organization(
+        created_at=CREATED_AT, name="Seattle City Council", jurisdiction_id=jurisdiction.id
+    )
+    assert by_ocdid.id == by_id.id
 
 
 # --- Administrative levels ---

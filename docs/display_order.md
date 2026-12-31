@@ -7,8 +7,8 @@ the executive comes first, then the legislature by chamber, then the courts.
 `src/administrative_ordering.py` gives sort keys that produce this order for
 Divisions, Jurisdictions, Organizations, Posts, and People. Each record is
 its own file, so the order between records is computed when they are
-listed. Within a Jurisdiction file, `organizations` and each Organization's
-`posts` are written in this order.
+listed. A Jurisdiction's Organizations are written in this order, and
+within an Organization file its `posts` are too.
 
 - **Jurisdiction:** a government sorts at the first of its
   `administrative_levels`, the level its OCD ID names, so San Francisco

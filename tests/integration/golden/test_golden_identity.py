@@ -1,14 +1,13 @@
 """A record's id and filename depend on its OCDid alone.
 
-Changing what the pipeline is told (the as-of date, the validation row's
-mutable columns) or what a fixture object carries (updated_at, website,
+Changing what the canonical path reads (the Census listing's release and
+retrieval date) or what a fixture object carries (updated_at, website,
 source release and retrieval date, geometry) must not move the id or the
 filename. The id is always ``generate_id(ocdid)``.
 """
 
 from __future__ import annotations
 
-import csv
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -17,75 +16,65 @@ import yaml
 from pydantic import HttpUrl
 
 from src.models.division import Boundary, Geometry
+from src.render_yaml import write_yaml_record
+from src.survey_run import TerminalState, build_government
 from src.utils.deterministic_id import generate_id
 from tests.integration.golden.harness import (
-    VALIDATION_CSVS,
     dump_golden_record,
     load_division_fixtures,
     load_jurisdiction_fixtures,
-    run_pipeline,
+    load_normalized_government_fixtures,
+    load_survey_fixture_inputs,
+    record_key,
 )
 
 SAUSALITO = "ocd-division/country:us/state:ca/place:sausalito"
 SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
-ASOF_A = datetime(2025, 10, 27, 1, 29, 51, tzinfo=UTC)
+SAUSALITO_GUS = "161205"
 ASOF_B = datetime(2026, 4, 11, 12, 0, 0, tzinfo=UTC)
 
 
-def _with_changed_row(tmp_path: Path, **changes: str) -> tuple[Path, Path, Path]:
-    """Copy the validation CSVs, altering the Sausalito row's mutable columns."""
-    divisions, states, counties = VALIDATION_CSVS
-    with divisions.open(newline="") as handle:
-        reader = csv.DictReader(handle)
-        rows = list(reader)
-        fieldnames = reader.fieldnames
-    for row in rows:
-        if row["NAMELSAD"] == "Sausalito city":
-            row.update(changes)
-    target = tmp_path / "civicdata_divisions.csv"
-    with target.open("w", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-    return target, states, counties
+def _render(government, governments, inputs, root: Path) -> dict[str, tuple[Path, dict]]:
+    """Build one government on the canonical path; index its files by record key."""
+    build = build_government(government, inputs, governments=governments)
+    assert build.terminal_state is TerminalState.WRITTEN, build.reason
+    out: dict[str, tuple[Path, dict]] = {}
+    for record in build.records:
+        path = write_yaml_record(record, root, namespace="test")
+        data = yaml.safe_load(path.read_text())
+        out[record_key(data)] = (path.relative_to(root), data)
+    return out
 
 
 @pytest.mark.integration
 @pytest.mark.golden
-def test_pipeline_output_keeps_id_and_filename_when_inputs_change(tmp_path):
-    run_a = run_pipeline([SAUSALITO], tmp_path / "a", ASOF_A)[0]
-    changed = _with_changed_row(
-        tmp_path, SLDUST_list="002", SLDLST_list="012", COUNTY_NAMES="Marin County"
+def test_canonical_output_keeps_id_and_filename_when_inputs_change(tmp_path):
+    inputs = load_survey_fixture_inputs()
+    governments = load_normalized_government_fixtures().records
+    sausalito = next(g for g in governments if g.census_government_id == SAUSALITO_GUS)
+    later = sausalito.model_copy(
+        update={
+            "source": sausalito.source.model_copy(
+                update={"release": "2027", "retrieval_date": ASOF_B}
+            )
+        }
     )
-    run_b = run_pipeline([SAUSALITO], tmp_path / "b", ASOF_B, changed)[0]
+    later_governments = [later if g is sausalito else g for g in governments]
 
-    for kind, path_a, path_b, ocdid in (
-        (
-            "division",
-            run_a.response.division_path,
-            run_b.response.division_path,
-            SAUSALITO,
-        ),
-        (
-            "jurisdiction",
-            run_a.response.jurisdiction_path,
-            run_b.response.jurisdiction_path,
-            SAUSALITO_GOV,
-        ),
-    ):
-        rel_a = Path(path_a).relative_to(tmp_path / "a")
-        rel_b = Path(path_b).relative_to(tmp_path / "b")
-        assert rel_a == rel_b, kind
-        data_a = yaml.safe_load(Path(path_a).read_text())
-        data_b = yaml.safe_load(Path(path_b).read_text())
-        assert data_a["id"] == data_b["id"] == str(generate_id(ocdid)), kind
-        assert data_a["accurate_asof"] != data_b["accurate_asof"], kind
+    before = _render(sausalito, governments, inputs, tmp_path / "a")
+    after = _render(later, later_governments, inputs, tmp_path / "b")
 
-    # The changed inputs did reach the output; only identity stayed put.
-    div_b = yaml.safe_load(Path(run_b.response.division_path).read_text())
-    values = {i["id_type"]: i["value"] for i in div_b["identifiers"]}
-    assert values["sldust"] == "002"
-    assert values["county_names"] == "Marin County"
+    assert {SAUSALITO, SAUSALITO_GOV} <= set(before)
+    assert set(before) == set(after)
+    for key, (path_a, data_a) in before.items():
+        path_b, data_b = after[key]
+        assert path_a == path_b, key
+        assert data_a["id"] == data_b["id"], key
+    for ocdid in (SAUSALITO, SAUSALITO_GOV):
+        assert before[ocdid][1]["id"] == str(generate_id(ocdid))
+
+    # The changed input did reach the output; only identity stayed put.
+    assert before[SAUSALITO_GOV][1] != after[SAUSALITO_GOV][1]
 
 
 @pytest.mark.integration

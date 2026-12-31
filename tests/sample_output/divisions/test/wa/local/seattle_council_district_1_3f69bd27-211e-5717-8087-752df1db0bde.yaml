@@ -5,14 +5,14 @@ display_name: Seattle Council District 1
 other_names: []
 classification: council_district
 geometries: []
+jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+relationships: []
 valid_from: null
 valid_to: null
 accurate_asof: '2025-10-27T01:29:51Z'
 created_at: '2025-10-27T01:29:51Z'
 updated_at: '2025-10-27T01:29:51Z'
 deleted_at: null
-jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
-relationships: []
 identifiers:
 - authority: census
   id_type: namelsad
@@ -23,9 +23,6 @@ identifiers:
 - authority: census
   id_type: lsad
   value: '25'
-- authority: census
-  id_type: geoid
-  value: '5363000'
 - authority: census
   id_type: sldust
   value: '032'
@@ -71,6 +68,7 @@ identifiers:
 sourcing:
   sources:
     census_tiger_line:
+      slug: census_tiger_line
       source_name: Census TIGER/Line
       source_type: human_researched
       source_url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer
@@ -83,6 +81,7 @@ sourcing:
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
     civicdata_tech:
+      slug: civicdata_tech
       source_name: civicdata.tech
       source_type: human_researched
       source_url: https://docs.google.com/spreadsheets/d/139NETp-iofSoHtl_-IdSSph6xf_ePFVtR8l6KWYadSI/edit?usp=drive_web&ouid=105992325138979778362

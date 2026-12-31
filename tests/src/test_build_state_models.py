@@ -41,6 +41,7 @@ def _government(**overrides) -> GovernmentRecord:
         "normalized_name": "state of arizona",
         "government_type": GovernmentType.STATE,
         "government_subtype": "0 - STATE",
+        "unit_type_code": "0",
         "state_fips": "04",
         "county_fips": None,
         "place_fips": None,
@@ -63,6 +64,7 @@ def _state_division() -> CensusDivisionRecord:
         name="Arizona",
         namelsad="Arizona",
         state_fips="04",
+        mtfcc="G4000",
         geometry_source=TIGER["state"],
         geometry_url="https://tigerweb.geo.census.gov/example?where=GEOID%3D'04'&f=geojson",
     )
@@ -140,19 +142,21 @@ def _build(government=None, az=None, **overrides):
     )
 
 
-def test_the_state_jurisdiction_holds_its_legislature():
+def test_the_state_jurisdiction_has_its_legislature():
     models = _build()
 
     jurisdiction = models.canonical.jurisdiction
     assert jurisdiction.ocdid == AZ_GOVERNMENT
     assert jurisdiction.name == "State of Arizona"
     assert jurisdiction.sourcing.sources_for("name") == [ARIZONA_NAME_SOURCE]
-    assert [o.name for o in jurisdiction.organizations] == [
+    assert [o.name for o in models.canonical.organizations] == [
         "Arizona State Legislature",
         "Senate",
         "House",
     ]
-    assert all(o.jurisdiction_id == AZ_GOVERNMENT for o in jurisdiction.organizations)
+    assert all(
+        o.jurisdiction_id == AZ_GOVERNMENT for o in models.canonical.organizations
+    )
     assert validate_canonical_models(models.canonical) == models.canonical
 
 
@@ -163,7 +167,7 @@ def test_each_paired_district_is_a_division_of_the_state_jurisdiction():
     assert all(
         d.jurisdiction_id == models.canonical.jurisdiction.ocdid for d in models.districts
     )
-    house = models.canonical.jurisdiction.organizations[2]
+    house = models.canonical.organizations[2]
     assert [p.division_id for p in house.posts] == [models.districts[1].ocdid]
     assert len(models.matches.matched) == 2
 

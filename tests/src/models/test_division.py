@@ -128,10 +128,35 @@ def test_division_rejects_a_citation_for_a_missing_identifier() -> None:
 
 def test_division_accepts_citations_for_present_identifiers_and_authorities() -> None:
     division = _division(
-        identifiers=[{"authority": "census", "id_type": "geoid", "value": "0670364"}],
-        sourcing=_cited("identifiers", "identifiers.census", "identifiers.census.geoid"),
+        identifiers=[
+            {"authority": "census", "id_type": "geoid", "value": "0670364"},
+            {"authority": "census", "id_type": "mtfcc", "value": "G4110"},
+        ],
+        sourcing=_cited(
+            "identifiers",
+            "identifiers.census",
+            "identifiers.census.geoid",
+            "identifiers.census.mtfcc",
+        ),
     )
-    assert len(division.sourcing.fields) == 3
+    assert len(division.sourcing.fields) == 4
+
+
+def test_a_division_with_a_census_geoid_requires_its_mtfcc() -> None:
+    with pytest.raises(ValidationError, match="census mtfcc"):
+        _division(
+            identifiers=[{"authority": "census", "id_type": "geoid", "value": "0670364"}],
+            sourcing=_cited("identifiers.census.geoid"),
+        )
+
+
+def test_a_division_without_a_census_geoid_needs_no_mtfcc() -> None:
+    """A council district comes from a city's GIS, which has no Census feature class."""
+    division = _division(
+        ocdid="ocd-division/country:us/state:ca/place:sausalito/council_district:1",
+        display_name="Sausalito Council District 1",
+    )
+    assert division.identifiers is None
 
 
 def test_division_rejects_geometry_sub_paths_in_sourcing() -> None:

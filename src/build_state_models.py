@@ -1,8 +1,8 @@
 """Build a state's government, its legislature, and its legislative districts.
 
 A state government's Jurisdiction is built like any other government's (see
-``build_canonical_models``), and holds the state legislature's Organizations
-and Posts (``src.legislature_organizations``). Each House and Senate district
+``build_canonical_models``), with the state legislature's Organizations and
+Posts (``src.legislature_organizations``) as its organizations. Each House and Senate district
 Open States lists and Census publishes is paired (``src.legislative_districts``)
 and written as a Division the state government governs.
 

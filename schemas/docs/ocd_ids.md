@@ -75,7 +75,7 @@ division = Division.model_validate(
 |---|---|
 | Division, Jurisdiction | `id` is required; it is not derived. |
 | Division | `country` and `classification` are not derived; `parent_ocdid` is None. |
-| Jurisdiction | `classification` is not derived. Its organizations name it by its `id`, and derive their ids from that `id`. |
+| Jurisdiction | `classification` is not derived. Its Organizations name it by its `id` in `jurisdiction_id`, and derive their ids from that `id`. |
 | Post with `classification` `district` | `division_id` may be None. |
 | Records that link to it | Name it by its `id` in the same field that would hold its OCD ID. |
 

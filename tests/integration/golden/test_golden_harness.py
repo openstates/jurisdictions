@@ -1,7 +1,7 @@
 """Tests for the harness helpers themselves.
 
 The pure comparison helpers run with the unit suite. The tests that run the
-generate stage or regenerate fixtures are marked ``integration``.
+canonical path or regenerate fixtures are marked ``integration``.
 """
 
 from __future__ import annotations
@@ -13,15 +13,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from src.init_migration.pipeline_models import Status
 from src.normalize_government import GovernmentType
 from src.resolve_government import ResolutionStatus
 from tests.integration.golden.harness import (
     ABSENT,
-    DIVISIONS,
     FILE_PATH_FIELD,
     GOLDEN_ROOT,
-    JURISDICTIONS,
+    RECORD_KINDS,
     compare_records,
     compare_trees,
     diff_structures,
@@ -30,10 +28,11 @@ from tests.integration.golden.harness import (
     load_division_fixtures,
     load_jurisdiction_fixtures,
     load_normalized_government_fixtures,
-    load_roster,
     regenerate_from_fixtures,
+    render_canonical_golden_fixtures,
+    render_other_golden_fixtures,
+    render_texas_golden_fixtures,
     resolve_golden_government_fixtures,
-    run_pipeline,
     validate_golden_government_fixtures,
 )
 
@@ -199,11 +198,16 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
         "ANC 1A Government",
         "Austin Independent School District",
         "City of Austin",
+        "City of Austin",
         "City of Sausalito",
         "City of Seattle",
         "City of Tacoma",
+        "District of Columbia",
         "Marin City Community Services District",
+        "Marin County",
+        "Sausalito Elementary School District",
         "State of Texas",
+        "Township of Austin",
         "Travis County",
     ]
 
@@ -218,7 +222,7 @@ def test_regenerate_from_fixtures_writes_every_golden_file_and_nothing_under_gol
     before = _tree_digest(GOLDEN_ROOT)
     golden_files = [
         path
-        for kind in (DIVISIONS, JURISDICTIONS)
+        for kind in RECORD_KINDS
         for path in (GOLDEN_ROOT / kind).rglob("*.yaml")
     ]
 
@@ -231,37 +235,23 @@ def test_regenerate_from_fixtures_writes_every_golden_file_and_nothing_under_gol
 
 
 @pytest.mark.integration
-def test_run_pipeline_over_roster_writes_only_under_given_root(tmp_path):
+def test_canonical_path_renders_only_under_the_given_root(tmp_path):
     before = _tree_digest(GOLDEN_ROOT)
 
-    runs = run_pipeline(load_roster(), tmp_path, ASOF)
+    written = render_canonical_golden_fixtures(tmp_path)[3]
+    written += render_texas_golden_fixtures(tmp_path)[2]
+    written += render_other_golden_fixtures(tmp_path)[1]
 
+    assert written, "the canonical path wrote nothing"
+    assert all(tmp_path in path.parents for path in written)
     assert _tree_digest(GOLDEN_ROOT) == before
-    assert list(tmp_path.rglob("*.yaml")), "pipeline wrote nothing"
-    for run in runs:
-        for path in (run.response.division_path, run.response.jurisdiction_path):
-            if path:
-                assert tmp_path in Path(path).parents, path
-
-
-@pytest.mark.integration
-def test_run_pipeline_roster_statuses(tmp_path):
-    runs = {r.ocdid: r for r in run_pipeline(load_roster(), tmp_path, ASOF)}
-
-    quarantined = {
-        "ocd-division/country:us/state:ca/cdp:marin_city",
-        "ocd-division/country:us/district:dc/anc:1a/council_district:1",
-    }
-    for ocdid, run in runs.items():
-        if ocdid in quarantined:
-            assert run.response.status.status == Status.PARTIAL, ocdid
-            assert run.quarantine == [
-                {"ocdid": ocdid, "reason": "no_validation_match", "matched_records": []}
-            ]
-        else:
-            assert run.response.status.status == Status.SUCCESS, ocdid
-            assert run.quarantine == []
-            assert run.response.jurisdiction_path is not None
+    for render in (
+        render_canonical_golden_fixtures,
+        render_texas_golden_fixtures,
+        render_other_golden_fixtures,
+    ):
+        with pytest.raises(ValueError, match="refusing to write"):
+            render(GOLDEN_ROOT)
 
 
 @pytest.mark.integration

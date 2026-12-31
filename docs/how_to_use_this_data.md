@@ -211,13 +211,13 @@ Jurisdiction — and returns each problem it finds:
 ```python
 from src.graph_integrity import check_integrity, load_corpus
 
-divisions, jurisdictions = load_corpus(".")
+divisions, jurisdictions, organizations = load_corpus(".")
 issues = check_integrity(
     divisions,
     jurisdictions,
+    organizations=[*organizations, *my_parties],  # parties: bodies outside any government
     persons=my_people,            # optional: your Person records
     memberships=my_memberships,   # optional: your Membership records
-    organizations=my_parties,     # optional: parties and other bodies outside a Jurisdiction
     records=my_other_records,     # optional: elections, contests, candidacies, results, events, votes, speeches
 )
 for issue in issues:

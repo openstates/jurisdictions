@@ -58,13 +58,6 @@ RECORDS = [
         ocdid=SEATTLE,
         name="City of Seattle",
         administrative_levels=["locality"],
-        organizations=[
-            {
-                "name": "City Council",
-                "posts": [{"label": "District 1", "classification": "district", "division_id": DIVISION}],
-                "legislative_sessions": [{"identifier": "2025"}],
-            }
-        ],
         relationships=[
             {
                 "relationship_type": "funder",
@@ -74,7 +67,13 @@ RECORDS = [
         ],
         **SHARED,
     ),
-    Organization(name="City Council", jurisdiction_id=SEATTLE, **SHARED),
+    Organization(
+        name="City Council",
+        jurisdiction_id=SEATTLE,
+        posts=[{"label": "District 1", "classification": "district", "division_id": DIVISION}],
+        legislative_sessions=[{"identifier": "2025"}],
+        **SHARED,
+    ),
     Person(legal_name="Jane Marie Doe", id_state="wa", name="Jane Doe", **SHARED),
     Membership(person_id=A, organization_id=B, valid_from="2024", **SHARED),
     Election(name="General Election", date="2025-11-04", division_id=DIVISION, **SHARED),

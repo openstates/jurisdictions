@@ -8,84 +8,70 @@ other_names: []
 contact_details: []
 url: https://www.sausalito.gov/
 classification: government
-feature_flags: []
-valid_from: null
-valid_to: null
-accurate_asof: '2025-10-27T01:29:51Z'
-created_at: '2025-10-27T01:29:51Z'
-updated_at: '2025-10-27T01:29:51Z'
-deleted_at: null
-organizations:
-- id: 371fd304-d888-5824-9898-d28dbc4e35b7
-  jurisdiction_id: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
-  parent_id: null
-  name: Sausalito City Council
-  classification: legislature
-  other_names: []
-  description: null
-  image: null
-  term_rules: Five councilmembers are elected at large on a non-partisan basis to staggered
-    four-year terms. Each year the Council elects one councilmember to serve as mayor
-    and one to serve as vice mayor.
-  url: null
-  contact_details: []
-  posts: null
-  total_seats: 5
-  number_of_employees: null
-  legislative_sessions: []
-  relationships: []
-  valid_from: null
-  valid_to: null
-  accurate_asof: '2026-12-27T00:00:00Z'
-  created_at: '2026-12-27T00:00:00Z'
-  updated_at: '2026-12-27T00:00:00Z'
-  deleted_at: null
-  identifiers: null
-  sourcing:
-    sources:
-      sausalito_city_council:
-        source_name: Sausalito City Council
-        source_type: human_researched
-        source_url: https://www.sausalito.gov/government/city_council/index.php
-        source_description: null
-        dataset: null
-        release: null
-        publication_date: null
-        retrieval_date: '2026-12-27T00:00:00Z'
-        license: unknown
-        license_url: null
-        credit: null
-    fields:
-      name:
-      - sausalito_city_council
-      classification:
-      - sausalito_city_council
-      jurisdiction_id:
-      - sausalito_city_council
-      total_seats:
-      - sausalito_city_council
-      term_rules:
-      - sausalito_city_council
-  reviews: []
-  metadata: null
+feature_flags:
+- identifiers
+- metadata
+- sourcing
+- url
 governing_charter: null
 relationships: []
-identifiers: null
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '161205'
+- authority: census
+  id_type: gus_unit_type
+  value: '2'
 sourcing:
   sources:
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_place_2025:
+      slug: census_tiger_place_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/PLACE/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, PLACE (attribute table excerpt of tl_2025_06_place,
+        tl_2025_48_place, tl_2025_53_place, tl_2025_11_place)
+      release: '2025'
+      publication_date: '2025-09-22T23:49:10Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
     sausalito_official_site:
-      source_name: Sausalito Official Site
+      slug: sausalito_official_site
+      source_name: City of Sausalito
       source_type: human_researched
       source_url: https://www.sausalito.gov/
-      source_description: null
+      source_description: The City of Sausalito's official website.
       dataset: null
       release: null
       publication_date: null
-      retrieval_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
       license: unknown
       license_url: null
       credit: null
     sausalito_city_council:
+      slug: sausalito_city_council
       source_name: Sausalito City Council
       source_type: human_researched
       source_url: https://www.sausalito.gov/government/city_council/index.php
@@ -97,7 +83,8 @@ sourcing:
       license: unknown
       license_url: null
       credit: null
-    sausalito_city_council_meetings_and_agendas:
+    sausalito_city_council_meetings:
+      slug: sausalito_city_council_meetings
       source_name: Sausalito City Council Meetings and Agendas
       source_type: human_researched
       source_url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
@@ -110,11 +97,22 @@ sourcing:
       license_url: null
       credit: null
   fields:
+    administrative_levels:
+    - census_gus_2026_general_purpose
+    classification:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_pid:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_general_purpose
+    name:
+    - census_gus_2026_general_purpose
+    - census_tiger_place_2025
     url:
     - sausalito_official_site
     metadata.urls:
     - sausalito_city_council
-    - sausalito_city_council_meetings_and_agendas
+    - sausalito_city_council_meetings
 reviews: []
 metadata:
   urls:

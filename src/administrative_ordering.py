@@ -25,6 +25,7 @@ from typing import Any
 from uuid import UUID
 
 from civic_schemas.division import Division
+from civic_schemas.ids import key_link
 from civic_schemas.jurisdiction import ClassificationEnum, Jurisdiction
 from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization, OrganizationClassificationEnum
@@ -231,14 +232,17 @@ def division_sort_key(division: Division, government: Jurisdiction | None = None
 
 
 def _member_of(organization: Organization, jurisdiction: Jurisdiction) -> bool:
-    return any(member.id == organization.id for member in jurisdiction.organizations)
+    link = jurisdiction.ocdid or jurisdiction.id
+    return organization.jurisdiction_id is not None and key_link(
+        organization.jurisdiction_id
+    ) == key_link(link)
 
 
 def organization_sort_key(organization: Organization, jurisdiction: Jurisdiction) -> tuple:
     """Sort key for an Organization of ``jurisdiction``: its government, its kind, then its name.
 
-    Raises ``ValueError`` when ``organization`` is not one of
-    ``jurisdiction``'s organizations.
+    Raises ``ValueError`` when ``organization`` does not belong to
+    ``jurisdiction``.
     """
     if organization.id is None or not _member_of(organization, jurisdiction):
         raise ValueError(
@@ -264,28 +268,21 @@ def _seat_rank(post: Post) -> int:
     return 0 if post.division_id is None else 1
 
 
-def post_sort_key(post: Post, jurisdiction: Jurisdiction) -> tuple:
-    """Sort key for a Post held by an Organization of ``jurisdiction``.
+def post_sort_key(
+    post: Post, organization: Organization, jurisdiction: Jurisdiction
+) -> tuple:
+    """Sort key for a Post held by ``organization``, an Organization of ``jurisdiction``.
 
     Posts sort by their Organization, then by the Civic role of their title,
     then seats representing the whole jurisdiction before district seats,
     then by label with numbers in natural order.
 
-    Raises ``ValueError`` when no Organization in ``jurisdiction`` holds
-    ``post``.
+    Raises ``ValueError`` when ``organization`` does not hold ``post`` or
+    does not belong to ``jurisdiction``.
     """
-    organization = next(
-        (
-            member
-            for member in jurisdiction.organizations
-            if post.organization_id is not None and member.id == post.organization_id
-        ),
-        None,
-    )
-    if organization is None:
+    if post.organization_id is None or post.organization_id != organization.id:
         raise ValueError(
-            f"post {post.label!r} is not held by any organization of "
-            f"{jurisdiction.ocdid or jurisdiction.id}"
+            f"post {post.label!r} is not held by {organization.name!r}"
         )
     return organization_sort_key(organization, jurisdiction) + _post_rank(post)
 
@@ -303,7 +300,7 @@ def _post_rank(post: Post) -> tuple:
 def in_display_order[O: Organization](organizations: Iterable[O]) -> list[O]:
     """Copies of ``organizations``, and of each one's posts, in display order.
 
-    This is the order a Jurisdiction's ``organizations`` and each
+    This is the order a Jurisdiction's Organizations and each
     Organization's ``posts`` are written in. An Organization whose ``posts``
     is None keeps None. The Organizations passed in are not changed.
     """
@@ -321,15 +318,22 @@ def in_display_order[O: Organization](organizations: Iterable[O]) -> list[O]:
     ]
 
 
-def post_sort_keys(jurisdictions: Iterable[Jurisdiction]) -> dict[UUID, tuple]:
-    """``post_sort_key`` for every Post of ``jurisdictions``, by Post id."""
-    return {
-        post.id: post_sort_key(post, jurisdiction)
-        for jurisdiction in jurisdictions
-        for organization in jurisdiction.organizations
-        for post in organization.posts or []
-        if post.id is not None
-    }
+def post_sort_keys(
+    jurisdictions: Iterable[Jurisdiction], organizations: Iterable[Organization]
+) -> dict[UUID, tuple]:
+    """``post_sort_key`` for every Post of ``organizations`` that belong to ``jurisdictions``, by Post id."""
+    jurisdictions = list(jurisdictions)
+    keys: dict[UUID, tuple] = {}
+    for organization in organizations:
+        jurisdiction = next(
+            (j for j in jurisdictions if _member_of(organization, j)), None
+        )
+        if jurisdiction is None:
+            continue
+        for post in organization.posts or []:
+            if post.id is not None:
+                keys[post.id] = post_sort_key(post, organization, jurisdiction)
+    return keys
 
 
 def _held_on(membership: Membership, asof: datetime) -> bool:

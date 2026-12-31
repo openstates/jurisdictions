@@ -1,8 +1,9 @@
 """The government that governs a Division.
 
-A Jurisdiction has a classification, typed URLs, and the Organizations
-(councils, boards, committees) that make up the government. Its OCD ID is
-``ocd-jurisdiction/<division>/<classification>``. Shapes follow the Open
+A Jurisdiction has a classification and typed URLs. The Organizations
+(councils, boards, committees) that make up the government are records of
+their own, each naming its Jurisdiction in ``jurisdiction_id``. Its OCD ID
+is ``ocd-jurisdiction/<division>/<classification>``. Shapes follow the Open
 Civic Data jurisdiction.
 """
 
@@ -12,8 +13,7 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
-from civic_schemas.ids import generate_id, key_link
-from civic_schemas.organization import Organization
+from civic_schemas.ids import generate_id
 from civic_schemas.shared.administrative_level import AdministrativeLevelName
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail
@@ -89,10 +89,7 @@ class Jurisdiction(Record, RelationshipHolder):
     """A government that governs a Division.
 
     The OCD ID is recommended but optional; without one, give the ``id``.
-    Its organizations then name it, and derive their ids, by that ``id``.
-
-    Organizations placed in it are copied, given its ``jurisdiction_id``,
-    and so their ids; the Organization objects passed in are not changed.
+    Its Organizations then name it, and derive their ids, by that ``id``.
 
     Reference: https://github.com/opencivicdata/docs.opencivicdata.org/blob/master/data/datatypes.rst#id3
     """
@@ -142,10 +139,6 @@ class Jurisdiction(Record, RelationshipHolder):
     feature_flags: list[str] = Field(
         default_factory=list,
         description="Features available for this jurisdiction, each a string. Empty when none.",
-    )
-    organizations: list[Organization] = Field(
-        default_factory=list,
-        description="The organizing bodies that govern a jurisdiction. Examples: City Council Committee, Parks and Recreation, Library Board, etc.",
     )
     governing_charter: WebUrl | None = Field(
         default=None,
@@ -221,38 +214,6 @@ class Jurisdiction(Record, RelationshipHolder):
         return self
 
     @model_validator(mode="after")
-    def link_organizations(self) -> "Jurisdiction":
-        """Place a copy of each organization in this Jurisdiction, with its jurisdiction_id and id.
-
-        An organization names this Jurisdiction by its ocdid, or by its id
-        when there is no ocdid; a link written either way is accepted.
-        """
-        link = self.ocdid or self.id
-        linked: list[Organization] = []
-        seen: dict[UUID, str] = {}
-        for given in self.organizations or []:
-            if given.jurisdiction_id is not None and key_link(
-                given.jurisdiction_id
-            ) != key_link(link):
-                raise ValueError(
-                    f"Organization {given.name!r} belongs to "
-                    f"{str(given.jurisdiction_id)!r}, not {str(link)!r}"
-                )
-            organization = given.model_copy(deep=True)
-            organization._set("jurisdiction_id", link)
-            organization.derive_id()
-            if organization.id in seen:
-                raise ValueError(
-                    f"Organizations {seen[organization.id]!r} and "
-                    f"{organization.name!r} share an id: the same name under the "
-                    "same parent in one jurisdiction"
-                )
-            seen[organization.id] = organization.name
-            linked.append(organization)
-        self._set("organizations", linked)
-        return self
-
-    @model_validator(mode="after")
     def check_relationships(self) -> "Jurisdiction":
         """Fill relationship ids from this jurisdiction's id and check the list."""
         self.link_own_relationships()
@@ -264,5 +225,5 @@ def _not_a_government(value: str) -> str:
     return (
         f"{value!r} is not a kind of government ({kinds}). A legislature, "
         "council, chamber, court, or other body within a government is an "
-        "Organization: list it in the Jurisdiction's organizations."
+        "Organization: give it the Jurisdiction's OCD ID as its jurisdiction_id."
     )
