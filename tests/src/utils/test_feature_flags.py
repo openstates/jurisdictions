@@ -3,13 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from civic_schemas.jurisdiction import ClassificationEnum
+from civic_schemas.jurisdiction import ClassificationEnum, JurisdictionMetadata
 from civic_schemas.shared.source import SourceType
-from src.models.jurisdiction import (
-    Jurisdiction,
-    JurisdictionMetadata,
-    URLObject,
-)
+from src.models.jurisdiction import Jurisdiction
 from src.models.shared.identifiers import Identifier
 from src.models.shared.source import (
     Source,
@@ -47,9 +43,7 @@ def _sourcing() -> Sourcing:
 
 
 def _metadata() -> JurisdictionMetadata:
-    return JurisdictionMetadata(
-        urls=[URLObject(url_type="people", url="https://www.sausalito.gov/council")]
-    )
+    return JurisdictionMetadata(special_district_type="Community Services District")
 
 
 def _identifiers() -> list[Identifier]:
@@ -109,7 +103,7 @@ def test_organizations_are_not_a_jurisdiction_field() -> None:
 def test_empty_none_and_placeholder_fields_are_not_flagged() -> None:
     jurisdiction = _jurisdiction(
         url=STUB_URL,
-        metadata=JurisdictionMetadata(urls=[]),
+        metadata=JurisdictionMetadata(),
         sourcing=Sourcing(),
         governing_charter=STUB_URL,
         identifiers=[],

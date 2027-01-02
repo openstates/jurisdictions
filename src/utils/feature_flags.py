@@ -45,7 +45,7 @@ def _is_populated(field: str, value: Any) -> bool:
     if field in {"url", "governing_charter"}:
         return not _is_placeholder_url(value)
     if field == "metadata":
-        return bool(value.urls)
+        return bool(value.model_dump(exclude_none=True))
     if field == "sourcing":
         return bool(value.fields)
     return bool(value)

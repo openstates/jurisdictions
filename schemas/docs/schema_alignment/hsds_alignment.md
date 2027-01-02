@@ -74,7 +74,7 @@ service names the area it covers.
 
 | | |
 |---|---|
-| Same idea | `id` = `id`; `name` = `name`; `display_name` or the first of `other_names` = `alternate_name` (HSDS has one); `url` = `website`; `metadata.urls` and `governing_charter` = `additional_websites` (`url` objects, with `url_type` or "charter" as the `label`); `contact_details` = `email`, `phones`, and `locations` (see ContactDetail below); `ocdid` and `identifiers` = `organization_identifiers`; a Wikidata identifier (`wikidata` / `qid`) = `uri` as its entity IRI (`http://www.wikidata.org/entity/<qid>`), HSDS's persistent identifier for the organization; `valid_from` → `year_incorporated` (the year only) |
+| Same idea | `id` = `id`; `name` = `name`; `display_name` or the first of `other_names` = `alternate_name` (HSDS has one); `url` = `website`; `governing_charter` = `additional_websites` (a `url` object labeled "charter"); `contact_details` = `email`, `phones`, and `locations` (see ContactDetail below); `ocdid` and `identifiers` = `organization_identifiers`; a Wikidata identifier (`wikidata` / `qid`) = `uri` as its entity IRI (`http://www.wikidata.org/entity/<qid>`), HSDS's persistent identifier for the organization; `valid_from` → `year_incorporated` (the year only) |
 | Relationships | A `funder` relationship = a `funding` entry whose `source` names the funding government. HSDS has no other relationship between organizations besides `parent_organization_id`. |
 | Classification | `classification` → an `attribute` with a `taxonomy_term` from a taxonomy of Jurisdiction classifications. HSDS's `legal_status` is free text about the conditions an organization operates under, not its kind. |
 | Only in HSDS | `description` (required), `logo`, `legal_status`, `programs`, `funding` from non-government sources, `metadata` change records |
@@ -84,7 +84,7 @@ service names the area it covers.
 
 | | |
 |---|---|
-| Same idea | `id` = `id`; `name` = `name`; first of `other_names` = `alternate_name`; `description` = `description` (required in HSDS); `url` = `website`; `image.url` = `logo`; `identifiers` = `organization_identifiers`; `parent_id` = `parent_organization_id`, or the Jurisdiction's `id` when the body has no parent body (HSDS has no `jurisdiction_id`, so the government is the parent organization); `contact_details` = `email`, `phones`, `locations`; a `funder` relationship = `funding` |
+| Same idea | `id` = `id`; `name` = `name`; first of `other_names` = `alternate_name`; `description` = `description` (required in HSDS); `url` = `website`; `metadata.urls` = `additional_websites` (`url` objects, with `url_type` as the `label`); `image.url` = `logo`; `identifiers` = `organization_identifiers`; `parent_id` = `parent_organization_id`, or the Jurisdiction's `id` when the body has no parent body (HSDS has no `jurisdiction_id`, so the government is the parent organization); `contact_details` = `email`, `phones`, `locations`; a `funder` relationship = `funding` |
 | Classification | `classification` → an `attribute` with a term from a taxonomy of Organization classifications. |
 | People | HSDS has no people except named contacts. A Membership in one of the body's Posts can export as a `contact`: the Person's `name`; the Post's `label` or `role` = `title`; the body's `name` = `department`; the Person's or Post's email and phones. |
 | Only in HSDS | `legal_status`, `programs`, `metadata` change records |

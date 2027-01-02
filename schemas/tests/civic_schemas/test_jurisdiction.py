@@ -47,7 +47,6 @@ def _build_jurisdiction(ocdid: str, id_value=None) -> Jurisdiction:
         "name": "Sample Jurisdiction",
         "url": "https://example.gov",
         "classification": ClassificationEnum.GOVERNMENT.value,
-        "metadata": {"urls": []},
     }
     if id_value is not None:
         kwargs["id"] = id_value
@@ -66,7 +65,6 @@ def test_jurisdiction_id_defaults_to_uuid5_of_ocdid(
         name="Sample Jurisdiction",
         url="https://example.gov",
         classification=classification,
-        metadata={"urls": []},
         updated_at=datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
     )
 
@@ -87,7 +85,6 @@ def test_jurisdiction_mutable_facts_do_not_change_uuid() -> None:
         "ocdid": ocdid,
         "name": "Seattle City Government",
         "classification": ClassificationEnum.GOVERNMENT,
-        "metadata": {"urls": []},
         "updated_at": datetime(2026, 3, 7, tzinfo=UTC),
     }
     source = Source(
@@ -112,11 +109,7 @@ def test_jurisdiction_mutable_facts_do_not_change_uuid() -> None:
         Jurisdiction(
             **{
                 **base,
-                "metadata": {
-                    "urls": [
-                        {"url_type": "people", "url": "https://www.seattle.gov/council"}
-                    ]
-                },
+                "metadata": {"partner_note": "verified by phone"},
             }
         ),
         Jurisdiction(**{**base, "name": "City of Seattle"}),
@@ -150,7 +143,6 @@ def test_jurisdiction_rejects_mismatched_classification_suffix() -> None:
             name="Sample Jurisdiction",
             url="https://example.gov",
             classification=ClassificationEnum.GOVERNMENT,
-            metadata={"urls": []},
         )
 
 
@@ -175,7 +167,6 @@ def test_jurisdiction_url_round_trips_exact_string() -> None:
             name="Sample Jurisdiction",
             url=url,
             classification=ClassificationEnum.GOVERNMENT,
-            metadata={"urls": []},
         )
         assert jurisdiction.model_dump(mode="json")["url"] == url, (
             f"{url!r} was rewritten on dump"
@@ -198,7 +189,6 @@ def test_jurisdiction_url_rejects_non_http_values() -> None:
                 name="Sample Jurisdiction",
                 url=bad_url,
                 classification=ClassificationEnum.GOVERNMENT,
-                metadata={"urls": []},
             )
 
 
@@ -213,7 +203,6 @@ def test_jurisdiction_valid_without_url() -> None:
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         classification=ClassificationEnum.GOVERNMENT,
-        metadata={"urls": []},
     )
 
     assert jurisdiction.url is None
@@ -227,7 +216,6 @@ def test_jurisdiction_without_url_round_trips() -> None:
         ocdid="ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         name="Seattle City Government",
         classification=ClassificationEnum.GOVERNMENT,
-        metadata={"urls": []},
     )
 
     restored = Jurisdiction.model_validate_json(jurisdiction.model_dump_json())
@@ -247,7 +235,6 @@ def test_jurisdiction_url_absence_does_not_change_uuid() -> None:
         "ocdid": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
         "name": "Seattle City Government",
         "classification": ClassificationEnum.GOVERNMENT,
-        "metadata": {"urls": []},
         "updated_at": datetime(2026, 4, 8, 12, 0, tzinfo=UTC),
     }
 
@@ -269,8 +256,20 @@ def test_jurisdiction_empty_url_is_read_as_none() -> None:
     assert jurisdiction.url is None
 
 
-def test_jurisdiction_metadata_fields_are_optional():
-    assert JurisdictionMetadata().urls == []
+def test_jurisdiction_metadata_declares_no_urls():
+    assert "urls" not in JurisdictionMetadata.model_fields
+    assert JurisdictionMetadata().model_dump(mode="json") == {}
+
+
+def test_jurisdiction_metadata_writes_only_the_keys_given():
+    jurisdiction = Jurisdiction(
+        ocdid="ocd-jurisdiction/country:us/state:ca/place:marin_city/special_purpose_district",
+        name="Marin City Community Services District",
+        metadata={"special_district_type": "Community Services District"},
+    )
+    assert jurisdiction.model_dump(mode="json")["metadata"] == {
+        "special_district_type": "Community Services District"
+    }
 
 
 def test_jurisdiction_metadata_keeps_third_party_keys():

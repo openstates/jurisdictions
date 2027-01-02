@@ -82,7 +82,7 @@ def test_a_golden_governing_body_cites_each_listed_page(relative: str) -> None:
 def test_a_golden_jurisdiction_lists_no_body_pages(relative: str) -> None:
     record = yaml.safe_load((GOLDEN_ROOT / relative).read_text())
 
-    assert not (record.get("metadata") or {}).get("urls")
+    assert "urls" not in (record.get("metadata") or {})
     assert URLS not in record["sourcing"]["fields"]
 
 

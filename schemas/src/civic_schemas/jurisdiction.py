@@ -1,6 +1,6 @@
 """The government that governs a Division.
 
-A Jurisdiction has a classification and typed URLs. The Organizations
+A Jurisdiction has a classification and a website. The Organizations
 (councils, boards, committees) that make up the government are records of
 their own, each naming its Jurisdiction in ``jurisdiction_id``. Its OCD ID
 is ``ocd-jurisdiction/<division>/<classification>``. Shapes follow the Open
@@ -52,14 +52,14 @@ class ClassificationEnum(CivicEnum):
 
 
 class URLEnum(CivicEnum):
-    """Common kinds of jurisdiction URL. ``URLObject.url_type`` also accepts other values."""
+    """Common kinds of page URL for a government body. ``URLObject.url_type`` also accepts other values."""
 
     PEOPLE = "people"
     MEETINGS = "meetings"
 
 
 class URLObject(CivicModel):
-    """A URL object for defining known url types for a jurisdiction."""
+    """A typed page URL, such as a body's member roster or meeting calendar."""
 
     url_type: URLEnum | str = Field(
         ...,
@@ -77,12 +77,11 @@ class URLObject(CivicModel):
 
 
 class JurisdictionMetadata(Metadata):
-    """Optional, typed facts about a Jurisdiction, plus any extra keys."""
+    """Other facts about a Jurisdiction, as keys of their own.
 
-    urls: list[URLObject] = Field(
-        default_factory=list,
-        description="List of URLs related to the jurisdiction.",
-    )
+    It declares no fields. A body's member roster and meeting pages belong to
+    its Organization's ``metadata.urls``.
+    """
 
 
 class Jurisdiction(Record, RelationshipHolder):

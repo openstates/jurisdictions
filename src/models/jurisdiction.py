@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 import yaml
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import Field, model_validator
 
 from civic_schemas import jurisdiction
 from civic_schemas.shared.dates import CivicDateTime
@@ -30,16 +30,6 @@ from src.models.shared.source import Sourcing
 logger = logging.getLogger(__name__)
 
 PROJECT_PATH = "jurisdictions/"
-
-
-class URLObject(jurisdiction.URLObject):
-    model_config = ConfigDict(extra="forbid")
-
-
-class JurisdictionMetadata(jurisdiction.JurisdictionMetadata):
-    urls: list[URLObject] = narrowed(
-        jurisdiction.JurisdictionMetadata, "urls", default_factory=list
-    )
 
 
 class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
@@ -70,9 +60,6 @@ class Jurisdiction(PipelineRecord, jurisdiction.Jurisdiction):
     )
     relationships: list[Relationship] = narrowed(
         jurisdiction.Jurisdiction, "relationships", default_factory=list
-    )
-    metadata: JurisdictionMetadata | None = narrowed(
-        jurisdiction.Jurisdiction, "metadata", default=None
     )
     sourcing: Sourcing = sourcing_field()
     reviews: list[Review] = reviews_field()
