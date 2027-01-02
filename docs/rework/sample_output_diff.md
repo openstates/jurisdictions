@@ -3,13 +3,63 @@ id: sample-output-diff
 type: rework-guide
 owner: rework
 status: active
-last_updated: 2026-12-26
+last_updated: 2027-01-01
 tags: [rework, phase-11, golden, diff]
-task: "Phase 11 — Task 11.1 (issue #142)"
-scope: "Every difference between the golden files on main, the golden files on rework/142-sample-output-migration, and what the canonical pipeline renders from the controlled fixtures, classified."
+task: "Phase 11 — Tasks 11.1–11.3 (issue #142)"
+scope: "Every difference between the golden files on main, the golden files on rework/142-sample-output-migration, and what the canonical pipeline renders from the controlled fixtures, classified; the facts checked; how the golden files were produced."
 ---
 
 # Sample Output Diff (Task 11.1)
+
+## Status on 2027-01-01
+
+**A. main → branch, rerun at 127ca0a** (`compare_trees`, records paired by
+kind and `record_key`; `quarantine/` and `updated_output_for_review/` left
+out):
+
+| | main | branch |
+| --- | --- | --- |
+| Divisions | 6 | 20 |
+| Jurisdictions | 6 | 14 |
+| Organizations | 0 (nested in Jurisdictions) | 12 |
+| Posts | 0 (nested in Organizations) | 21 |
+
+283 differences: 10 records are paired, with 214 field differences, and 69
+files exist on one side only. The two files only on `main` are the Marin
+City Division and Jurisdiction under their old `county:marin/cdp:marin_city`
+ids (#232). The 67 only on the branch are the new records listed in the
+sections below, the Texas set (#298), and the records that were nested on
+`main` and are now files of their own. Every paired field difference is a
+row of §A or of a dated section below. No difference is unexplained.
+
+**B. branch → pipeline.** §B below describes the pipeline as it was on
+2026-12-26 and is kept as history. Since 425fa4a,
+`tests/integration/golden/test_golden_pipeline_output.py` compares every
+golden file with the record the survey run writes from the controlled
+fixtures, field by field. Every golden record the survey run produces
+matches it exactly. What it does not produce is registered in
+`tests/integration/golden/gaps.py`, each entry naming the ticket of the
+pipeline that will:
+
+| Gap | Records or fields | Ticket |
+| --- | --- | --- |
+| ANC 1A Division, its District 1 and District 11, Jurisdiction, Organization and its 1A01 Post | 6 records | #305 (DC GIS) |
+| Austin Council District 8, Seattle Council District 1 | 2 records | #304 (city GIS) |
+| Marin City CDP Division | 1 record | #261 |
+| Marin City CSD Jurisdiction, Board of Directors and its Director Post | 3 records | #307 (special districts) |
+| Sausalito school district `identifiers.cde.cds_code` | field | #308 |
+| Sausalito school district `identifiers.census.countyfp`, `county_names` | fields | #289 |
+| Sausalito school district `relationships` | field | #309 |
+
+The open decisions in §"Result" are settled: place Divisions take the
+TIGER/Line `NAME` as `display_name` (98d9ef8), and file names follow the
+path policy in `src/render_yaml.py` (slug of the Division `display_name`,
+Jurisdiction or Organization `name`, or Organization and Post label). The
+five regressions filed on 2026-12-26 (#293–#297) are implemented on this
+branch; the issues stay open until it merges.
+
+**Task 11.2** is recorded in §"Facts checked (2027-01-01)" and **Task 11.3**
+in §"How the golden files were produced (2027-01-01)".
 
 Two comparisons, both run with `compare_trees` from
 `tests/integration/golden/harness.py` (records paired by kind and ocdid):
@@ -274,3 +324,88 @@ to the council page and the Legistar calendar.
 Not yet listed: Austin, Seattle, ANC 1A, Marin City. A page that turns into a
 placeholder still returns 200, so re-checking listed pages needs a content
 check, not only a website check.
+
+Superseded on 2026-12-30: the pages moved from the Jurisdiction to its
+Organization (see below), and `config/jurisdiction_urls.yaml` was replaced by
+the `urls` of each entry in `config/governing_bodies.yaml`.
+
+## Changes from 2026-12-27 to 2027-01-01
+
+Each change below was approved by the maintainer before the golden files
+were written, and each is covered by a passing golden comparison.
+
+| Change | Records | Class | Commit or issue |
+| --- | --- | --- | --- |
+| Governing bodies listed for Austin, Seattle, Travis County, Austin ISD, Marin City CSD and the DC Council | 6 Organizations | `EXPECTED_NEW_FIELD` (new records) | e070592, #295 |
+| The survey run writes the Seattle, Marin County, Sausalito school district and Minnesota records; Seattle and Austin MN verify | 8 Divisions and Jurisdictions | `EXPECTED_NEW_FIELD` (new records) | 2e126ea, 62cff4f |
+| Place Divisions named by TIGER/Line `NAME` ("Sausalito", not "Sausalito city"), the Census legal name in `other_names` | every place Division | `SOURCE_CORRECTION` | 98d9ef8 |
+| Places list their state legislative districts (`census` / `sldust`, `sldlst`), cited to the Census relationship files | place Divisions | `EXPECTED_NEW_FIELD` | 98d9ef8, #297 |
+| Jurisdiction `url` from researched, USA.gov and checked sources; a researched website the survey already lists is skipped | Jurisdictions | `SOURCE_CORRECTION` | e59d0a6, bf08d3d, #294 |
+| Every Source keyed by a required `slug` | every record | `STRUCTURAL` | 0a9bb2f, 83ea3ed |
+| Researched Division names (`config/division_names.yaml`) listed after the TIGER names in `other_names` | Sausalito school district | `EXPECTED_NEW_FIELD` | 46d0bf9 |
+| School districts record the seven-digit NCES `LEAID` (`nces` / `lea`) and the state district id (`nces` / `st_leaid`) | school district Divisions | `EXPECTED_NEW_FIELD` | c47becd |
+| Jurisdictions record `census` / `gus_unit_type` alongside `gus_pid` | every survey Jurisdiction | `EXPECTED_NEW_FIELD` | 317c2e4 |
+| The init_migration pipeline removed; records are written only from source files | none (code) | `STRUCTURAL` | 94f5310 |
+| Organizations written as their own files under `organizations/`; `Jurisdiction.organizations` removed | 12 Organizations | `STRUCTURAL` | 317c2e4, #222 |
+| Member roster and meeting pages moved from `Jurisdiction.metadata.urls` to the Organization's `metadata.urls`, each cited to its own source | Organizations, Jurisdictions | `STRUCTURAL` | 317c2e4 |
+| A school district whose NCES directory name differs from TIGER/Line is named by NCES: abbreviations (ISD, CISD, USD, SD, Dist) spelled out, the Arizona state code dropped, title case when NCES writes capitals; the TIGER name moves to `other_names` | Sausalito school district Division ("Sausalito Marin City") | `SOURCE_CORRECTION` | 317c2e4, #310 |
+| Records carry an OCD id `ocd-<type>/<uuid>` (Organization, Post); links name OCD ids (`Post.organization_id`, `Organization.parent_id`, `Relationship.target_id`) | every Organization and Post; the Sausalito school district's relationship targets | `IDENTIFIER_MIGRATION` | a7c21ab |
+| Posts written as their own files under `posts/`, from the `posts` list of each body in `config/governing_bodies.yaml`: every at-large seat, and a district seat when its Division is golden | 19 new Posts (with the two Texas Posts, 21) | `EXPECTED_NEW_FIELD` (new records) | a7c21ab |
+| Output folders: `<kind>/<area>/` for an area's own records, then a folder per TIGER/Line layer (Divisions) or Government Units Survey type (Jurisdictions, Organizations, Posts), replacing `local/` | every golden file (path only) | `STRUCTURAL` | a7c21ab |
+| ANC 1A Organization rebuilt from `config/governing_bodies.yaml`: cited to D.C. Code § 1-309.06 and the Office of ANCs profile; `url` https://anc1a.org/; contact details from anc1a.org; seats 1A01–1A10 | ANC 1A Organization, 1A01 Post | `SOURCE_CORRECTION` | a7c21ab |
+| Austin ISD trustee district OCD ids added as overrides (`…/school_district:austin_isd/district:1`–`7`), for the district seats | config only | `EXPECTED_NEW_FIELD` | #315 |
+| `JurisdictionMetadata.urls` removed; Marin City CSD no longer writes `urls: []` | Marin City CSD Jurisdiction | `STRUCTURAL` | 4aede6a |
+| A school district Jurisdiction takes the same NCES name rule: "Sausalito Marin City", with the TIGER name and then the survey name in `other_names`; the file is renamed to follow the name | Sausalito school district Jurisdiction | `SOURCE_CORRECTION` | 127ca0a, #310 |
+
+Filed while doing this work: #314 (source the Texas Legislature records from
+`.gov` records instead of Open States metadata), #315 (propose the Austin ISD
+trustee district ids to Open Civic Data), #316 (propose `county_subdivision`
+ids for Minnesota townships to Open Civic Data; Austin township is
+`county:mower/place:austin` upstream).
+
+## Facts checked (2027-01-01)
+
+Task 11.2: each factual value added or changed in the golden files, and the
+government source it was checked against. Seat lists are cited in the golden
+files to every source of their entry in `config/governing_bodies.yaml`.
+
+| Fact | Checked against |
+| --- | --- |
+| Tacoma council: Mayor, Positions 1–5 by district, 6–8 at large | City Charter §2.1; the council page ("five Councilmanic districts and three at-large") |
+| Sausalito council: five members at large, a mayor and vice mayor chosen from them | the council page (`/government/city_council/index.php`), read 2026-12-27 |
+| Austin ISD board: District 1–7, At-Large Position 8 and 9 | austinisd.org board members page; TASB policy BBB |
+| Travis County Commissioners Court: County Judge, Precinct 1–4 | Texas Constitution Art. V §§15, 18; Local Government Code ch. 81; the Commissioners Court page |
+| Seattle council: Positions 1–7 by district, 8 and 9 at large | the 2013 charter amendment (King County Elections copy); seattle.gov's council district page; seattle.gov refused automated reads on 2027-01-01 (403) |
+| Austin council: Mayor, District 1–10 | the City Charter (austintexas.gov); the council page, read 2026-12-27 |
+| DC Council: Chairman, four at-large members, Ward 1–8 | D.C. Code § 1-204.01; dccouncil.gov councilmembers page, read 2026-12-27 |
+| Marin City CSD Board of Directors: five directors | Marin LAFCO's district profile; AB 2455 (2014) and SB 135 (2005); the district's board page, read 2026-12-27 |
+| ANC 1A: ten single-member districts 1A01–1A10, two-year terms | oanc.dc.gov ANC 1A profile; D.C. Code § 1-309.06 |
+| ANC 1A address 1380 Harvard St NW, phone, email, website | anc1a.org (the OANC profile still lists the older 3400 11th St address) |
+| Sausalito school district name | NCES CCD 2024-25 directory ("Sausalito Marin City"); the district's site ("Sausalito Marin City School District") |
+| Austin ISD, Travis County, State of Texas names and websites | TIGER/Line, texas.gov, the recorded website check run (see §"Jurisdiction websites") |
+| Austin township, MN is a county subdivision (TIGER `2709902926`, MTFCC G4040) | TIGER/Line 2025 county subdivisions; the OCD roster |
+
+Facts the pipeline derives from Census, NCES and OCD files (geoids, FIPS
+codes, areas, populations, LEAIDs, legislative district links) are checked by
+the golden comparison against the controlled fixtures, which are excerpts of
+those files.
+
+## How the golden files were produced (2027-01-01)
+
+Task 11.3. The maintainer's 2026-12-26 decision stands: the golden files are
+the target, and the pipeline converges on them. Each golden change was shown
+to the maintainer and approved before it was written, in one of two ways:
+
+- **Records the survey run produces:** written from the survey run's output
+  for the controlled fixtures, with approved corrections made in code, so
+  that `test_golden_pipeline_output.py` passes with no difference. For these
+  records the checked-in file is exactly what the pipeline writes, so
+  regenerating them reproduces the same files.
+- **Records no pipeline produces yet:** written from `config/` entries
+  (governing bodies and seats) rendered by the pipeline's own models and
+  writer, or researched by hand, and registered in `gaps.py` with the
+  ticket that will produce them.
+
+No separate regeneration command was added. `scripts/regenerate_sample_output.py`
+still loads the checked-in YAML, so it cannot show drift; the survey-run
+comparison does.
