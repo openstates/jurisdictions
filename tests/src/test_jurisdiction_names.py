@@ -158,6 +158,36 @@ def test_a_school_district_is_named_by_its_tiger_name() -> None:
     assert named.name == "Austin Independent School District"
     assert named.other_names == ["AUSTIN IND SCH DIST 901"]
     assert named.sources == [TIGER]
+    assert named.other_name_sources == [SURVEY]
+
+
+NCES = _source("LEA Universe Survey, Directory", "nces_ccd_lea_2024_2025")
+
+
+def test_a_school_district_is_named_by_a_differing_nces_name() -> None:
+    named = jurisdiction_name(
+        _government("SAUSALITO MARIN CITY SCHOOL DIST", GovernmentType.SCHOOL_DISTRICT),
+        _division("Sausalito Elementary School District", None, layer="school_district"),
+        nces_name=("Sausalito Marin City", NCES),
+    )
+
+    assert named.name == "Sausalito Marin City"
+    assert named.sources == [NCES]
+    assert named.other_names == [
+        "Sausalito Elementary School District",
+        "SAUSALITO MARIN CITY SCHOOL DIST",
+    ]
+    assert named.other_name_sources == [TIGER, SURVEY]
+
+
+def test_an_nces_name_is_used_only_for_a_school_district() -> None:
+    named = jurisdiction_name(
+        _government("CITY OF AUSTIN", GovernmentType.MUNICIPAL),
+        _division("Austin", "Austin city"),
+        nces_name=("Austin ISD", NCES),
+    )
+
+    assert named.name == "City of Austin"
 
 
 def test_a_state_government_takes_its_listed_official_name() -> None:

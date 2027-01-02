@@ -13,7 +13,9 @@ TRAVIS``, ``AUSTIN IND SCH DIST 901``). A Jurisdiction is named:
   same file, ``District of Columbia`` (D.C. Code § 1-102);
 - a county: by its TIGER legal name (``NAMELSAD``, ``Travis County``);
 - a school district: by its TIGER name (``Austin Independent School
-  District``);
+  District``), or by its NCES directory name when the two differ, under the
+  rule its Division's ``display_name`` follows (``Sausalito Marin City``); the
+  TIGER name is then kept first in ``other_names``, cited to TIGER;
 - a city, town, village, borough or township: by the survey's form of
   government and the TIGER spelling of the place (``City of Austin``,
   ``Town of Jackson's Gap``), when the rest of the survey's name is the
@@ -99,13 +101,14 @@ def load_state_government_names(
 
 
 class JurisdictionName(BaseModel):
-    """A Jurisdiction's name and other names, with the sources for its name."""
+    """A Jurisdiction's name and other names, with the sources for each."""
 
     model_config = ConfigDict(frozen=True)
 
     name: str
     other_names: list[str] = []
     sources: list[Source]
+    other_name_sources: list[Source] = []
 
 
 def title_case(name: str) -> str:
@@ -140,11 +143,27 @@ def _named(
     *,
     keep_survey_name: bool = True,
 ) -> JurisdictionName:
-    differs = _comparable(government.name) != _comparable(name)
+    kept = keep_survey_name and _comparable(government.name) != _comparable(name)
     return JurisdictionName(
         name=name,
-        other_names=[government.name] if keep_survey_name and differs else [],
+        other_names=[government.name] if kept else [],
         sources=sources,
+        other_name_sources=[government.source] if kept else [],
+    )
+
+
+def _nces_named(
+    name: str,
+    source: Source,
+    government: GovernmentRecord,
+    division: CensusDivisionRecord,
+) -> JurisdictionName:
+    survey = _named(name, government, [source])
+    return JurisdictionName(
+        name=name,
+        other_names=[division.name, *survey.other_names],
+        sources=[source],
+        other_name_sources=[division.geometry_source, *survey.other_name_sources],
     )
 
 
@@ -161,10 +180,13 @@ def jurisdiction_name(
     division: CensusDivisionRecord,
     *,
     state_names: StateGovernmentNames | None = None,
+    nces_name: tuple[str, Source] | None = None,
 ) -> JurisdictionName:
     """The name of the Jurisdiction of ``government``, which governs ``division``.
 
-    ``state_names`` defaults to ``config/state_government_names.yaml``. A
+    ``nces_name`` is a school district's NCES directory name and its source,
+    given when it differs from the TIGER name; other government types ignore
+    it. ``state_names`` defaults to ``config/state_government_names.yaml``. A
     state government, or the District of Columbia government, that file does
     not list, a county with no TIGER legal name, and a government type with
     no naming rule raise ``ValueError``.
@@ -188,6 +210,8 @@ def jurisdiction_name(
             raise ValueError(f"county {division.geoid} has no TIGER legal name (NAMELSAD)")
         return _named(division.namelsad, government, [division.geometry_source])
     if kind is GovernmentType.SCHOOL_DISTRICT:
+        if nces_name is not None:
+            return _nces_named(*nces_name, government, division)
         return _named(division.name, government, [division.geometry_source])
     if kind in (GovernmentType.MUNICIPAL, GovernmentType.TOWNSHIP_MCD):
         return _place_name(government, division)

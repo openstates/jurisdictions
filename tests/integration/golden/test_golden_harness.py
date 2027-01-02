@@ -234,7 +234,7 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
         "District of Columbia",
         "Marin City Community Services District",
         "Marin County",
-        "Sausalito Elementary School District",
+        "Sausalito Marin City",
         "State of Texas",
         "Township of Austin",
         "Travis County",

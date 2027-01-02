@@ -2559,6 +2559,60 @@ def test_a_differing_nces_name_is_written_spelled_out_in_title_case_without_its_
     assert division.other_names == [tiger_name]
 
 
+def _sausalito_sd_government():
+    return _government(
+        census_government_id="115874",
+        name="SAUSALITO MARIN CITY SCHOOL DIST",
+        normalized_name="sausalito marin city school dist",
+        government_type=GovernmentType.SCHOOL_DISTRICT,
+        government_subtype="03 - ELEMENTARY AND SECONDARY",
+        unit_type_code="5",
+        state="CA",
+        state_fips="06",
+        county_fips="041",
+        place_fips=None,
+        county_name="MARIN",
+        website=None,
+    )
+
+
+def test_a_school_district_jurisdiction_takes_a_differing_nces_name() -> None:
+    models = build_canonical_models(
+        government=_sausalito_sd_government(),
+        resolved_division=_sausalito_sd_division(),
+        validation=_sausalito_sd_verified(),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
+        division_names=DivisionNames(),
+        lea_directory=_named_directory("0636000", "Sausalito Marin City", "CA-2165474"),
+    )
+    jurisdiction = models.jurisdiction
+
+    assert jurisdiction.name == "Sausalito Marin City"
+    assert jurisdiction.sourcing.sources_for("name") == [LEA_DIRECTORY_SOURCE]
+    assert jurisdiction.other_names == [
+        "Sausalito Elementary School District",
+        "SAUSALITO MARIN CITY SCHOOL DIST",
+    ]
+    assert [s.dataset for s in jurisdiction.sourcing.sources_for("other_names")] == [
+        models.division.sourcing.sources_for("geometries")[0].dataset,
+        "Government Units Survey",
+    ]
+
+
+def test_a_school_district_jurisdiction_keeps_a_tiger_name_nces_agrees_with() -> None:
+    models = build_canonical_models(
+        government=_sausalito_sd_government(),
+        resolved_division=_district("0636000", "Sausalito Marin City School District"),
+        validation=_sausalito_sd_verified(),
+        jurisdiction_websites=NO_RESEARCHED_WEBSITES,
+        division_names=DivisionNames(),
+        lea_directory=_named_directory("0636000", "Sausalito Marin City", "CA-2165474"),
+    )
+
+    assert models.jurisdiction.name == "Sausalito Marin City School District"
+    assert LEA_DIRECTORY_SOURCE not in models.jurisdiction.sourcing.sources_for("name")
+
+
 def test_canonical_models_carry_the_listed_division_names() -> None:
     models = build_canonical_models(
         government=_government(),

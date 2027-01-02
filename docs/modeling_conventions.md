@@ -157,8 +157,12 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     `other_names`.
   - A county: its TIGER/Line legal name (`NAMELSAD`), such as "Travis
     County" for the listing's "COUNTY OF TRAVIS".
-  - A school district: its TIGER/Line name, such as "Austin Independent
-    School District" for "AUSTIN IND SCH DIST 901".
+  - A school district: the name its Division's `display_name` takes. That
+    is the TIGER/Line name, such as "Austin Independent School District" for
+    "AUSTIN IND SCH DIST 901", or the NCES directory name when the two
+    differ, cited to the directory: "Sausalito Marin City" for "SAUSALITO
+    MARIN CITY SCHOOL DIST". The TIGER/Line name is then the first of
+    `other_names`, cited to TIGER/Line.
   - A city, town, village, borough or township: the listing's form of
     government followed by the TIGER/Line place name, such as "City of
     Austin" or "Town of Jackson's Gap" for "TOWN OF JACKSONS GAP". When the

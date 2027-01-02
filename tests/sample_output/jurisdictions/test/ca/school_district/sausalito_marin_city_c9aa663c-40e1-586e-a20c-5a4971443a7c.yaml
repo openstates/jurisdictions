@@ -2,9 +2,10 @@ id: c9aa663c-40e1-586e-a20c-5a4971443a7c
 ocdid: ocd-jurisdiction/country:us/state:ca/county:marin/school_district:sausalito_marin_city/school_system
 administrative_levels:
 - administrativeArea2
-name: Sausalito Elementary School District
+name: Sausalito Marin City
 display_name: null
 other_names:
+- Sausalito Elementary School District
 - SAUSALITO MARIN CITY SCHOOL DIST
 contact_details: []
 url: null
@@ -42,6 +43,20 @@ sourcing:
       license: public-domain
       license_url: https://www.copyright.gov/title17/92chap1.html#105
       credit: null
+    nces_ccd_lea_2024_2025:
+      slug: nces_ccd_lea_2024_2025
+      source_name: NCES Common Core of Data
+      source_type: programmatically_generated
+      source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
+      source_description: null
+      dataset: Local Education Agency (School District) Universe Survey, Directory
+        (excerpt of ccd_lea_029_2425_w_1a_073025)
+      release: 2024-2025
+      publication_date: '2025-12-26T22:31:08Z'
+      retrieval_date: '2026-12-27T06:05:19Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
     census_tiger_elsd_2025:
       slug: census_tiger_elsd_2025
       source_name: Census TIGER/Line
@@ -65,8 +80,9 @@ sourcing:
     identifiers.census.gus_unit_type:
     - census_gus_2026_school_district
     name:
-    - census_tiger_elsd_2025
+    - nces_ccd_lea_2024_2025
     other_names:
+    - census_tiger_elsd_2025
     - census_gus_2026_school_district
 reviews: []
 metadata: null

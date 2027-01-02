@@ -556,9 +556,10 @@ def build_jurisdiction(
     ``record`` is the TIGER record ``division`` was built from. The
     Jurisdiction's ``name`` and ``other_names`` come from
     ``src.jurisdiction_names.jurisdiction_name``, with ``state_names`` for a
-    state government and the District of Columbia government; ``name`` is
-    cited to the sources it was taken from, and the survey's name kept in
-    ``other_names`` to the government listing.
+    state government and the District of Columbia government, and for a
+    school district the NCES name in ``lea_directory`` when it differs from
+    the TIGER name; ``name`` and each of ``other_names`` are cited to the
+    sources they were taken from.
     Its ``url`` comes from ``src.jurisdiction_websites.jurisdiction_website``:
     the website listed for it in ``jurisdiction_websites`` (defaulting to
     ``config/jurisdiction_websites.yaml``); for a state or district
@@ -593,7 +594,18 @@ def build_jurisdiction(
     jurisdiction_ocdid = jurisdiction_candidate.value
 
     levels = [governing_level(jurisdiction_ocdid)]
-    named = jurisdiction_name(government, record, state_names=state_names)
+    nces_name = None
+    if (
+        record.geography_type == SCHOOL_DISTRICT_GEOGRAPHY
+        and lea_directory is not None
+        and lea_directory.source is not None
+    ):
+        name = _nces_school_district_name(record, _lea_directory_entry(record, lea_directory))
+        if name is not None:
+            nces_name = (name, lea_directory.source)
+    named = jurisdiction_name(
+        government, record, state_names=state_names, nces_name=nces_name
+    )
     website = jurisdiction_website(
         government,
         record,
@@ -622,8 +634,8 @@ def build_jurisdiction(
     )
     for source in named.sources:
         sourcing.add("name", source)
-    if named.other_names:
-        sourcing.add("other_names", government.source)
+    for source in named.other_name_sources:
+        sourcing.add("other_names", source)
     for source in website.sources:
         sourcing.add("url", source)
     if governed_counties:
