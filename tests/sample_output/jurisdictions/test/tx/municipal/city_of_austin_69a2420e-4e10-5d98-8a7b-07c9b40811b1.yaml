@@ -1,0 +1,88 @@
+id: 69a2420e-4e10-5d98-8a7b-07c9b40811b1
+ocdid: ocd-jurisdiction/country:us/state:tx/place:austin/government
+administrative_levels:
+- locality
+name: City of Austin
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.austintexas.gov/
+classification: government
+feature_flags:
+- identifiers
+- sourcing
+- url
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '176394'
+- authority: census
+  id_type: gus_unit_type
+  value: '2'
+sourcing:
+  sources:
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_place_2025:
+      slug: census_tiger_place_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/PLACE/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, PLACE (attribute table excerpt of tl_2025_06_place,
+        tl_2025_48_place, tl_2025_53_place, tl_2025_11_place)
+      release: '2025'
+      publication_date: '2025-09-22T23:49:10Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    austin_official_site:
+      slug: austin_official_site
+      source_name: City of Austin
+      source_type: human_researched
+      source_url: https://www.austintexas.gov/
+      source_description: The City of Austin's official website; it loaded with the
+        title "City of Austin | AustinTexas.gov".
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    administrative_levels:
+    - census_gus_2026_general_purpose
+    classification:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_pid:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_general_purpose
+    name:
+    - census_gus_2026_general_purpose
+    - census_tiger_place_2025
+    url:
+    - austin_official_site
+reviews: []
+metadata: null

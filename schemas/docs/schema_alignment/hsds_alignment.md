@@ -88,7 +88,7 @@ service names the area it covers.
 | Classification | `classification` → an `attribute` with a term from a taxonomy of Organization classifications. |
 | People | HSDS has no people except named contacts. A Membership in one of the body's Posts can export as a `contact`: the Person's `name`; the Post's `label` or `role` = `title`; the body's `name` = `department`; the Person's or Post's email and phones. |
 | Only in HSDS | `legal_status`, `programs`, `metadata` change records |
-| Only here | `term_rules`, `total_seats`, `number_of_employees`, `posts` (as structured seats), `legislative_sessions`, relationships other than `funder`, `valid_from` / `valid_to`, `sourcing` |
+| Only here | `term_rules`, `total_seats`, `number_of_employees`, Posts naming it (structured seats), `legislative_sessions`, relationships other than `funder`, `valid_from` / `valid_to`, `sourcing` |
 
 ### Post, Person, Membership ↔ `contact` (partly)
 

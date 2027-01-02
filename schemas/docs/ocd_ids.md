@@ -121,6 +121,92 @@ subdivision, as `state:<st>/county:<county>/place:<name>`. A census-designated
 place (CDP) uses a `cdp:` segment instead (`state:<st>/cdp:<name>`). See the
 Census Bureau's [Understanding Place](https://www.census.gov/content/dam/Census/data/developers/understandingplace.pdf).
 
+## Record OCD IDs
+
+Every other record whose `id` is derived from its key fields (see
+[Stable ids](how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id))
+also has an OCD ID: `ocd-<type>/<id>`, the record's type and its `id`.
+
+| Record | OCD ID |
+|---|---|
+| Organization | `ocd-organization/<id>` |
+| Post | `ocd-post/<id>` |
+| Person | `ocd-person/<id>` |
+| Membership | `ocd-membership/<id>` |
+| LegislativeSession | `ocd-legislative_session/<id>` |
+| Election | `ocd-election/<id>` |
+| Contests (all four types) | `ocd-contest/<id>` |
+| Candidacy | `ocd-candidacy/<id>` |
+| ContestResult | `ocd-contest_result/<id>` |
+| Event | `ocd-event/<id>` |
+| Motion | `ocd-motion/<id>` |
+| VoteEvent | `ocd-vote_event/<id>` |
+| Vote | `ocd-vote/<id>` |
+| Speech | `ocd-speech/<id>` |
+
+```python
+from civic_schemas.ids import linked_id
+from civic_schemas.organization import Organization
+from civic_schemas.post import Post
+
+council = Organization.model_validate(
+    {
+        "jurisdiction_id": "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
+        "name": "Seattle City Council",
+    }
+)
+council.ocdid  # "ocd-organization/5fa2f3e3-a677-5e9e-aa9e-75dddd2fdff5"
+
+seat = Post.model_validate(
+    {
+        "organization_id": council.ocdid,
+        "label": "District 1",
+        "classification": "district",
+        "division_id": "ocd-division/country:us/state:wa/place:seattle/council_district:1",
+    }
+)
+seat.ocdid  # "ocd-post/" followed by seat.id
+linked_id(seat.organization_id) == council.id  # True
+```
+
+These rules hold for every record:
+
+1. **Records are exchanged by OCD ID.** Every link to another record holds
+   the target's OCD ID: a Post's `organization_id` is
+   `ocd-organization/<id>`, just as its `division_id` is
+   `ocd-division/country:us/…`. Two applications match their copies of a
+   record by `ocdid`.
+2. **`id` is the stored form of the same identity, and is always computable
+   from `ocdid`.** For the records above it is the UUID after the prefix; for
+   a Division or Jurisdiction it is `civic_schemas.ids.generate_id(ocdid)`.
+   A link by OCD ID and a link by `id` name the same record and derive the
+   same ids; `civic_schemas.ids.linked_id(value)` gives the `id` a link
+   names, for comparing it with `record.id`.
+3. **Only a derived id gets an OCD ID.** `ocdid` is filled only when the
+   record's `id` is the one its key fields give. A record with a random
+   `id`, or an `id` you assigned because its key fields are missing (an
+   Organization with no `jurisdiction_id`, a Person with no `legal_name` and
+   `id_state`, an Event with neither `start_date` nor `name`), has no
+   `ocdid`. That marks it as known only to the application that made it: no
+   other application can build the same `id`, so the record cannot be merged
+   by id. Links to such a record hold its `id`. An `ocdid` given with a
+   record is kept when it matches the record's `id` and rejected when it
+   does not.
+4. **Another system's OCD ID goes in `identifiers`.** Open States and other
+   Open Civic Data systems assign random ids with the same prefixes, such as
+   `ocd-organization/<uuid>` and `ocd-person/<uuid>`. Record one in
+   `identifiers` with its authority (`authority: openstates`,
+   `id_type: organization`), never in `ocdid` or `id`. A record's `ocdid` is
+   always its own.
+5. **Stable means the same key fields give the same id.** A change to a key
+   field makes a new record with a new `id` and `ocdid`: renaming an
+   Organization, relabeling a Post, or a new OCD ID for a Division. A Person,
+   Event, Motion, VoteEvent, or Speech keeps the `id` it was created with
+   (see
+   [An id that does not match its fields](how_to_use_this_package.md#an-id-that-does-not-match-its-fields)).
+   To connect a new record to the one it replaces, keep the old OCD ID in
+   the new record's `identifiers`.
+
 ## Fields that hold an OCD ID
 
 | Field | Names |
@@ -142,19 +228,27 @@ whose `jurisdiction_id` is Seattle's `id` gets the same `id` as one that names
 Seattle's OCD ID. Give the OCD ID when the target has one, so that other
 applications can resolve the link.
 
-A Relationship is the exception: it names any target by `target_model` and
-`target_id`, the target's `id`. To target a Division or Jurisdiction, use
-`civic_schemas.ids.generate_id(ocdid)`, which gives the `id` derived from its
-OCD ID (see
+Every field that links to a record with a
+[record OCD ID](#record-ocd-ids) works the same way: it holds the target's
+OCD ID, or its `id` when it has none, and rejects an OCD ID of another type.
+These include an Organization's `parent_id`, a Post's or LegislativeSession's
+`organization_id`, a Membership's `person_id`, `organization_id`, and
+`post_id`, a Candidacy's `contest_id` and `person_id`, and a Vote's
+`vote_event_id` and `voter_id` (a Person or an Organization).
+
+A Relationship names any target by `target_model` and `target_id`, the
+target's OCD ID of any type, or its `id` when it has none. An OCD ID must be
+of the type `target_model` names (see
 [Relationships](how_to_use_this_package.md#relationships-edges-between-governments)).
 
 ## Parsing: `OCDIdParsed`
 
 `civic_schemas.shared.ocdid.OCDIdParsed` breaks a Division or Jurisdiction
 OCD ID into its parts. These are the only two types it supports, because
-they are the only OCD IDs built from `type:id` segments. Other OCD IDs, such
-as `ocd-person/<uuid>`, are a prefix and a UUID with nothing to parse (see
-[Other OCD IDs](#other-ocd-ids)). Build one with `OCDIdParsed.parse_ocdid(raw)`
+they are the only OCD IDs built from `type:id` segments. A
+[record OCD ID](#record-ocd-ids) is a prefix and a UUID;
+`civic_schemas.ids.parse_record_ocdid(value)` returns its type and UUID, or
+None for any other value. Build an `OCDIdParsed` with `OCDIdParsed.parse_ocdid(raw)`
 rather than splitting the string by hand:
 
 ```python
@@ -340,10 +434,11 @@ The [Open Civic Data schema](https://open-civic-data.readthedocs.io/en/latest/da
 also defines ids for people, organizations, bills, events, and votes, such as
 `ocd-person/<uuid>`. Each is a random UUID assigned by whoever first created
 the record, so another application that builds the same record gets a
-different one. `civic_schemas` records do not use them as their `id`; record
-one in `identifiers` when you have it, so the record can be matched to its
-Open Civic Data counterpart (see
-[Stable ids](how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id)).
+different one. `civic_schemas` uses the same form for its own
+[record OCD IDs](#record-ocd-ids), with a UUID derived from the record's key
+fields instead of a random one. Record an id another system assigned in
+`identifiers`, with that system as its authority, so the record can be
+matched to its counterpart there.
 
 ## What to do when you can't find a published OCD ID
 

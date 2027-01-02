@@ -1,0 +1,104 @@
+id: d21540a3-85d9-5ce8-b58d-967ccf123f33
+ocdid: ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system
+administrative_levels:
+- administrativeArea2
+name: Austin Independent School District
+display_name: null
+other_names:
+- AUSTIN IND SCH DIST 901
+contact_details: []
+url: https://www.austinisd.org/
+classification: school_system
+feature_flags:
+- identifiers
+- sourcing
+- url
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '213227'
+- authority: census
+  id_type: gus_unit_type
+  value: '5'
+sourcing:
+  sources:
+    census_gus_2026_school_district:
+      slug: census_gus_2026_school_district
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_unsd_2025:
+      slug: census_tiger_unsd_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/UNSD/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, UNSD (attribute table excerpt of tl_2025_48_unsd,
+        tl_2025_53_unsd, tl_2025_11_unsd)
+      release: '2025'
+      publication_date: '2025-09-22T23:51:09Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    nces_ccd_lea_2024_2025:
+      slug: nces_ccd_lea_2024_2025
+      source_name: NCES Common Core of Data
+      source_type: programmatically_generated
+      source_url: https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip
+      source_description: null
+      dataset: Local Education Agency (School District) Universe Survey, Directory
+        (excerpt of ccd_lea_029_2425_w_1a_073025)
+      release: 2024-2025
+      publication_date: '2025-12-26T22:31:08Z'
+      retrieval_date: '2026-12-27T06:05:19Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    austinisd_org:
+      slug: austinisd_org
+      source_name: www.austinisd.org
+      source_type: programmatically_generated
+      source_url: https://www.austinisd.org/
+      source_description: Requested http://www.austinisd.org; it loaded at this address.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T17:30:01Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    administrative_levels:
+    - census_gus_2026_school_district
+    classification:
+    - census_gus_2026_school_district
+    identifiers.census.gus_pid:
+    - census_gus_2026_school_district
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_school_district
+    name:
+    - census_tiger_unsd_2025
+    other_names:
+    - census_gus_2026_school_district
+    url:
+    - nces_ccd_lea_2024_2025
+    - austinisd_org
+reviews: []
+metadata: null

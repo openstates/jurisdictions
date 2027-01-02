@@ -168,7 +168,9 @@ def test_each_paired_district_is_a_division_of_the_state_jurisdiction():
         d.jurisdiction_id == models.canonical.jurisdiction.ocdid for d in models.districts
     )
     house = models.canonical.organizations[2]
-    assert [p.division_id for p in house.posts] == [models.districts[1].ocdid]
+    assert [
+        p.division_id for p in models.canonical.posts if p.organization_id == house.ocdid
+    ] == [models.districts[1].ocdid]
     assert len(models.matches.matched) == 2
 
 

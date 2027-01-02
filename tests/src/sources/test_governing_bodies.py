@@ -97,6 +97,97 @@ def test_bodies_are_listed_by_jurisdiction() -> None:
     assert bodies.for_jurisdiction("ocd-jurisdiction/country:us/state:wa/place:seattle/government") == []
 
 
+COUNCIL_MEMBER = {"label": "Council Member", "classification": "at_large", "maximum_memberships": 5}
+MAYOR = {"label": "Mayor", "classification": "at_large", "concurrent": True}
+SAUSALITO_DIVISION = "ocd-division/country:us/state:ca/place:sausalito"
+
+
+def test_an_entry_lists_its_seats() -> None:
+    body = GoverningBody.model_validate(_entry(posts=[COUNCIL_MEMBER, MAYOR]))
+
+    seats, mayor = body.posts
+    assert (seats.label, seats.maximum_memberships, seats.concurrent) == (
+        "Council Member",
+        5,
+        False,
+    )
+    assert (mayor.maximum_memberships, mayor.concurrent) == (1, True)
+    assert mayor.division_id is None
+
+
+def test_an_entry_may_list_no_seats() -> None:
+    assert GoverningBody.model_validate(_entry()).posts == []
+
+
+def test_the_seats_must_add_up_to_total_seats() -> None:
+    with pytest.raises(ValidationError, match="add up to 4, not total_seats 5"):
+        GoverningBody.model_validate(
+            _entry(posts=[{**COUNCIL_MEMBER, "maximum_memberships": 4}, MAYOR])
+        )
+
+
+def test_a_district_seat_names_a_division_ocdid() -> None:
+    district = {"label": "District 1", "classification": "district", "maximum_memberships": 5}
+    with pytest.raises(ValidationError, match="district seat requires a division_id"):
+        GoverningBody.model_validate(_entry(posts=[district]))
+    with pytest.raises(ValidationError, match="Division OCD ID"):
+        GoverningBody.model_validate(
+            _entry(posts=[{**district, "division_id": SAUSALITO_GOV}])
+        )
+
+
+def test_an_at_large_seat_names_no_division() -> None:
+    with pytest.raises(ValidationError, match="at-large seat has no division_id"):
+        GoverningBody.model_validate(
+            _entry(posts=[{**COUNCIL_MEMBER, "division_id": SAUSALITO_DIVISION}])
+        )
+
+
+def test_a_seat_label_appears_once_per_body() -> None:
+    with pytest.raises(ValidationError, match="'mayor' appears more than once"):
+        GoverningBody.model_validate(
+            _entry(posts=[COUNCIL_MEMBER, MAYOR, {**MAYOR, "label": " mayor"}])
+        )
+
+
+def test_a_seat_rejects_unknown_keys() -> None:
+    with pytest.raises(ValidationError, match="seats"):
+        GoverningBody.model_validate(_entry(posts=[{**COUNCIL_MEMBER, "seats": 5}]))
+
+
+BODY_SITE = _source(slug="body_site", source_url="https://body.example.gov/")
+
+
+def test_an_entry_may_cite_the_bodys_website_and_contact_details() -> None:
+    body = GoverningBody.model_validate(
+        _entry(
+            url={"url": "https://body.example.gov/", "source": BODY_SITE},
+            contact_details=[
+                {"type": "address", "value": "1 Main St", "source": BODY_SITE},
+                {"type": "email", "value": "clerk@body.example.gov", "source": BODY_SITE},
+            ],
+        )
+    )
+
+    assert str(body.url.url) == "https://body.example.gov/"
+    assert [(c.type, c.value) for c in body.contact_details] == [
+        ("address", "1 Main St"),
+        ("email", "clerk@body.example.gov"),
+    ]
+
+
+def test_a_cited_website_or_contact_requires_a_dated_source() -> None:
+    undated = _source(retrieval_date=None)
+    with pytest.raises(ValidationError, match="retrieval_date"):
+        GoverningBody.model_validate(
+            _entry(url={"url": "https://body.example.gov/", "source": undated})
+        )
+    with pytest.raises(ValidationError, match="retrieval_date"):
+        GoverningBody.model_validate(
+            _entry(contact_details=[{"type": "address", "value": "1 Main St", "source": undated}])
+        )
+
+
 def test_load_reads_a_file(tmp_path: Path) -> None:
     path = tmp_path / "governing_bodies.yaml"
     path.write_text(

@@ -3,8 +3,7 @@
 A visual map of the `civic_schemas` models and the fields that link them.
 Each record names the records it belongs to by id; the record it points at
 does not list it back, except where a record nests its children (an
-Organization's Posts and LegislativeSessions, a Jurisdiction's
-Organizations).
+Organization's LegislativeSessions, a Jurisdiction's Organizations).
 
 ## Overview
 
@@ -18,9 +17,11 @@ Division (an area)
 Organization (a body within a government, or a party)
     ├── jurisdiction_id ──► Jurisdiction
     ├── parent_id ────────► Organization (e.g. a committee's council)
-    ├── posts ────────────► Post (its seats; each names it in organization_id)
-    │                         └── division_id ──► Division (a district seat's area)
     └── legislative_sessions ► LegislativeSession (each names it in organization_id)
+
+Post (a seat)
+    ├── organization_id ──► Organization (the body that holds it)
+    └── division_id ──────► Division (a district seat's area)
 ```
 
 People and elections attach to that structure:
@@ -65,14 +66,13 @@ Each entry names its target by model and id, and names the target's role:
 holder ── relationships[] ──► Relationship
                                  ├── relationship_type   the target's role, e.g. funder
                                  ├── target_model        the target's model, e.g. Jurisdiction
-                                 ├── target_id           the target's id
+                                 ├── target_id           the target's OCD ID
                                  └── valid_from / valid_to
 ```
 
 The target can be any model with an `id`. The link is recorded once, on the
-holder; the target does not list it back. A Division's or Jurisdiction's `id`
-is built from its OCD ID, so `civic_schemas.ids.generate_id(ocdid)` gives its
-`target_id`.
+holder; the target does not list it back. `target_id` holds the target's OCD
+ID, or its `id` when it has none.
 
 | Holder | Roles it can record | Target |
 |---|---|---|
@@ -112,10 +112,11 @@ other models; see
 | Speech | `event_id`, `creator_id`, `audience_id` | The Event, the Person speaking, and the Person addressed |
 | Division, Jurisdiction, Organization, Event | `relationships[].target_model`, `relationships[].target_id` | Any record, with its role (see [Relationships](#relationships)) |
 
-Fields that point at a Division or Jurisdiction take its OCD ID, or its `id`
-when it has none; see [Open Civic Data IDs](ocd_ids.md). Every other link is
-an `id`, including a Relationship's `target_id`, even when the target is a
-Division or Jurisdiction.
+Every link takes the target's OCD ID, or its `id` when it has none: a
+Division or Jurisdiction OCD ID for fields that point at one, and a
+[record OCD ID](ocd_ids.md#record-ocd-ids) such as `ocd-organization/<id>`
+for the rest. A link rejects an OCD ID of another type; see
+[Open Civic Data IDs](ocd_ids.md).
 
 ## Shared parts
 

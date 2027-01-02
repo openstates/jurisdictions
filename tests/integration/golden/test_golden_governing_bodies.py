@@ -26,11 +26,11 @@ from tests.integration.golden.harness import (
 )
 
 SAUSALITO_COUNCIL = (
-    "organizations/test/ca/local/"
+    "organizations/test/ca/municipal/"
     "sausalito_city_council_371fd304-d888-5824-9898-d28dbc4e35b7.yaml"
 )
 TACOMA_COUNCIL = (
-    "organizations/test/wa/local/"
+    "organizations/test/wa/municipal/"
     "tacoma_city_council_9ba7db55-e7b5-5989-8d83-32d4b849ff7f.yaml"
 )
 

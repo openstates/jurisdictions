@@ -2,6 +2,10 @@
 
 Validates Division and Jurisdiction OCD ID strings, and parses a Division OCD
 ID into its parts (state, county, place, and so on), following OCDEP 2.
+
+Also defines the links between records. A link names its target by OCD ID:
+a Division or Jurisdiction OCD ID, or a record OCD ID ``ocd-<type>/<id>``.
+A target that has no OCD ID is named by its id.
 """
 
 import unicodedata
@@ -19,6 +23,7 @@ from pydantic import (
 )
 
 from civic_schemas.errors import OCDIdParsingError
+from civic_schemas.ids import parse_record_ocdid, record_ocdid_pattern
 from civic_schemas.shared.base import CivicModel
 
 
@@ -153,6 +158,102 @@ JurisdictionRef = Annotated[
     str | UUID,
     PlainValidator(_reference("ocd-jurisdiction")),
     WithJsonSchema(_REF_SCHEMA),
+]
+
+
+def record_ocdid_field(ocdid_type: str) -> Any:
+    """The ``ocdid`` field of a model whose derived id gives it an OCD ID."""
+    return Field(
+        default=None,
+        pattern=record_ocdid_pattern(ocdid_type),
+        description=(
+            f"Open Civic Data id: 'ocd-{ocdid_type}/' followed by id. Set when id "
+            "is the one derived from the record's fields, so any application can "
+            "derive it again; None when id is random. One that does not match id "
+            "is rejected."
+        ),
+    )
+
+
+def _record_reference(*ocdid_types: str):
+    prefixes = " or ".join(f"'ocd-{ocdid_type}/<id>'" for ocdid_type in ocdid_types)
+
+    def validate(value: Any) -> str | UUID:
+        if isinstance(value, UUID):
+            return value
+        if isinstance(value, str):
+            text = value.strip().lower()
+            if text.startswith("ocd-"):
+                parsed = parse_record_ocdid(text)
+                if parsed is None or parsed[0] not in ocdid_types:
+                    raise ValueError(f"must be an OCD ID {prefixes}, not {value!r}")
+                return text
+            try:
+                return UUID(text)
+            except ValueError:
+                pass
+        raise ValueError(f"must be an OCD ID {prefixes}, or a UUID, not {value!r}")
+
+    return validate
+
+
+def _record_ref_schema(*ocdid_types: str) -> WithJsonSchema:
+    patterns = [{"type": "string", "pattern": record_ocdid_pattern(t)} for t in ocdid_types]
+    return WithJsonSchema({"anyOf": [*patterns, {"type": "string", "format": "uuid"}]})
+
+
+# A link to a record: its OCD ID (``ocd-<type>/<id>``), or its id (a UUID)
+# when its id is not derived and it has no OCD ID.
+OrganizationRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("organization")),
+    _record_ref_schema("organization"),
+]
+PostRef = Annotated[
+    str | UUID, PlainValidator(_record_reference("post")), _record_ref_schema("post")
+]
+PersonRef = Annotated[
+    str | UUID, PlainValidator(_record_reference("person")), _record_ref_schema("person")
+]
+MembershipRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("membership")),
+    _record_ref_schema("membership"),
+]
+LegislativeSessionRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("legislative_session")),
+    _record_ref_schema("legislative_session"),
+]
+ElectionRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("election")),
+    _record_ref_schema("election"),
+]
+ContestRef = Annotated[
+    str | UUID, PlainValidator(_record_reference("contest")), _record_ref_schema("contest")
+]
+CandidacyRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("candidacy")),
+    _record_ref_schema("candidacy"),
+]
+EventRef = Annotated[
+    str | UUID, PlainValidator(_record_reference("event")), _record_ref_schema("event")
+]
+MotionRef = Annotated[
+    str | UUID, PlainValidator(_record_reference("motion")), _record_ref_schema("motion")
+]
+VoteEventRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("vote_event")),
+    _record_ref_schema("vote_event"),
+]
+# A link to a voter: a Person, or an Organization that votes as a body.
+VoterRef = Annotated[
+    str | UUID,
+    PlainValidator(_record_reference("person", "organization")),
+    _record_ref_schema("person", "organization"),
 ]
 
 

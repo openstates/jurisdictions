@@ -11,7 +11,6 @@ from civic_schemas.organization import (
     OrganizationClassificationEnum,
     organization_id,
 )
-from civic_schemas.post import post_id
 
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
@@ -207,20 +206,38 @@ def test_organization_term_rules_is_text() -> None:
         )
 
 
-def test_total_seats_must_match_the_posts() -> None:
-    Organization(
-        created_at=CREATED_AT,
-        name="Sausalito City Council",
-        total_seats=5,
-        posts=[AT_LARGE],
-    )
-    with pytest.raises(ValidationError, match="total_seats"):
-        Organization(
-            created_at=CREATED_AT,
-            name="Sausalito City Council",
-            total_seats=4,
-            posts=[AT_LARGE],
+def test_an_organization_ocdid_is_derived_from_its_id() -> None:
+    council = _sausalito({"created_at": CREATED_AT, "name": "Sausalito City Council"})
+    assert council.ocdid == f"ocd-organization/{council.id}"
+    restored = Organization.model_validate(council.model_dump(mode="json"))
+    assert restored.ocdid == council.ocdid
+
+
+def test_an_organization_without_an_id_has_no_ocdid() -> None:
+    assert Organization(name="Sausalito City Council").ocdid is None
+
+
+def test_an_organization_ocdid_that_does_not_match_its_id_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ocdid"):
+        _sausalito(
+            {
+                "name": "Sausalito City Council",
+                "ocdid": "ocd-organization/6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+            }
         )
+
+
+def test_an_organization_ocdid_uses_the_organization_prefix() -> None:
+    with pytest.raises(ValidationError, match="ocdid"):
+        Organization(
+            name="Sausalito City Council",
+            id="6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+            ocdid="ocd-jurisdiction/6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60",
+        )
+
+
+def test_an_organization_ocdid_follows_its_id_field() -> None:
+    assert Organization.list_fields()[:2] == ["id", "ocdid"]
 
 
 def test_total_seats_without_posts_is_allowed() -> None:
@@ -250,50 +267,6 @@ def _sausalito(organization: dict) -> Organization:
     return Organization.model_validate({**organization, "jurisdiction_id": SAUSALITO})
 
 
-def test_organization_sourcing_cites_its_posts() -> None:
-    council = organization_id(SAUSALITO, "Sausalito City Council")
-    seat = post_id(council, "At-Large")
-    organization = _sausalito(
-        {
-            "created_at": CREATED_AT,
-            "name": "Sausalito City Council",
-            "posts": [AT_LARGE],
-            "sourcing": {
-                "sources": {"city_of_sausalito": CITY_SITE},
-                "fields": {f"posts.{seat}": ["city_of_sausalito"]},
-            },
-        }
-    )
-    assert organization.posts[0].id == seat
-    assert organization.sourcing.sources_for(f"posts.{seat}")
-
-
-MAYOR = {
-    "label": "Mayor",
-    "role": "Mayor",
-    "classification": "at_large",
-    "selection": "appointed",
-    "concurrent": True,
-}
-
-
-def test_concurrent_posts_do_not_count_toward_total_seats() -> None:
-    council = Organization(
-        created_at=CREATED_AT,
-        name="Sausalito City Council",
-        total_seats=5,
-        posts=[AT_LARGE, MAYOR],
-    )
-    assert council.total_seats == 5
-    with pytest.raises(ValidationError, match="total_seats"):
-        Organization(
-            created_at=CREATED_AT,
-            name="Sausalito City Council",
-            total_seats=4,
-            posts=[AT_LARGE, MAYOR],
-        )
-
-
 SESSION = {
     "identifier": "2025-2026",
     "name": "2025-2026 Regular Session",
@@ -314,7 +287,7 @@ def test_legislative_sessions_belong_to_the_organization() -> None:
         }
     )
     [session] = council.legislative_sessions
-    assert session.organization_id == council.id
+    assert session.organization_id == council.ocdid
     assert session.id == legislative_session_id(council.id, "2025-2026")
     restored = Organization.model_validate(council.model_dump(mode="json"))
     assert restored == council

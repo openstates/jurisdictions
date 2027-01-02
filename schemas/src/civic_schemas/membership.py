@@ -9,22 +9,32 @@ Reference: https://www.popoloproject.com/specs/membership.html
 """
 
 from datetime import datetime
+from typing import ClassVar
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
 from civic_schemas.ids import generate_id, key_link, key_time
 from civic_schemas.shared.contact import ContactDetail, Link
+from civic_schemas.shared.ocdid import (
+    OrganizationRef,
+    PersonRef,
+    PostRef,
+    record_ocdid_field,
+)
 from civic_schemas.shared.record import Record
 
 
 def membership_id(
-    person_id: UUID,
-    organization_id: UUID | None,
-    post_id: UUID | None,
+    person_id: str | UUID,
+    organization_id: str | UUID | None,
+    post_id: str | UUID | None,
     valid_from: datetime | None,
 ) -> UUID:
-    """UUID5 for a membership, derived from who, where, and when it began."""
+    """UUID5 for a membership, derived from who, where, and when it began.
+
+    Each link may be an OCD ID or an id; both give the same id.
+    """
 
     return generate_id(
         f"membership:{key_link(person_id)}/{key_link(organization_id)}"
@@ -41,20 +51,27 @@ class Membership(Record):
     is None while it is current.
     """
 
+    ocdid_type: ClassVar[str | None] = "membership"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from person_id, organization_id, post_id, and valid_from. Derived when omitted, checked when given.",
     )
-    person_id: UUID = Field(description="id of the Person.")
-    organization_id: UUID | None = Field(
-        default=None, description="id of the Organization the person is a member of."
+    ocdid: str | None = record_ocdid_field("membership")
+    person_id: PersonRef = Field(
+        description="The Person: their OCD ID, or their id when they have none."
     )
-    post_id: UUID | None = Field(
-        default=None, description="id of the Post (seat) the person holds."
-    )
-    on_behalf_of_id: UUID | None = Field(
+    organization_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the Organization the person represents in this role, usually a party.",
+        description="The Organization the person is a member of: its OCD ID, or its id when it has none.",
+    )
+    post_id: PostRef | None = Field(
+        default=None,
+        description="The Post (seat) the person holds: its OCD ID, or its id when it has none.",
+    )
+    on_behalf_of_id: OrganizationRef | None = Field(
+        default=None,
+        description="The Organization the person represents in this role, usually a party: its OCD ID, or its id when it has none.",
     )
     role: str | None = Field(
         default=None, description="Role held, e.g. 'Councilmember', 'Chair'."
@@ -73,9 +90,9 @@ class Membership(Record):
     def check_membership(self) -> "Membership":
         if self.organization_id is None and self.post_id is None:
             raise ValueError("A membership needs an organization_id or post_id")
-        self._settle_id(
-            membership_id(
-                self.person_id, self.organization_id, self.post_id, self.valid_from
-            )
+        derived = membership_id(
+            self.person_id, self.organization_id, self.post_id, self.valid_from
         )
+        self._settle_id(derived)
+        self._settle_ocdid(derived)
         return self

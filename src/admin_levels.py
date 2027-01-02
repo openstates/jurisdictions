@@ -1,24 +1,14 @@
-"""Classify OCD IDs by administrative level and resolve their output paths.
+"""Classify OCD IDs by administrative level.
 
-Division and Jurisdiction YAML is filed by the deepest segment that names a
-governmental unit. Segments that merely subdivide a unit (``council_district``,
-``ward``, ``board_of_education``) do not shift the level, so a county's council
-districts stay with the county and a city's stay with the city.
-
-The filing directories are ``{area}/``, ``{area}/regional/`` and
-``{area}/local/``. Counties file under ``regional/`` together with regional
-authorities, which are often county-level or span several counties.
-
-Every writer resolves its path through this module so that ancestor stub
-generation and the generators cannot disagree about where an OCD ID lives — a
-disagreement writes the same record to two paths.
+An OCD ID takes the level of its deepest segment that names a governmental
+unit. Segments that merely subdivide a unit (``council_district``, ``ward``,
+``board_of_education``) do not shift the level, so a county's council
+districts take the county's level and a city's take the city's.
 
 Level definitions live in ``civic_schemas.shared.administrative_level``.
 """
 
-from pathlib import Path
-
-from civic_schemas.ids import key_link
+from civic_schemas.ids import key_link, linked_id
 from civic_schemas.jurisdiction import Jurisdiction
 from civic_schemas.organization import Organization
 from civic_schemas.post import Post
@@ -29,22 +19,6 @@ from civic_schemas.shared.administrative_level import (
     AdministrativeLevel,
 )
 from civic_schemas.shared.ocdid import OCDIdParsed
-
-KINDS = ("divisions", "jurisdictions")
-
-# Directory each governing level is filed under, relative to the area directory.
-#
-# Counties and regional authorities share ``regional/``. Google separates
-# them, but a regional authority is often county-level or spans several
-# counties, and splitting the two would leave cross-county bodies without a
-# home next to the counties they overlap.
-_LEVEL_DIRS: dict[AdministrativeLevel, str | None] = {
-    AdministrativeLevel.COUNTRY: None,
-    AdministrativeLevel.ADMINISTRATIVE_AREA_1: None,
-    AdministrativeLevel.REGIONAL: "regional",
-    AdministrativeLevel.ADMINISTRATIVE_AREA_2: "regional",
-    AdministrativeLevel.LOCALITY: "local",
-}
 
 
 def segment_level(segment: str, parent: str | None) -> AdministrativeLevel | None:
@@ -113,7 +87,7 @@ def post_levels(
     Raises ``ValueError`` when ``organization`` does not hold ``post`` or
     does not belong to ``jurisdiction``.
     """
-    if post.organization_id is None or post.organization_id != organization.id:
+    if linked_id(post.organization_id) != organization.id:
         raise ValueError(f"post {post.label!r} is not held by {organization.name!r}")
     if organization.jurisdiction_id is None or key_link(
         organization.jurisdiction_id
@@ -122,15 +96,6 @@ def post_levels(
             f"{organization.name!r} is not an organization of {jurisdiction.ocdid}"
         )
     return list(jurisdiction.administrative_levels)
-
-
-def _area_code(ocdid: str) -> str:
-    """The directory an OCD ID's area lives under: its state equivalent, else country."""
-    levels = _segment_levels(ocdid)
-    for value, level in levels:
-        if level is AdministrativeLevel.ADMINISTRATIVE_AREA_1:
-            return value.lower()
-    return levels[0][0].lower() if levels else ""
 
 
 def _division_ocdid(segments: list[tuple[str, str]]) -> str:
@@ -170,25 +135,3 @@ def jurisdiction_governs_division(jurisdiction_ocdid: str, division_ocdid: str) 
     return governed[:shorter] == jurisdiction[:shorter]
 
 
-def resolve_area_root(ocdid: str, kind: str, root: Path | str = Path(".")) -> Path:
-    """Return the whole area tree `ocdid` belongs to, beneath `root`.
-
-    Reuse searches this tree rather than one level directory, so a record
-    written by an earlier run is found wherever that run filed it.
-    """
-    if kind not in KINDS:
-        raise ValueError(f"Unknown kind {kind!r}; expected one of {KINDS}")
-    return Path(root) / kind / _area_code(ocdid)
-
-
-def resolve_output_dir(ocdid: str, kind: str, root: Path | str = Path(".")) -> Path:
-    """Return the directory `ocdid`'s YAML belongs in, beneath `root`.
-
-    Args:
-        ocdid: Division or Jurisdiction OCD ID.
-        kind: Either ``"divisions"`` or ``"jurisdictions"``.
-        root: Output root the tree is written under.
-    """
-    base = resolve_area_root(ocdid, kind, root)
-    subdir = _LEVEL_DIRS[governing_level(ocdid)]
-    return base / subdir if subdir else base

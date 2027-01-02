@@ -1,0 +1,75 @@
+id: 7419e909-23cf-52d6-97e0-c8e76ddc1017
+ocdid: ocd-jurisdiction/country:us/state:ca/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
+administrative_levels:
+- locality
+name: Marin City Community Services District
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.marincitycsd.com/
+classification: special_purpose_district
+feature_flags:
+- identifiers
+- metadata
+- sourcing
+- url
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '205945'
+- authority: census
+  id_type: gus_unit_type
+  value: '4'
+sourcing:
+  sources:
+    census_gus_2026_special_district:
+      slug: census_gus_2026_special_district
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    marin_lafco_marin_city_csd:
+      slug: marin_lafco_marin_city_csd
+      source_name: Marin LAFCO
+      source_type: human_researched
+      source_url: https://www.marinlafco.org/marin-city-community-services-district
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    administrative_levels:
+    - census_gus_2026_special_district
+    classification:
+    - census_gus_2026_special_district
+    identifiers.census.gus_pid:
+    - census_gus_2026_special_district
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_special_district
+    name:
+    - marin_lafco_marin_city_csd
+    metadata.special_district_type:
+    - marin_lafco_marin_city_csd
+reviews: []
+metadata:
+  urls: []
+  special_district_type: Community Services District

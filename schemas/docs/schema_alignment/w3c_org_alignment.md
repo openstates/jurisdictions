@@ -65,7 +65,7 @@ legislature, an authority) is an `org:FormalOrganization`.
 
 | | |
 |---|---|
-| Same idea | `name` = `skos:prefLabel`; `other_names` = `skos:altLabel`; `classification` ≈ `org:classification`; `identifiers` = `org:identifier`; `parent_id` = `org:subOrganizationOf` (`org:unitOf` for a unit); `jurisdiction_id` ≈ `org:subOrganizationOf` the Jurisdiction; `posts` ≈ `org:hasPost`; `contact_details` (address) ≈ `org:hasSite` with `org:siteAddress`; a `member_of` relationship = `org:memberOf` |
+| Same idea | `name` = `skos:prefLabel`; `other_names` = `skos:altLabel`; `classification` ≈ `org:classification`; `identifiers` = `org:identifier`; `parent_id` = `org:subOrganizationOf` (`org:unitOf` for a unit); `jurisdiction_id` ≈ `org:subOrganizationOf` the Jurisdiction; Posts naming it in `organization_id` ≈ `org:hasPost`; `contact_details` (address) ≈ `org:hasSite` with `org:siteAddress`; a `member_of` relationship = `org:memberOf` |
 | Only in ORG | `org:purpose`; `org:hasMember` for members without a Membership record; change events |
 | Only here | `description` (ORG names no description property), `image`, `url`, `term_rules`, `total_seats`, `number_of_employees`, `legislative_sessions`, `valid_from` / `valid_to`, `sourcing` |
 

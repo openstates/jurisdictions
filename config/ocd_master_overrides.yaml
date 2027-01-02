@@ -54,3 +54,62 @@ overrides:
       - https://code.dccouncil.gov/us/dc/council/code/sections/1-309.01
       - https://app.cfo.dc.gov/services/fiscal_impact/pdf/spring09/FIS%20Advisory%20Neighborhood%20Commission%20Boundaries%20Act%20of%202022.pdf
     tracking_issue: https://github.com/openstates/jurisdictions/issues/223
+
+  # Austin ISD elects seven trustees from single-member districts (Board
+  # Policy BBB(LOCAL)); the upstream roster has none of the districts.
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:1
+    name: Austin ISD Trustee District 1
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:2
+    name: Austin ISD Trustee District 2
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:3
+    name: Austin ISD Trustee District 3
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:4
+    name: Austin ISD Trustee District 4
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:5
+    name: Austin ISD Trustee District 5
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:6
+    name: Austin ISD Trustee District 6
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315
+  - action: add
+    ocdid: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:7
+    name: Austin ISD Trustee District 7
+    reason: The upstream roster lacks Austin ISD's trustee districts.
+    sources:
+      - https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      - https://www.austinisd.org/board/members
+    tracking_issue: https://github.com/openstates/jurisdictions/issues/315

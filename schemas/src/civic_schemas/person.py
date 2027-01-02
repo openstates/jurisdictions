@@ -8,7 +8,7 @@ References: https://www.popoloproject.com/specs/person.html,
 https://open-civic-data.readthedocs.io/en/latest/data/person.html
 """
 
-from typing import Annotated
+from typing import Annotated, ClassVar
 from uuid import UUID
 
 from pydantic import (
@@ -24,6 +24,7 @@ from civic_schemas.shared.contact import ContactDetail, Link
 from civic_schemas.shared.dates import PartialDate
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.image import Image
+from civic_schemas.shared.ocdid import record_ocdid_field
 from civic_schemas.shared.record import Record
 
 
@@ -62,12 +63,19 @@ class Person(Record):
     ``id`` needs neither field. Two people with the same legal name and ``id_state`` are
     told apart by ``id_disambiguator``; whether two records are the same
     person is decided by a person, not by tooling.
+
+    A derived id gives the ``ocdid`` ``ocd-person/<id>``, which the record
+    keeps with its id after a change of name. A given id that the person's
+    fields do not give has no OCD ID unless one is given with it.
     """
+
+    ocdid_type: ClassVar[str | None] = "person"
 
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from legal_name, id_state, and id_disambiguator when omitted, then kept: it is not checked against those fields later. Ids from other systems (e.g. an Open States ocd-person id) go in identifiers.",
     )
+    ocdid: str | None = record_ocdid_field("person")
     legal_name: NonEmptyStr | None = Field(
         default=None,
         description="Full legal name, as official sources (filings, oaths of office) give it, e.g. 'Jane Marie Doe'. Needed to derive the id.",
@@ -115,12 +123,14 @@ class Person(Record):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Person":
+        derived = None
+        if self.legal_name is not None and self.id_state is not None:
+            derived = person_id(self.legal_name, self.id_state, self.id_disambiguator)
         if self.id is None:
-            if self.legal_name is None or self.id_state is None:
+            if derived is None:
                 raise ValueError(
                     "A Person needs an id, or a legal_name and id_state to derive one"
                 )
-            self._set(
-                "id", person_id(self.legal_name, self.id_state, self.id_disambiguator)
-            )
+            self._set("id", derived)
+        self._settle_ocdid(derived)
         return self

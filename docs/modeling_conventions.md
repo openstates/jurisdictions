@@ -45,10 +45,9 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 
 - Every populated stable field is cited in its record's `sourcing`. A
   citation's `source_description` quotes or summarizes what the source says.
-- Each record carries its own `sourcing`. An Organization cites its own fields,
-  its Posts (`posts.<post id>`), and its sessions
-  (`legislative_sessions.<session id>`). A Jurisdiction cites only its own
-  fields.
+- Each record carries its own `sourcing`. An Organization cites its own fields
+  and its sessions (`legislative_sessions.<session id>`). A Post and a
+  Jurisdiction each cite only their own fields.
 
 ## Divisions
 
@@ -58,16 +57,17 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
     such as "Sausalito" rather than Open Civic Data's "Sausalito city".
   - A school district whose NCES Common Core of Data directory name
     (`LEA_NAME`, found by its NCES `LEAID`) differs from its TIGER/Line
-    name, once the directory's abbreviations (`ISD`, `CISD`, `USD`, `SD`,
-    `DIST`) are spelled out: the name listed for it in
-    `config/division_names.yaml` that begins with the directory name, cited
-    to the directory and to that name's source. NCES lists district 0636000
-    as "Sausalito Marin City" and TIGER/Line as "Sausalito Elementary School
-    District"; the district's site gives the full name, "Sausalito Marin City
-    School District". "AUSTIN ISD" spells out to TIGER/Line's "Austin
-    Independent School District", so that name stays. A district without
-    such a listed name keeps its TIGER/Line name, and the difference is
-    logged as `school district name has no full form`.
+    name: the directory name, cited to the directory. It is written without
+    the state district number NCES appends ("(4244)"), with the
+    abbreviations `ISD`, `CISD`, `USD`, `SD` and `Dist` spelled out, and in
+    title case when NCES writes it in capitals (keeping `JUSD`, `CUSD`,
+    `UFSD`, `CSD`, `ESD`, `HSD`, `RSD` and `PK` in capitals). The names
+    agree when the spelled-out directory name is the TIGER/Line name or its
+    first words, ignoring case: "AUSTIN ISD" spells out to TIGER/Line's
+    "Austin Independent School District", so that name stays. NCES lists
+    district 0636000 as "Sausalito Marin City" and TIGER/Line as "Sausalito
+    Elementary School District", so its `display_name` is "Sausalito Marin
+    City".
   - Other divisions: the Open Civic Data name when OCD has one, otherwise
     the TIGER/Line name. Notes in parentheses in OCD names, such as
     "(effective Jan 2015)", are removed.
@@ -76,9 +76,9 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   "Tacoma") or a government's own label ("SMD 1A01"). The TIGER/Line names
   come first, cited to TIGER/Line, then each name listed for the Division in
   `config/division_names.yaml`: a name a person found on a government's own
-  page, cited to that page. A name that became `display_name` is not
-  repeated: the Sausalito school district lists only its TIGER/Line name,
-  "Sausalito Elementary School District".
+  page, cited to that page. The Sausalito school district lists its
+  TIGER/Line name, "Sausalito Elementary School District", then its site's
+  "Sausalito Marin City School District".
 - **`valid_from`**: the date the division came into existence, such as an
   incorporation date, a charter or charter-amendment date, or the date a
   district plan was adopted.
@@ -200,11 +200,8 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   placeholder does not load. An address that was not checked or did not load
   is not written; with no other source, `url` stays empty and uncited, and
   the survey run lists the Jurisdiction in `missing_urls.csv`.
-- **`metadata.urls`**: the government's member roster (`people`) and meeting
-  agendas or calendar (`meetings`) pages, from
-  `config/jurisdiction_urls.yaml`, in the order listed there. Each page is
-  cited under `metadata.urls` to its source, with the date it was read. A
-  Jurisdiction that file does not list has no `metadata`.
+- **Member roster and meeting pages** belong to the governing body, not the
+  Jurisdiction: see the Organization's `metadata.urls`.
 - **`valid_from`**: the date the government was established: incorporation,
   formation, or charter ratification. For a charter city, use the date
   voters ratified the current charter.
@@ -230,7 +227,8 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   `ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority`,
   beside the county's own `…/county:marin/government`. The Division's
   `jurisdiction_id` still names only the general-purpose government.
-- **File name**: a slug of `name`, followed by the record's `id`.
+- **File name**: a slug of `name`, followed by the record's `id`. A Post's is
+  its Organization's slug, then its `label`'s, then its `id`.
 
 ## Relationships
 
@@ -258,7 +256,17 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   Every field the pipeline writes from an entry (`name`, `classification`,
   `jurisdiction_id`, `total_seats`, `term_rules`) is cited to every source of
   the entry, and the Organization's `accurate_asof`, `created_at`, and
-  `updated_at` are the latest of those dates.
+  `updated_at` are the latest of those dates and of its listed pages' dates.
+- **`ocdid`**: `ocd-organization/<id>`, derived from the Organization's
+  deterministic `id`. Every record that links to the Organization (a Post's
+  `organization_id`, a chamber's `parent_id`, a Relationship's `target_id`)
+  holds this OCD ID.
+- **`metadata.urls`**: the body's member roster (`people`) and meeting agendas
+  or calendar (`meetings`) pages, from the entry's `urls` in
+  `config/governing_bodies.yaml`, in the order listed there. Each page is
+  cited under `metadata.urls` to its own source, with the date it was read. A
+  city council, school board, or other representative body lists them; a body
+  the file lists without pages has no `metadata`.
 - **`name`**: the full official name of the body, including whose body it is,
   for example "Marin City Community Services District Board of Directors".
   The kind of body (board, council, commission) is its `classification`.
@@ -267,7 +275,9 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
   is chosen.
 - **`contact_details`**: the body's own contact, usually its clerk. If the
   body has none of its own, use the office phone of the government it
-  belongs to.
+  belongs to. Each detail, and the body's own website in `url`, is listed
+  with the entry in `config/governing_bodies.yaml` and cited to the page
+  that shows it, with the date it was read.
 - **`term_rules`**: plain text describing how terms work for the body, from
   the charter or statute. Each Post's `term` carries the structured
   definition.
@@ -279,6 +289,16 @@ See [SCHEMAS.md](../SCHEMAS.md) for what each model describes.
 
 ## Posts
 
+- **A record of its own**: each Post is its own file, naming its
+  Organization by OCD ID (`ocd-organization/<id>`) in `organization_id`, with
+  its own `sourcing` and timestamps. Its `id` is derived from the
+  Organization's id and its `label`, and its `ocdid` is `ocd-post/<id>`. A state
+  legislative seat's fields are cited to Open States (and to the seated
+  listing for a chamber of designated seats), dated by Open States' retrieval.
+  A local body's seats are listed with the body in
+  `config/governing_bodies.yaml`; each seat's fields are cited to every source
+  of the body's entry, and the seats not held concurrently add up to the
+  body's `total_seats`.
 - **`classification`**: `district` when the seat represents a district (the
   Post's `division_id` names it), `at_large` when it represents the whole
   jurisdiction (no `division_id`).

@@ -38,10 +38,11 @@ For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)*
 ## What This Repo Contains
 - The data models as a standalone package, `civic_schemas`, under `schemas/` (see [schemas/README.md](schemas/README.md))
 - Pipeline code under `src/`, including the stricter pipeline versions of the models in `src/models/`
-- Output YAML under:
-  - `divisions/<state>/local/`
-  - `jurisdictions/<state>/local/`
-  - `organizations/<state>/local/`
+- Output YAML under `divisions/`, `jurisdictions/`, `organizations/` and `posts/`, one file per record:
+  - a state's, the District of Columbia's or the country's own records at the area root, e.g. `divisions/tx/texas_<uuid>.yaml` (`us/` for federal records)
+  - a Division in its TIGER/Line layer's folder, e.g. `divisions/tx/place/`, `divisions/tx/school_district/`
+  - a Jurisdiction in its Government Units Survey type's folder, e.g. `jurisdictions/tx/municipal/`, `jurisdictions/mn/township/`
+  - an Organization in its Jurisdiction's folder, and a Post in its Organization's (see `src/render_yaml.py`)
 - Tests under `tests/` (pipeline) and `schemas/tests/` (models)
 - Human-facing docs under `docs/`
 

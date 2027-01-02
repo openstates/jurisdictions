@@ -203,10 +203,8 @@ def test_contact_detail_types_ignore_case_and_values_are_trimmed():
 # Partial data
 
 
-def test_listing_some_of_a_bodys_seats_is_accepted():
-    Organization(name="Council", total_seats=9, posts=[{"label": "D1"}, {"label": "D2"}])
-    with pytest.raises(ValidationError, match="total_seats"):
-        Organization(name="Board", total_seats=1, posts=[{"label": "D1"}, {"label": "D2"}])
+def test_a_body_may_give_its_seat_count_without_its_seats():
+    assert Organization(name="Council", total_seats=9).total_seats == 9
 
 
 def test_a_committee_may_name_a_parent_that_is_not_given():

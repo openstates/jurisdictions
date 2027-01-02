@@ -24,8 +24,8 @@ class PipelineRecord(BaseModel):
 
     Every sourcing path, and every review's ``field``, names a field the
     record has. An ``id`` that does not match the one the record's key
-    fields give, on the record or on a nested Post, session, or
-    relationship, is kept and recorded as an ``id_mismatch`` issue in
+    fields give, on the record or on a nested session or relationship, is
+    kept and recorded as an ``id_mismatch`` issue in
     ``reviews`` rather than rejected, so a maintainer can decide which
     records point at the old id.
 

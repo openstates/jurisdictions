@@ -2,7 +2,6 @@
 
 import importlib
 import inspect
-from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -89,9 +88,12 @@ APP = "my_popolo"
 
 class PopoloPost(Post):
     @classmethod
-    def from_app(cls, data: dict[str, Any]) -> "PopoloPost":
+    def from_app(
+        cls, data: dict[str, Any], organization: Organization | None = None
+    ) -> "PopoloPost":
         area_id = data.get("area_id")
         return cls(
+            organization_id=(organization.ocdid or organization.id) if organization else None,
             label=data["label"],
             role=data.get("role"),
             classification="district" if area_id else "at_large",
@@ -117,36 +119,34 @@ class PopoloPost(Post):
 class PopoloOrganization(Organization):
     @classmethod
     def from_app(
-        cls, data: dict[str, Any], posts: Iterable[dict[str, Any]] = ()
+        cls, data: dict[str, Any], jurisdiction_id: str | None = None
     ) -> "PopoloOrganization":
         return cls(
+            jurisdiction_id=jurisdiction_id,
             name=data["name"],
             classification=data.get("classification"),
             other_names=[other["name"] for other in data.get("other_names", [])],
             valid_from=data.get("founding_date"),
             valid_to=data.get("dissolution_date"),
-            posts=[PopoloPost.from_app(post) for post in posts],
             identifiers=[
                 {"authority": APP, "id_type": "organization", "value": data["id"]}
             ],
             created_at=datetime.now(UTC),
         )
 
-    def to_app(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        popolo_id = self.identifiers.get("organization", authority=APP).value
+    def to_app(self) -> dict[str, Any]:
         popolo = {
-            "id": popolo_id,
+            "id": self.identifiers.get("organization", authority=APP).value,
             "name": self.name,
             "classification": self.classification.value if self.classification else None,
             "other_names": [{"name": name} for name in self.other_names] or None,
             "founding_date": self.valid_from.date().isoformat() if self.valid_from else None,
             "dissolution_date": self.valid_to.date().isoformat() if self.valid_to else None,
         }
-        organization = {key: value for key, value in popolo.items() if value is not None}
-        posts = [post.to_app(organization_id=popolo_id) for post in self.posts or []]
-        return organization, posts
+        return {key: value for key, value in popolo.items() if value is not None}
 
 
+SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 POPOLO_ORGANIZATION = {
     "id": "ocd-organization/2f0c5e2b-9b0e-4c55-9a40-6a0d2f7f1c11",
     "name": "Seattle City Council",
@@ -170,24 +170,33 @@ POPOLO_POSTS = [
 ]
 
 
-def test_popolo_example_maps_to_the_civic_models() -> None:
-    council = PopoloOrganization.from_app(POPOLO_ORGANIZATION, POPOLO_POSTS)
+def _popolo_council() -> tuple[PopoloOrganization, list[PopoloPost]]:
+    council = PopoloOrganization.from_app(POPOLO_ORGANIZATION, jurisdiction_id=SEATTLE)
+    return council, [PopoloPost.from_app(post, council) for post in POPOLO_POSTS]
 
-    district, at_large = council.posts
+
+def test_popolo_example_maps_to_the_civic_models() -> None:
+    council, (district, at_large) = _popolo_council()
+
     assert isinstance(council, Organization)
+    assert isinstance(district, Post)
+    assert council.id is not None
     assert council.other_names == ["City Council"]
     assert district.classification.value == "district"
     assert at_large.classification.value == "at_large"
-    assert district.organization_id == council.id
+    assert district.organization_id == council.ocdid
+    assert council.ocdid != POPOLO_ORGANIZATION["id"]
     assert council.identifiers.get("organization", authority=APP).value == (
         POPOLO_ORGANIZATION["id"]
     )
 
 
 def test_popolo_example_maps_back_unchanged() -> None:
-    council = PopoloOrganization.from_app(POPOLO_ORGANIZATION, POPOLO_POSTS)
+    council, seats = _popolo_council()
+    popolo_id = council.to_app()["id"]
 
-    assert council.to_app() == (POPOLO_ORGANIZATION, POPOLO_POSTS)
+    assert council.to_app() == POPOLO_ORGANIZATION
+    assert [seat.to_app(organization_id=popolo_id) for seat in seats] == POPOLO_POSTS
 
 
 def test_popolo_dates_become_validity_dates_and_back() -> None:
@@ -196,7 +205,7 @@ def test_popolo_dates_become_validity_dates_and_back() -> None:
     council = PopoloOrganization.from_app(dated)
 
     assert council.valid_from.date().isoformat() == "1990-01-01"
-    assert council.to_app()[0]["founding_date"] == "1990-01-01"
+    assert council.to_app()["founding_date"] == "1990-01-01"
 
 
 # --- The My Civic Data App example in schemas/docs/how_to_use_this_package.md ---

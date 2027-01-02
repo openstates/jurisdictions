@@ -38,8 +38,13 @@ tests/sample_data/testing_creyton_sample.csv
 ### Output files
 Each output should include the complete set of test records. 
 
-1. a .yaml file stored in  jurisdictions/test/<state>/local for each Jurisdiction 
-2. a .yaml file stored in  divisions/test/<state>/local for each Division 
+1. a .yaml file under divisions/test/<area>/ for each Division
+2. a .yaml file under jurisdictions/test/<area>/ for each Jurisdiction
+3. a .yaml file under organizations/test/<area>/ for each Organization
+4. a .yaml file under posts/test/<area>/ for each Post
+
+Each file sits at the path `src/render_yaml.py` computes (see the README's
+"What This Repo Contains").
 
 ### Output structure and data completeness
 The structure and the data must be consisted across all output types. 

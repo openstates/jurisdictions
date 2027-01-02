@@ -93,7 +93,7 @@ ocd-division/country:us/state:mn/place:st_anthony_~hennepin~ramsey_counties~
 
 | | |
 |---|---|
-| Same idea | `name`, `other_names`, `identifiers`, `classification`, `parent_id`, `image`, `contact_details`, `links`; `founding_date` / `dissolution_date` = `valid_from` / `valid_to` |
+| Same idea | `name`, `other_names`, `identifiers`, `classification`, `parent_id`, `image`, `contact_details`, `links`; `founding_date` / `dissolution_date` = `valid_from` / `valid_to`; OCD `id` (`ocd-organization/<uuid>`) = `ocdid`, whose UUID here is the deterministic `id` |
 | Classification | OCD: `legislature`, `executive`, `upper`, `lower`, `party`, `committee`, `commission`, `corporation`, `agency`, `department`. Here adds `government`, `judiciary`, `legislative_body`, `authority`, `board`, `advisory_board`, and has no `corporation`. |
 | Structure | OCD nests `posts`. Here Posts are records that name their Organization. |
 | Only here | `jurisdiction_id`, `description`, `term_rules`, `url`, `total_seats`, `legislative_sessions`, `relationships` |

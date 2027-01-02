@@ -4,8 +4,9 @@ Proceedings are dynamic data: what happens in a body's meetings, attached to
 the stable records through Organization, Person, and Post ids.
 
 Follows the Popolo Event, Motion, Vote event, Count, Vote, and Speech
-specifications. As elsewhere in this package, references use the
-referenced record's id, provenance is one ``sourcing`` index, and each
+specifications. As elsewhere in this package, references name the
+referenced record by its OCD ID, or by its id when it has none, provenance
+is one ``sourcing`` index, and each
 relationship is stored once — on the record that points (a Vote names its
 VoteEvent; a VoteEvent lists no Votes). Code lists that Popolo leaves open
 accept other values as plain strings.
@@ -34,7 +35,17 @@ from civic_schemas.shared.dates import (
 )
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.mapping import AppMapping
-from civic_schemas.shared.ocdid import JurisdictionRef
+from civic_schemas.shared.ocdid import (
+    EventRef,
+    JurisdictionRef,
+    LegislativeSessionRef,
+    MotionRef,
+    OrganizationRef,
+    PersonRef,
+    VoteEventRef,
+    VoterRef,
+    record_ocdid_field,
+)
 from civic_schemas.shared.record import Record
 from civic_schemas.shared.relationship import (
     EVENT_ROLES,
@@ -51,15 +62,19 @@ class _ProceedingRecord(Record):
     Each record type derives its ``id`` as a UUID5 from a key of its own
     fields when those fields are present, and takes a random UUID when they
     are not. The id is derived when omitted and then kept, so filling in the
-    key fields later does not change it.
+    key fields later does not change it. A derived id gives the record its
+    ``ocdid``; a random one gives none.
     """
 
     id: UUID | None = Field(default=None, description="Opaque UUID.")
+    ocdid: str | None = Field(default=None, description="Open Civic Data id.")
 
     def _keep_or_derive_id(self, key: str | None) -> None:
-        """Keep a given id; otherwise derive it from ``key``, or pick a random one."""
+        """Keep a given id; otherwise derive it from ``key``, or pick a random one. Then settle the OCD ID."""
+        derived = generate_id(key) if key is not None else None
         if self.id is None:
-            self._set("id", generate_id(key) if key is not None else uuid4())
+            self._set("id", derived if derived is not None else uuid4())
+        self._settle_ocdid(derived)
 
 
 def _first_link(*values: UUID | None) -> str:
@@ -188,8 +203,14 @@ class Offer(ValidityWindow):
 class Organizer(CivicModel):
     """Who runs an event: exactly one Person, Organization, or Jurisdiction."""
 
-    person_id: UUID | None = None
-    organization_id: UUID | None = None
+    person_id: PersonRef | None = Field(
+        default=None,
+        description="The Person running the event: their OCD ID, or their id when they have none.",
+    )
+    organization_id: OrganizationRef | None = Field(
+        default=None,
+        description="The Organization running the event: its OCD ID, or its id when it has none.",
+    )
     jurisdiction_id: JurisdictionRef | None = Field(
         default=None,
         description="The Jurisdiction running the event: its OCD ID, or its id when it has no OCD ID.",
@@ -222,11 +243,13 @@ class Event(_ProceedingRecord, RelationshipHolder):
     """
 
     relationship_roles: ClassVar[frozenset[Enum]] = EVENT_ROLES
+    ocdid_type: ClassVar[str | None] = "event"
 
     id: UUID | None = Field(  # type: ignore[assignment]
         default=None,
         description="UUID5 derived from the organizer, start_date (in UTC when it has a time), and name; random when the event has neither a start date nor a name. Derived when omitted, then kept: it is not checked against those fields later.",
     )
+    ocdid: str | None = record_ocdid_field("event")
     name: str | None = None
     description: str | None = None
     classification: str | None = Field(
@@ -276,8 +299,9 @@ class Event(_ProceedingRecord, RelationshipHolder):
         default=None,
         description="Who runs the event: a Person, Organization, or Jurisdiction. Its link to the graph. None when not recorded.",
     )
-    parent_id: UUID | None = Field(
-        default=None, description="id of the Event this one is part of."
+    parent_id: EventRef | None = Field(
+        default=None,
+        description="The Event this one is part of: its OCD ID, or its id when it has none.",
     )
     relationships: list[Relationship] = Field(
         default_factory=list,
@@ -292,18 +316,12 @@ class Event(_ProceedingRecord, RelationshipHolder):
             and fuzzy_precedes(self.end_date, self.start_date)
         ):
             raise ValueError("end_date cannot be before start_date")
-        if self.id is None:
-            if self.start_date is None and self.name is None:
-                self._set("id", uuid4())
-            else:
-                organizer = self.organizer.key if self.organizer else ""
-                self._set(
-                    "id",
-                    generate_id(
-                        f"event:{organizer}/{fuzzy_key(self.start_date)}"
-                        f"/{key_text(self.name)}"
-                    ),
-                )
+        if self.start_date is None and self.name is None:
+            key = None
+        else:
+            organizer = self.organizer.key if self.organizer else ""
+            key = f"event:{organizer}/{fuzzy_key(self.start_date)}/{key_text(self.name)}"
+        self._keep_or_derive_id(key)
         return self
 
     @model_validator(mode="after")
@@ -322,21 +340,28 @@ class Motion(_ProceedingRecord):
     """A formal proposal put to a body for a decision (Popolo Motion).
     """
 
+    ocdid_type: ClassVar[str | None] = "motion"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from the motion's most specific link (event_id, else legislative_session_id, else organization_id) and its identifier, or its date and text when it has no identifier; random when it has neither an identifier nor a date. Derived when omitted, then kept.",
     )
-    organization_id: UUID | None = Field(
-        default=None, description="id of the Organization the motion is put to."
+    ocdid: str | None = record_ocdid_field("motion")
+    organization_id: OrganizationRef | None = Field(
+        default=None,
+        description="The Organization the motion is put to: its OCD ID, or its id when it has none.",
     )
-    legislative_session_id: UUID | None = Field(
-        default=None, description="id of the LegislativeSession it was made in."
+    legislative_session_id: LegislativeSessionRef | None = Field(
+        default=None,
+        description="The LegislativeSession it was made in: its OCD ID, or its id when it has none.",
     )
-    event_id: UUID | None = Field(
-        default=None, description="id of the Event (sitting) at which it was made."
+    event_id: EventRef | None = Field(
+        default=None,
+        description="The Event (sitting) at which it was made: its OCD ID, or its id when it has none.",
     )
-    creator_id: UUID | None = Field(
-        default=None, description="id of the Person who made the motion."
+    creator_id: PersonRef | None = Field(
+        default=None,
+        description="The Person who made the motion: their OCD ID, or their id when they have none.",
     )
     text: str | None = None
     identifier: str | None = Field(default=None, description="e.g. a motion number.")
@@ -391,8 +416,9 @@ class Count(CivicModel):
         description="e.g. yes, no, abstain, absent, not voting, paired.",
     )
     value: int = Field(ge=0)
-    group_id: UUID | None = Field(
-        default=None, description="id of the Organization (e.g. party) counted, if any."
+    group_id: OrganizationRef | None = Field(
+        default=None,
+        description="The Organization (e.g. party) counted, if any: its OCD ID, or its id when it has none.",
     )
 
 
@@ -400,21 +426,29 @@ class VoteEvent(_ProceedingRecord):
     """A single vote on a motion, with its tallies (Popolo Vote event).
     """
 
+    ocdid_type: ClassVar[str | None] = "vote_event"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from the vote event's most specific link (motion_id, else event_id, else legislative_session_id, else organization_id) and its identifier, or its start_date (in UTC, to the second) when it has no identifier; random when it has neither. Derived when omitted, then kept.",
     )
-    organization_id: UUID | None = Field(
-        default=None, description="id of the Organization voting."
-    )
-    legislative_session_id: UUID | None = Field(
-        default=None, description="id of the LegislativeSession the vote was held in."
-    )
-    event_id: UUID | None = Field(
+    ocdid: str | None = record_ocdid_field("vote_event")
+    organization_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the Event (sitting) at which the vote was held.",
+        description="The Organization voting: its OCD ID, or its id when it has none.",
     )
-    motion_id: UUID | None = Field(default=None, description="id of the Motion.")
+    legislative_session_id: LegislativeSessionRef | None = Field(
+        default=None,
+        description="The LegislativeSession the vote was held in: its OCD ID, or its id when it has none.",
+    )
+    event_id: EventRef | None = Field(
+        default=None,
+        description="The Event (sitting) at which the vote was held: its OCD ID, or its id when it has none.",
+    )
+    motion_id: MotionRef | None = Field(
+        default=None,
+        description="The Motion: its OCD ID, or its id when it has none.",
+    )
     identifier: str | None = None
     classification: str | None = None
     start_date: CivicDateTime | None = None
@@ -458,24 +492,32 @@ class Vote(CivicModel, AppMapping):
     """One voter's vote in a vote event (Popolo Vote).
     """
 
+    ocdid_type: ClassVar[str | None] = "vote"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from vote_event_id and voter_id; random when the voter is unknown. Derived when omitted, checked when given and the voter is known.",
     )
-    vote_event_id: UUID = Field(description="id of the VoteEvent.")
-    voter_id: UUID | None = Field(
-        default=None, description="id of the Person (or Organization) voting."
+    ocdid: str | None = record_ocdid_field("vote")
+    vote_event_id: VoteEventRef = Field(
+        description="The VoteEvent: its OCD ID, or its id when it has none."
+    )
+    voter_id: VoterRef | None = Field(
+        default=None,
+        description="The Person (or Organization) voting: its OCD ID, or its id when it has none.",
     )
     option: VoteOption | str | None = _open_code_list(
         "e.g. yes, no, abstain, absent, not voting, paired."
     )
-    group_id: UUID | None = Field(
-        default=None, description="id of the voter's group, e.g. party Organization."
+    group_id: OrganizationRef | None = Field(
+        default=None,
+        description="The voter's group, e.g. party Organization: its OCD ID, or its id when it has none.",
     )
     role: str | None = None
     weight: float = Field(default=1, description="Weight of the vote.")
-    pair_id: UUID | None = Field(
-        default=None, description="id of the Person this voter is paired with."
+    pair_id: PersonRef | None = Field(
+        default=None,
+        description="The Person this voter is paired with: their OCD ID, or their id when they have none.",
     )
     identifiers: Identifiers = Field(
         default_factory=Identifiers,
@@ -484,14 +526,15 @@ class Vote(CivicModel, AppMapping):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Vote":
+        derived = None
         if self.voter_id is not None:
-            self._settle_id(
-                generate_id(
-                    f"vote:{key_link(self.vote_event_id)}/{key_link(self.voter_id)}"
-                )
+            derived = generate_id(
+                f"vote:{key_link(self.vote_event_id)}/{key_link(self.voter_id)}"
             )
+            self._settle_id(derived)
         elif self.id is None:
             self._set("id", uuid4())
+        self._settle_ocdid(derived)
         return self
 
 
@@ -514,19 +557,24 @@ class Speech(_ProceedingRecord):
     Person, its ``attribution_text``.
     """
 
+    ocdid_type: ClassVar[str | None] = "speech"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from event_id and position for a transcript turn; otherwise from event_id, the speaker (creator_id, or attribution_text), date (in UTC, to the second), and title when it has a date and a title; random when it has neither. Derived when omitted, then kept.",
     )
-    creator_id: UUID | None = Field(
-        default=None, description="id of the Person speaking."
+    ocdid: str | None = record_ocdid_field("speech")
+    creator_id: PersonRef | None = Field(
+        default=None,
+        description="The Person speaking: their OCD ID, or their id when they have none.",
     )
     role: str | None = Field(default=None, description="e.g. chair, speaker.")
     attribution_text: str | None = Field(
         default=None, description="Speaker as written, when not a known Person."
     )
-    audience_id: UUID | None = Field(
-        default=None, description="id of the Person addressed."
+    audience_id: PersonRef | None = Field(
+        default=None,
+        description="The Person addressed: their OCD ID, or their id when they have none.",
     )
     text: str | None = None
     audio: WebUrl | None = None
@@ -539,8 +587,9 @@ class Speech(_ProceedingRecord):
     position: int | None = Field(
         default=None, description="Order of the speech within its event."
     )
-    event_id: UUID | None = Field(
-        default=None, description="id of the Event the speech was given at."
+    event_id: EventRef | None = Field(
+        default=None,
+        description="The Event the speech was given at: its OCD ID, or its id when it has none.",
     )
 
     @model_validator(mode="after")

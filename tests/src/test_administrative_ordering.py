@@ -21,6 +21,7 @@ from src.administrative_ordering import (
     person_sort_key,
     post_sort_key,
     post_sort_keys,
+    posts_in_display_order,
 )
 
 ASOF = datetime(2026, 6, 1, tzinfo=UTC)
@@ -32,6 +33,14 @@ def _shuffled(items: list) -> list:
 
 
 BODIES: dict[str, list[Organization]] = {}
+SEATS: dict[str, list[Post]] = {}
+
+type Body = tuple[Organization, list[Post]]
+
+
+def _body(*, posts: list[Post] = (), **fields) -> Body:
+    """An Organization and the Posts it holds, before either names its parent."""
+    return Organization(**fields), list(posts)
 
 
 def _belonging_to(ocdid: str, organizations: list[Organization]) -> list[Organization]:
@@ -42,12 +51,24 @@ def _belonging_to(ocdid: str, organizations: list[Organization]) -> list[Organiz
     ]
 
 
+def _held_by(organization: Organization, posts: list[Post]) -> list[Post]:
+    """``posts`` naming ``organization``, with their ids derived."""
+    return [Post.model_validate({**p.model_dump(), "organization_id": organization.id}) for p in posts]
+
+
+def _settled(ocdid: str, bodies: list[Body]) -> tuple[list[Organization], list[Post]]:
+    """The Organizations of the Jurisdiction ``ocdid`` and the Posts they hold."""
+    organizations = _belonging_to(ocdid, [o for o, _ in bodies])
+    posts = [p for o, (_, seats) in zip(organizations, bodies, strict=True) for p in _held_by(o, seats)]
+    return organizations, posts
+
+
 def _jurisdiction(
-    ocdid: str, name: str, levels: list[str], organizations: list[Organization] | None = None
+    ocdid: str, name: str, levels: list[str], bodies: list[Body] | None = None
 ) -> Jurisdiction:
-    """A Jurisdiction; its ``organizations``, when given, are kept in ``BODIES`` under its OCD ID."""
-    if organizations is not None:
-        BODIES[ocdid] = _belonging_to(ocdid, organizations)
+    """A Jurisdiction; its ``bodies``, when given, are kept in ``BODIES`` and ``SEATS`` under its OCD ID."""
+    if bodies is not None:
+        BODIES[ocdid], SEATS[ocdid] = _settled(ocdid, bodies)
     return Jurisdiction(ocdid=ocdid, name=name, administrative_levels=levels)
 
 
@@ -56,7 +77,8 @@ def _organization(jurisdiction: Jurisdiction, name: str) -> Organization:
 
 
 def _post(jurisdiction: Jurisdiction, organization: str, label: str) -> Post:
-    return next(p for p in _organization(jurisdiction, organization).posts if p.label == label)
+    holder = _organization(jurisdiction, organization)
+    return next(p for p in SEATS[jurisdiction.ocdid] if p.organization_id == holder.id and p.label == label)
 
 
 # --- The governments over one Seattle address ---
@@ -66,7 +88,7 @@ US = _jurisdiction(
     "United States Government",
     ["country"],
     [
-        Organization(
+        _body(
             name="United States Senate",
             classification="upper",
             posts=[
@@ -74,7 +96,7 @@ US = _jurisdiction(
                 Post(label="Seat 2", role="U.S. Senator", division_id="ocd-division/country:us/state:wa"),
             ],
         ),
-        Organization(
+        _body(
             name="United States House of Representatives",
             classification="lower",
             posts=[
@@ -93,7 +115,7 @@ WA = _jurisdiction(
     "Washington State Government",
     ["administrativeArea1"],
     [
-        Organization(
+        _body(
             name="Washington Executive",
             classification="executive",
             posts=[
@@ -102,7 +124,7 @@ WA = _jurisdiction(
                 Post(label="Lieutenant Governor", role="Lieutenant Governor"),
             ],
         ),
-        Organization(
+        _body(
             name="Washington State Senate",
             classification="upper",
             posts=[
@@ -114,7 +136,7 @@ WA = _jurisdiction(
                 )
             ],
         ),
-        Organization(
+        _body(
             name="Washington House of Representatives",
             classification="lower",
             posts=[
@@ -132,8 +154,8 @@ WA = _jurisdiction(
                 ),
             ],
         ),
-        Organization(name="Washington State Legislature", classification="legislature"),
-        Organization(name="Washington Supreme Court", classification="judiciary"),
+        _body(name="Washington State Legislature", classification="legislature"),
+        _body(name="Washington Supreme Court", classification="judiciary"),
     ],
 )
 SOUND_TRANSIT = _jurisdiction(
@@ -146,7 +168,7 @@ KING = _jurisdiction(
     "King County Government",
     ["administrativeArea2"],
     [
-        Organization(
+        _body(
             name="King County Council",
             classification="legislature",
             posts=[
@@ -154,7 +176,7 @@ KING = _jurisdiction(
                 Post(label="District 2", role="Councilmember", classification="district"),
             ],
         ),
-        Organization(
+        _body(
             name="King County Executive",
             classification="executive",
             posts=[Post(label="County Executive", role="County Executive")],
@@ -166,7 +188,7 @@ SCHOOLS = _jurisdiction(
     "Seattle Public Schools",
     ["administrativeArea2"],
     [
-        Organization(
+        _body(
             name="Seattle School Board",
             classification="board",
             posts=[Post(label="District 1", role="School Board Director", classification="district")],
@@ -178,7 +200,7 @@ SEATTLE = _jurisdiction(
     "Seattle City Government",
     ["locality"],
     [
-        Organization(
+        _body(
             name="Seattle City Council",
             classification="legislature",
             posts=[
@@ -197,17 +219,18 @@ SEATTLE = _jurisdiction(
                 ),
             ],
         ),
-        Organization(name="Finance Committee", classification="committee"),
-        Organization(name="Office of the Mayor", classification="executive", posts=[Post(label="Mayor", role="Mayor")]),
-        Organization(name="Seattle Board of Park Commissioners", classification="board"),
-        Organization(name="Seattle Department of Transportation", classification="department"),
-        Organization(name="Seattle Ethics and Elections Commission", classification="commission"),
-        Organization(name="Progressive Caucus", classification="caucus"),
-        Organization(name="City of Seattle", classification="government"),
+        _body(name="Finance Committee", classification="committee"),
+        _body(name="Office of the Mayor", classification="executive", posts=[Post(label="Mayor", role="Mayor")]),
+        _body(name="Seattle Board of Park Commissioners", classification="board"),
+        _body(name="Seattle Department of Transportation", classification="department"),
+        _body(name="Seattle Ethics and Elections Commission", classification="commission"),
+        _body(name="Progressive Caucus", classification="caucus"),
+        _body(name="City of Seattle", classification="government"),
     ],
 )
 GOVERNMENTS = [US, WA, SOUND_TRANSIT, KING, SCHOOLS, SEATTLE]
 ORGANIZATIONS = [o for j in GOVERNMENTS for o in BODIES.get(j.ocdid, [])]
+POSTS = [p for j in GOVERNMENTS for p in SEATS.get(j.ocdid, [])]
 
 
 # --- Division ---
@@ -433,7 +456,7 @@ def test_a_head_of_government_sorts_first_within_its_body():
         "Tacoma",
         ["locality"],
         [
-            Organization(
+            _body(
                 name="Tacoma City Council",
                 classification="legislature",
                 posts=[
@@ -456,7 +479,7 @@ def test_a_seat_without_a_classification_or_division_sorts_as_at_large():
         "Tacoma",
         ["locality"],
         [
-            Organization(
+            _body(
                 name="Tacoma City Council",
                 posts=[
                     Post(label="A District", role="Councilmember", division_id="ocd-division/country:us/state:wa/place:tacoma/council_district:1"),
@@ -502,7 +525,7 @@ def _held(person: Person, post: Post, valid_from: str = "2024-01-01", valid_to: 
 
 
 def test_people_sort_by_the_seats_they_hold():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     senator = _person("Patty Murray", "Murray, Patty")
     governor = _person("Bob Ferguson", "Ferguson, Bob")
     mayor = _person("Katie Wilson", "Wilson, Katie")
@@ -518,7 +541,7 @@ def test_people_sort_by_the_seats_they_hold():
 
 
 def test_a_person_with_two_seats_sorts_by_the_higher_one():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     both = _person("Ana Both", "Both, Ana")
     county = _person("Cy County", "County, Cy")
     memberships = [
@@ -533,7 +556,7 @@ def test_a_person_with_two_seats_sorts_by_the_higher_one():
 
 
 def test_people_sharing_one_seat_sort_by_sort_name():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     seat = _post(SEATTLE, "Seattle City Council", "Position 8 (At-Large)")
     zed = _person("Ann Zed", "Zed, Ann")
     able = _person("Bo Able", "Able, Bo")
@@ -545,7 +568,7 @@ def test_people_sharing_one_seat_sort_by_sort_name():
 
 
 def test_a_person_without_a_sort_name_sorts_by_name():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     seat = _post(SEATTLE, "Seattle City Council", "Position 8 (At-Large)")
     zed = _person("Zed Ann")
     able = _person("Able Bo")
@@ -555,7 +578,7 @@ def test_a_person_without_a_sort_name_sorts_by_name():
 
 
 def test_only_seats_held_on_the_date_count():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     former = _person("Fay Former", "Former, Fay")
     future = _person("Fred Future", "Future, Fred")
     mayor = _person("Katie Wilson", "Wilson, Katie")
@@ -571,7 +594,7 @@ def test_only_seats_held_on_the_date_count():
 
 
 def test_a_person_holding_no_seat_sorts_after_every_office_holder():
-    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS)
+    keys = post_sort_keys(GOVERNMENTS, ORGANIZATIONS, POSTS)
     nobody = _person("Aaron Aardvark", "Aardvark, Aaron")
     member = _person("Zoe Zed", "Zed, Zoe")
     memberships = [_held(member, _post(SEATTLE, "Seattle City Council", "District 10"))]
@@ -580,22 +603,28 @@ def test_a_person_holding_no_seat_sorts_after_every_office_holder():
 
 
 def test_post_sort_keys_index_every_post_by_id():
-    keys = post_sort_keys([SEATTLE], ORGANIZATIONS)
+    keys = post_sort_keys([SEATTLE], ORGANIZATIONS, POSTS)
     mayor = _post(SEATTLE, "Office of the Mayor", "Mayor")
     office = _organization(SEATTLE, "Office of the Mayor")
 
     assert isinstance(next(iter(keys)), UUID)
     assert keys[mayor.id] == post_sort_key(mayor, office, SEATTLE)
-    assert len(keys) == sum(len(o.posts) for o in BODIES[SEATTLE.ocdid])
+    assert len(keys) == len(SEATS[SEATTLE.ocdid])
 
 
-# --- Stored order: a Jurisdiction's Organizations and their posts ---
+def test_post_sort_keys_leave_out_posts_of_other_governments():
+    keys = post_sort_keys([SEATTLE], ORGANIZATIONS, POSTS)
+
+    assert _post(WA, "Washington Executive", "Governor").id not in keys
 
 
-def _unordered_city_bodies() -> list[Organization]:
-    return [
-        Organization(name="Finance Committee", classification="committee"),
-        Organization(
+# --- Stored order: a Jurisdiction's Organizations and their Posts ---
+
+
+def _unordered_city_bodies() -> tuple[list[Organization], list[Post]]:
+    return _settled(SEATTLE.ocdid, [
+        _body(name="Finance Committee", classification="committee"),
+        _body(
             name="Seattle City Council",
             classification="legislature",
             posts=[
@@ -604,8 +633,8 @@ def _unordered_city_bodies() -> list[Organization]:
                 Post(label="District 2", role="Councilmember", classification="district"),
             ],
         ),
-        Organization(name="Progressive Caucus", classification="caucus"),
-        Organization(
+        _body(name="Progressive Caucus", classification="caucus"),
+        _body(
             name="Office of the Mayor",
             classification="executive",
             posts=[
@@ -613,11 +642,13 @@ def _unordered_city_bodies() -> list[Organization]:
                 Post(label="Mayor", role="Mayor"),
             ],
         ),
-    ]
+    ])
 
 
-def test_organizations_and_their_posts_are_put_in_display_order():
-    ordered = in_display_order(_unordered_city_bodies())
+def test_organizations_are_put_in_display_order():
+    bodies, _ = _unordered_city_bodies()
+
+    ordered = in_display_order(bodies)
 
     assert [o.name for o in ordered] == [
         "Office of the Mayor",
@@ -625,33 +656,49 @@ def test_organizations_and_their_posts_are_put_in_display_order():
         "Finance Committee",
         "Progressive Caucus",
     ]
-    assert [p.label for p in ordered[0].posts] == ["Mayor", "Deputy Mayor"]
-    assert [p.label for p in ordered[1].posts] == ["Council President", "District 2", "District 10"]
 
 
-def test_an_organization_without_posts_keeps_none():
-    council = _unordered_city_bodies()[1].model_copy(update={"posts": None})
+def test_posts_are_put_in_the_display_order_of_their_organizations():
+    bodies, posts = _unordered_city_bodies()
 
-    [ordered] = in_display_order([council])
+    ordered = posts_in_display_order(bodies, posts)
 
-    assert ordered.posts is None
+    assert [p.label for p in ordered] == [
+        "Mayor",
+        "Deputy Mayor",
+        "Council President",
+        "District 2",
+        "District 10",
+    ]
 
 
-def test_putting_organizations_in_display_order_leaves_the_given_ones_unchanged():
-    bodies = _unordered_city_bodies()
+def test_a_post_of_an_organization_not_given_sorts_last():
+    bodies, posts = _unordered_city_bodies()
+    stray = _held_by(_organization(WA, "Washington Executive"), [Post(label="Governor", role="Governor")])
+
+    ordered = posts_in_display_order(bodies, [*stray, *posts])
+
+    assert ordered[-1] == stray[0]
+
+
+def test_putting_records_in_display_order_leaves_the_given_ones_unchanged():
+    bodies, posts = _unordered_city_bodies()
 
     in_display_order(bodies)
+    posts_in_display_order(bodies, posts)
 
     assert bodies[0].name == "Finance Committee"
-    assert bodies[1].posts[0].label == "District 10"
+    assert posts[0].label == "District 10"
 
 
-def test_organizations_in_display_order_sort_in_display_order():
+def test_records_in_display_order_sort_in_display_order():
     city = SEATTLE
-    bodies = _belonging_to(city.ocdid, in_display_order(_unordered_city_bodies()))
+    bodies, posts = _unordered_city_bodies()
+    bodies = in_display_order(bodies)
+    by_id = {o.id: o for o in bodies}
 
     organization_keys = [organization_sort_key(o, city) for o in bodies]
-    post_keys = [[post_sort_key(p, o, city) for p in o.posts] for o in bodies]
+    post_keys = [post_sort_key(p, by_id[p.organization_id], city) for p in posts_in_display_order(bodies, posts)]
 
     assert organization_keys == sorted(organization_keys)
-    assert all(keys == sorted(keys) for keys in post_keys)
+    assert post_keys == sorted(post_keys)

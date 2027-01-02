@@ -16,7 +16,7 @@ import yaml
 from pydantic import HttpUrl
 
 from src.models.division import Boundary, Geometry
-from src.render_yaml import write_yaml_record
+from src.render_yaml import write_yaml_records
 from src.survey_run import TerminalState, build_government
 from src.utils.deterministic_id import generate_id
 from tests.integration.golden.harness import (
@@ -39,8 +39,7 @@ def _render(government, governments, inputs, root: Path) -> dict[str, tuple[Path
     build = build_government(government, inputs, governments=governments)
     assert build.terminal_state is TerminalState.WRITTEN, build.reason
     out: dict[str, tuple[Path, dict]] = {}
-    for record in build.records:
-        path = write_yaml_record(record, root, namespace="test")
+    for path in write_yaml_records(build.records, root, namespace="test"):
         data = yaml.safe_load(path.read_text())
         out[record_key(data)] = (path.relative_to(root), data)
     return out

@@ -50,19 +50,19 @@ class GoldenGap(BaseModel):
 
 
 SAUSALITO_SCHOOL_DISTRICT = (
-    "divisions/test/ca/local/"
-    "sausalito_marin_city_school_district_cc90a197-b1ee-5e7e-af04-5d1fc36ce2b6.yaml"
+    "divisions/test/ca/school_district/"
+    "sausalito_marin_city_cc90a197-b1ee-5e7e-af04-5d1fc36ce2b6.yaml"
 )
 
 GAPS: tuple[GoldenGap, ...] = (
     GoldenGap(
-        file="divisions/test/dc/local/anc_1a_35ea0948-7d9e-595f-b616-1df3bd5c70d5.yaml",
+        file="divisions/test/dc/anc/anc_1a_35ea0948-7d9e-595f-b616-1df3bd5c70d5.yaml",
         ticket=305,
         reason="Advisory Neighborhood Commissions come from DC GIS",
     ),
     GoldenGap(
         file=(
-            "divisions/test/dc/local/"
+            "divisions/test/dc/council_district/"
             "anc_1a_district_1_c738edad-1ed5-57f7-80a3-a9ca4488cbfb.yaml"
         ),
         ticket=305,
@@ -70,7 +70,7 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "divisions/test/dc/local/"
+            "divisions/test/dc/council_district/"
             "anc_1a_district_11_cf77c36f-66b6-592f-a638-9788071ecc65.yaml"
         ),
         ticket=305,
@@ -78,7 +78,7 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "jurisdictions/test/dc/local/"
+            "jurisdictions/test/dc/anc/"
             "anc_1a_government_a598df3f-3f39-55a6-bb32-fe9e77b835e2.yaml"
         ),
         ticket=305,
@@ -86,7 +86,7 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "organizations/test/dc/local/"
+            "organizations/test/dc/anc/"
             "advisory_neighborhood_commission_1a_de87d19b-59be-5055-801e-c46dda7605d3.yaml"
         ),
         ticket=305,
@@ -94,7 +94,15 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "divisions/test/tx/local/"
+            "posts/test/dc/anc/"
+            "advisory_neighborhood_commission_1a_1a01_ce214d77-2fba-5b33-8b22-affe2890850a.yaml"
+        ),
+        ticket=305,
+        reason="Advisory Neighborhood Commissions come from DC GIS",
+    ),
+    GoldenGap(
+        file=(
+            "divisions/test/tx/council_district/"
             "austin_council_district_8_34071538-4f6c-58fe-9a31-5900590cecf0.yaml"
         ),
         ticket=304,
@@ -102,20 +110,20 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "divisions/test/wa/local/"
+            "divisions/test/wa/council_district/"
             "seattle_council_district_1_3f69bd27-211e-5717-8087-752df1db0bde.yaml"
         ),
         ticket=304,
         reason="council districts come from city GIS",
     ),
     GoldenGap(
-        file="divisions/test/ca/local/marin_city_78ed0a2c-1483-5271-9a38-42ef731e4695.yaml",
+        file="divisions/test/ca/cdp/marin_city_78ed0a2c-1483-5271-9a38-42ef731e4695.yaml",
         ticket=261,
         reason="the census pipeline writes no Division for a CDP without a government",
     ),
     GoldenGap(
         file=(
-            "jurisdictions/test/ca/local/"
+            "jurisdictions/test/ca/special_district/"
             "marin_city_community_services_district_7419e909-23cf-52d6-97e0-c8e76ddc1017.yaml"
         ),
         ticket=307,
@@ -123,8 +131,16 @@ GAPS: tuple[GoldenGap, ...] = (
     ),
     GoldenGap(
         file=(
-            "organizations/test/ca/local/marin_city_community_services_district"
+            "organizations/test/ca/special_district/marin_city_community_services_district"
             "_board_of_directors_c780a0d3-9342-5153-b3d3-b380d659f154.yaml"
+        ),
+        ticket=307,
+        reason="special districts are built by a separate run",
+    ),
+    GoldenGap(
+        file=(
+            "posts/test/ca/special_district/marin_city_community_services_district"
+            "_board_of_directors_director_833d175b-a897-5e2a-b7b2-580e7851c39a.yaml"
         ),
         ticket=307,
         reason="special districts are built by a separate run",

@@ -67,7 +67,7 @@ slug is an identifier on the Jurisdiction (authority `legistar`, id type
 |---|---|
 | Same idea | `name` = BodyName; `classification` ≈ BodyTypeName (Legistar's types are each client's own, e.g. "City Council", "Standing Committee"); `description` = BodyDescription; `total_seats` ≈ BodyNumberOfMembers; `contact_details` ≈ BodyContactPhone and BodyContactEmail; `identifiers` ∋ BodyId; `updated_at` = BodyLastModifiedUtc |
 | Only in Legistar | BodyActiveFlag; BodyMeetFlag; BodySort; BodyContactNameId / BodyContactFullName (the body's staff contact); BodyUsedControlFlag, BodyUsedActingFlag, BodyUsedTargetFlag, BodyUsedSponsorFlag (which roles the body plays on legislation) |
-| Only here | `jurisdiction_id`, `parent_id` (Legistar does not link a committee to its council), `posts`, `legislative_sessions`, `term_rules`, `image`, `url`, `relationships`, `sourcing` |
+| Only here | `jurisdiction_id`, `parent_id` (Legistar does not link a committee to its council), Posts naming it, `legislative_sessions`, `term_rules`, `image`, `url`, `relationships`, `sourcing` |
 
 ### Post ↔ none
 

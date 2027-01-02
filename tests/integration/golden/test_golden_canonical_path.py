@@ -28,7 +28,9 @@ def test_complete_canonical_path_renders_deterministically(tmp_path) -> None:
 
     assert set(first_models) == VERIFIED_CENSUS_IDS
     assert set(second_models) == VERIFIED_CENSUS_IDS
-    assert len(first_written) == len(second_written) == 17
+    # 17 Divisions, Jurisdictions and Organizations, and 42 Posts listed in
+    # config/governing_bodies.yaml for these governments' bodies.
+    assert len(first_written) == len(second_written) == 59
 
     assert compare_trees(
         first_root,

@@ -6,7 +6,6 @@ import pytest
 from pydantic import ValidationError
 
 from civic_schemas import division as schema
-from civic_schemas.ids import generate_id
 from civic_schemas.shared.source import SourceType
 from src.models.division import Boundary, Division, Geometry
 from src.models.shared.identifiers import Identifier
@@ -190,7 +189,7 @@ def _within_marin() -> dict:
     return {
         "relationship_type": "within",
         "target_model": "Division",
-        "target_id": generate_id(MARIN),
+        "target_id": MARIN,
     }
 
 

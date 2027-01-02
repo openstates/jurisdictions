@@ -506,12 +506,10 @@ def test_organization_of_a_jurisdiction_without_an_ocdid_keys_on_its_id() -> Non
             "created_at": CREATED_AT,
             "name": "Seattle City Council",
             "jurisdiction_id": str(own_id),
-            "posts": [{"label": "Position 8", "classification": "at_large"}],
         }
     )
     assert council.jurisdiction_id == own_id
     assert council.id == organization_id(str(own_id), "Seattle City Council")
-    assert council.posts[0].organization_id == council.id
 
 
 def test_organization_may_name_its_jurisdiction_by_its_ocdid_or_its_id() -> None:

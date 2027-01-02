@@ -137,7 +137,7 @@ Each survey record ends in exactly one terminal state:
 
 | State | When | Written to |
 |---|---|---|
-| `written` | Its Division OCD ID verifies and its records build | `divisions/<state>/local/`, `jurisdictions/<state>/local/` |
+| `written` | Its Division OCD ID verifies and its records build | `divisions/`, `jurisdictions/`, `organizations/` and `posts/`, each record at the path `src/render_yaml.py` computes: `<kind>/<area>/` for a state's or DC's own records, else `<kind>/<area>/<folder>/`, the folder being the Division's TIGER/Line layer (`place`, `county`, `school_district`, `sldu`) or the Jurisdiction's Government Units Survey type (`municipal`, `county`, `township`, `school_district`), with Organizations in their Jurisdiction's folder and Posts in their Organization's |
 | `quarantined` | The OCD ID generated for it is not in the roster | `quarantine/<state>/local/<name>_<census id>_<geoid>.yaml` |
 | `unresolved` | No single TIGER geography matches it (`division_not_found`, `ambiguous`), its OCD ID cannot be generated (`ocdid_generation_failed`), or its records do not build (`build_failed`) | `unresolved/<state>/local/<name>_<census id>.yaml` |
 | `out_of_scope` | Its sheet is one the path does not build: special districts, dependent school systems, public pension systems | the run summary |

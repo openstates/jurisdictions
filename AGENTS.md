@@ -34,7 +34,7 @@ Treat this file as a policy index. Detailed operational guidance lives in:
 
 ## Repository Scope
 - Data contracts: the `civic_schemas` package in `schemas/src/civic_schemas/` (published models; depends only on pydantic), and the strict pipeline subclasses in `src/models/` (`division.py`, `jurisdiction.py`, `organization.py`, `post.py`, `shared/`)
-- Output directories: `divisions/<state>/local/`, `jurisdictions/<state>/local/`, `organizations/<state>/local/`
+- Output directories: `divisions/<area>/`, `jurisdictions/<area>/`, `organizations/<area>/`, `posts/<area>/`, with a folder per TIGER/Line layer or Government Units Survey type below the area (path policy: `src/render_yaml.py`)
 
 ## Documentation Rules
 - `/docs`: human-facing project documentation (purpose, Open Civic Data context, data provenance, domain explanations).

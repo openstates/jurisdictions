@@ -4,18 +4,17 @@ A Post is a seat that represents either a district, tied to a Division, or
 the whole jurisdiction (at-large), such as a mayor's seat. Its Term is set by charter or statute. Shapes follow the Popolo post.
 """
 
+from typing import ClassVar
 from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from civic_schemas.ids import generate_id, key_link, key_text
+from civic_schemas.ids import generate_id, key_link, key_text, record_ocdid
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail, Link
 from civic_schemas.shared.dates import CivicDateTime
-from civic_schemas.shared.identifiers import Identifiers
-from civic_schemas.shared.mapping import AppMapping
-from civic_schemas.shared.ocdid import DivisionRef
-from civic_schemas.shared.validity import ValidityWindow
+from civic_schemas.shared.ocdid import DivisionRef, OrganizationRef, record_ocdid_field
+from civic_schemas.shared.record import Record
 
 
 class PostClassificationEnum(CivicEnum):
@@ -59,31 +58,44 @@ class Term(CivicModel):
 
 
 def post_id(organization_id: UUID | str, label: str) -> UUID:
-    """UUID5 for a post, derived from its organization and label."""
+    """UUID5 for a post, derived from its organization and label.
+
+    The organization may be given by id or by OCD ID; both give the same id.
+    """
 
     return generate_id(f"{key_link(organization_id)}/post:{key_text(label)}")
 
 
-class Post(ValidityWindow, AppMapping):
+def post_ocdid(post_id: UUID) -> str:
+    """The OCD ID of the Post whose id is ``post_id``."""
+    return record_ocdid("post", post_id)
+
+
+class Post(Record):
     """A seat in an Organization, e.g. "District 1" on a city council.
 
-    Follows the Popolo/Open Civic Data Post: a post cannot exist outside an
-    organization. ``division_id`` is the district the seat represents, usually
-    a representation subdivision (council district, ward, sldu). A person's
-    term in the seat is a membership, not part of the Post. Its validity
-    window is when the seat was created and abolished.
+    Follows the Popolo/Open Civic Data Post: a post belongs to one
+    organization, named in ``organization_id``. A Post is a record of its
+    own, stored apart from its Organization, with its own provenance in
+    ``sourcing``. Once its id is derived, its ``ocdid`` is ``ocd-post/<id>``. ``division_id`` is the district the seat represents,
+    usually a representation subdivision (council district, ward, sldu). A
+    person's term in the seat is a membership, not part of the Post. Its
+    validity window is when the seat was created and abolished.
 
-    Provenance is cited in the owning Organization's sourcing under
-    ``posts.<post id>``.
+    Labels are unique within an organization: two Posts of one organization
+    with the same label get the same id.
     """
+
+    ocdid_type: ClassVar[str | None] = "post"
 
     id: UUID | None = Field(
         default=None,
-        description="UUID5 derived from organization_id and label. Derived by the owning Organization once its id is known; an id that does not match is reported.",
+        description="UUID5 derived from organization_id and label. Derived when omitted and organization_id is known; an id that does not match is reported.",
     )
-    organization_id: UUID | None = Field(
+    ocdid: str | None = record_ocdid_field("post")
+    organization_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the Organization this seat belongs to. Set by the owning Organization when omitted.",
+        description="The Organization this seat belongs to: its OCD ID, e.g. 'ocd-organization/<id>', or its id when it has none.",
     )
     label: NonEmptyStr = Field(
         description="Name of the seat, unique within its organization regardless of case and spacing, e.g. 'District 1' or 'Position 8 (At-Large)'."
@@ -133,10 +145,16 @@ class Post(ValidityWindow, AppMapping):
         default=False,
         description="True when the seat is filled by a member of another post in the same organization, e.g. a mayor chosen by the council from its members. A concurrent post adds no members to the organization's total_seats.",
     )
-    identifiers: Identifiers = Field(
-        default_factory=Identifiers,
-        description="Ids for this seat in other systems, e.g. a state's office code.",
-    )
+
+    @model_validator(mode="after")
+    def derive_id(self) -> "Post":
+        """Derive or check the id when the organization is known, then the OCD ID."""
+        derived = None
+        if self.organization_id is not None:
+            derived = post_id(self.organization_id, self.label)
+            self._settle_id(derived)
+        self._settle_ocdid(derived)
+        return self
 
     @model_validator(mode="after")
     def check_division_matches_classification(self) -> "Post":

@@ -65,13 +65,9 @@ def test_organization_sourcing_rejects_unknown_paths() -> None:
         _organization(name="Sausalito City Council", sourcing=_cites("not_a_field"))
 
 
-def test_organization_sourcing_rejects_a_missing_post() -> None:
-    with pytest.raises(ValidationError, match="posts.not-a-post"):
-        _organization(
-            name="Sausalito City Council",
-            posts=[AT_LARGE],
-            sourcing=_cites("posts.not-a-post"),
-        )
+def test_organization_has_no_posts() -> None:
+    with pytest.raises(ValidationError, match="posts"):
+        _organization(name="Sausalito City Council", posts=[AT_LARGE])
 
 
 def test_organization_sourcing_rejects_a_missing_session() -> None:
@@ -118,24 +114,23 @@ def test_pipeline_organization_requires_its_jurisdiction() -> None:
     assert Organization.model_fields["jurisdiction_id"].is_required()
 
 
-def test_pipeline_organization_derives_its_id_and_its_posts_ids() -> None:
-    council = _organization(name="Sausalito City Council", posts=[AT_LARGE])
+def test_pipeline_organization_derives_its_id_and_ocdid() -> None:
+    council = _organization(name="Sausalito City Council")
     assert council.id == organization_id(SAUSALITO, "Sausalito City Council")
-    assert council.posts[0].organization_id == council.id
-    assert council.posts[0].id is not None
+    assert council.ocdid == f"ocd-organization/{council.id}"
 
 
-def test_a_stale_post_id_is_recorded_on_its_organization() -> None:
+def test_a_stale_session_id_is_recorded_on_its_organization() -> None:
     council = _organization(
         name="Sausalito City Council",
-        posts=[{**AT_LARGE, "id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60"}],
+        legislative_sessions=[{**SESSION, "id": "6f1c9a52-6a8e-4f0c-9d0e-1b2c3d4e5f60"}],
     )
     [review] = council.reviews
-    assert review.field == "posts.0.id"
+    assert review.field == "legislative_sessions.0.id"
 
 
 def test_organization_loads_from_its_own_yaml_file(tmp_path) -> None:
-    council = _organization(name="Sausalito City Council", posts=[AT_LARGE])
+    council = _organization(name="Sausalito City Council")
     path = tmp_path / "sausalito_city_council.yaml"
     path.write_text(yaml.safe_dump(council.model_dump(mode="json")))
 

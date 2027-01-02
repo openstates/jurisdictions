@@ -285,7 +285,7 @@ def test_coterminous_districts_equal_each_other():
         (equals,) = division.relationships
         assert equals.relationship_type is RelationshipType.EQUALS
         assert equals.target_model is TargetModel.DIVISION
-        assert equals.target_id == other.id
+        assert equals.target_id == other.ocdid
         assert division.sourcing.sources_for(f"relationships.{equals.id}") == list(
             matches.matched[0].validation.coterminous_sources
         )

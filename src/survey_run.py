@@ -51,8 +51,6 @@ from src.build_state_models import build_state_models
 from src.governed_counties import verify_governed_counties
 from src.jurisdiction_websites import survey_website_failure
 from src.models.division import Division
-from src.models.jurisdiction import Jurisdiction
-from src.models.organization import Organization
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
@@ -67,7 +65,7 @@ from src.ocdid_validation import (
     build_quarantine_record,
     validate_candidate,
 )
-from src.render_yaml import slugify, write_yaml, write_yaml_record
+from src.render_yaml import CanonicalRecord, slugify, write_yaml, write_yaml_records
 from src.resolve_government import (
     CensusDivisionRecord,
     ResolutionResult,
@@ -309,14 +307,15 @@ class GovernmentBuild(BaseModel):
     county_quarantines: list[OCDIDQuarantineRecord] = []
 
     @property
-    def records(self) -> list[Division | Jurisdiction | Organization]:
-        """The records to write: Division, Jurisdiction, its Organizations, governed counties, districts."""
+    def records(self) -> list[CanonicalRecord]:
+        """The records to write: Division, Jurisdiction, its Organizations and their Posts, governed counties, districts."""
         if self.canonical is None:
             return []
         return [
             self.canonical.division,
             self.canonical.jurisdiction,
             *self.canonical.organizations,
+            *self.canonical.posts,
             *self.canonical.counties,
             *self.districts,
         ]
@@ -657,10 +656,11 @@ def run_survey(
 ) -> SurveyRunSummary:
     """Run every survey record of ``states`` (postal codes; ``None`` for all).
 
-    Records are written under ``out``: ``divisions/``, ``jurisdictions/`` and
-    ``organizations/`` by the deterministic renderer, ``quarantine/`` and ``unresolved/`` as
-    YAML, each in ``<state>/local/``. ``namespace``, when given, is inserted
-    after the top directory. Each state is run against its own TIGER records
+    Records are written under ``out``: ``divisions/``, ``jurisdictions/``,
+    ``organizations/`` and ``posts/`` by the deterministic renderer, in the
+    folders ``src.render_yaml`` gives them, and ``quarantine/`` and
+    ``unresolved/`` as YAML, each in ``<state>/local/``. ``namespace``, when
+    given, is inserted after the top directory. Each state is run against its own TIGER records
     and Government Units listing.
     """
     out = Path(out)
@@ -729,8 +729,7 @@ def run_survey(
         )
         paths: list[Path] = []
         if build.terminal_state is TerminalState.WRITTEN:
-            for record in build.records:
-                path = write_yaml_record(record, out, namespace=namespace)
+            for path in write_yaml_records(build.records, out, namespace=namespace):
                 previous = written.setdefault(path, entry.census_government_id)
                 if previous != entry.census_government_id:
                     logger.warning(

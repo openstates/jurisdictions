@@ -3,9 +3,7 @@
 # A Division is named by its Census or Open Civic Data name, which can differ
 # from the name its government uses. Each entry gives one other name for a
 # Division, as the page cited uses it. The pipeline adds it to the Division's
-# other_names after the Census names, cited to the entry's source. For a
-# school district whose NCES directory name differs from its TIGER/Line name,
-# the entry that begins with the NCES name becomes its display_name instead.
+# other_names after the Census names, cited to the entry's source.
 # Add an entry only after loading the page and confirming it uses the name.
 #
 # Fields:

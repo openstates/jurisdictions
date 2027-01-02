@@ -7,8 +7,8 @@ lookup, or network validation.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from logging import getLogger
 
 from pydantic import BaseModel, ConfigDict
 
@@ -21,7 +21,7 @@ from civic_schemas.shared.relationship import (
     relationship_id,
 )
 from src.admin_levels import governing_level
-from src.administrative_ordering import in_display_order
+from src.administrative_ordering import in_display_order, posts_in_display_order
 from src.jurisdiction_names import StateGovernmentNames, jurisdiction_name
 from src.jurisdiction_websites import jurisdiction_website
 from src.models.division import (
@@ -31,8 +31,9 @@ from src.models.division import (
     Geometry,
     Population,
 )
-from src.models.jurisdiction import Jurisdiction, JurisdictionMetadata, URLObject
+from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
+from src.models.post import Post
 from src.models.shared.identifiers import Identifier
 from src.models.shared.relationship import Relationship
 from src.models.shared.source import Source, Sourcing
@@ -42,7 +43,7 @@ from src.ocdid_validation import (
     OCDIDValidationResult,
     OCDIDValidationStatus,
 )
-from src.organizations import resolve_organizations
+from src.organizations import resolve_organizations, resolve_posts
 from src.resolve_government import CensusDivisionRecord
 from src.sources.census_2020_population import (
     CENSUS_DAY,
@@ -56,7 +57,6 @@ from src.sources.division_names import (
     load_division_names,
 )
 from src.sources.division_relationships import DivisionRelationships
-from src.sources.jurisdiction_urls import JurisdictionUrls, load_jurisdiction_urls
 from src.sources.jurisdiction_websites import (
     JurisdictionWebsites,
     load_jurisdiction_websites,
@@ -73,7 +73,6 @@ from src.sources.website_checks import WebsiteChecks
 from src.utils.feature_flags import compute_feature_flags, merge_feature_flags
 from src.utils.record_timestamps import carry_timestamps
 
-logger = getLogger(__name__)
 
 class GovernedCounty(BaseModel):
     """A county a city governs, with its verified OCD identity.
@@ -93,8 +92,10 @@ class CanonicalModels(BaseModel):
     """Canonical records produced for one verified government/division pair.
 
     ``organizations`` are the government's bodies, in display order, each
-    naming ``jurisdiction`` as its ``jurisdiction_id``. ``counties`` are the
-    counties the government also governs, if any.
+    naming ``jurisdiction`` as its ``jurisdiction_id``. ``posts`` are the
+    seats of those bodies, in display order, each naming one of them as its
+    ``organization_id``. ``counties`` are the counties the government also
+    governs, if any.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -102,6 +103,7 @@ class CanonicalModels(BaseModel):
     division: Division
     jurisdiction: Jurisdiction
     organizations: list[Organization] = []
+    posts: list[Post] = []
     counties: list[Division] = []
 
 
@@ -148,7 +150,7 @@ def _source_observation_time(source: Source, *, label: str):
 COUNTY_ID_TYPES = ("countyfp", "county_names")
 NCES_STATE_ID_TYPE = "st_leaid"
 # Abbreviations in NCES district names ("AUSTIN ISD"), spelled out to compare
-# them with TIGER/Line names.
+# them with TIGER/Line names and in a display name taken from NCES.
 SCHOOL_DISTRICT_ABBREVIATIONS: dict[str, tuple[str, ...]] = {
     "isd": ("independent", "school", "district"),
     "cisd": ("consolidated", "independent", "school", "district"),
@@ -156,6 +158,10 @@ SCHOOL_DISTRICT_ABBREVIATIONS: dict[str, tuple[str, ...]] = {
     "sd": ("school", "district"),
     "dist": ("district",),
 }
+# Abbreviations an NCES name keeps in capitals when it is put in title case.
+UPPERCASE_ABBREVIATIONS = frozenset({"JUSD", "CUSD", "UFSD", "CSD", "ESD", "HSD", "RSD", "PK"})
+_STATE_CODE = re.compile(r"\s*\(\d+\)\s*$")
+_WORD = re.compile(r"[a-z]+(?:'[a-z]+)?")
 SCHOOL_DISTRICT_GEOGRAPHY = "school_district"
 # Incorporated places and census designated places (both ``place``),
 # consolidated cities, and county subdivisions.
@@ -210,44 +216,55 @@ def _lea_directory_entry(
     return lea_directory.entry_for(leaid)
 
 
+def _without_state_code(name: str) -> str:
+    """``name`` without the state's district number NCES appends ("(4244)")."""
+    return _STATE_CODE.sub("", name).strip()
+
+
 def _name_words(name: str) -> list[str]:
     """``name``'s words in lowercase, school district abbreviations spelled out."""
     words: list[str] = []
-    for word in name.casefold().split():
+    for word in _without_state_code(name).casefold().replace(".", "").split():
         words.extend(SCHOOL_DISTRICT_ABBREVIATIONS.get(word, (word,)))
     return words
 
 
-def _researched_school_district_name(
-    division: CensusDivisionRecord,
-    directory_entry: LeaDirectoryEntry | None,
-    listed: Sequence[ListedDivisionName],
-) -> ListedDivisionName | None:
-    """The listed full form of a school district's NCES name, when it differs from TIGER's.
+def _nces_display_name(name: str) -> str:
+    """An NCES name for display: school district abbreviations spelled out, and
+    an all-capitals name in title case with its other abbreviations kept in
+    capitals."""
+    all_capitals = name == name.upper()
+    words: list[str] = []
+    for word in name.split():
+        expansion = SCHOOL_DISTRICT_ABBREVIATIONS.get(word.casefold().replace(".", ""))
+        if expansion is not None:
+            words.extend(part.capitalize() for part in expansion)
+        elif not all_capitals or word in UPPERCASE_ABBREVIATIONS:
+            words.append(word)
+        else:
+            words.append(_WORD.sub(lambda match: match.group(0).capitalize(), word.lower()))
+    return " ".join(words)
 
-    An NCES name that, with its abbreviations spelled out, is the TIGER/Line
-    name gives no other name. One that differs names the district by the
-    first listed name that begins with the NCES name's words; without one,
-    the TIGER name stays and the difference is logged.
+
+def _nces_school_district_name(
+    division: CensusDivisionRecord, directory_entry: LeaDirectoryEntry | None
+) -> str | None:
+    """A school district's NCES name, when it differs from its TIGER/Line name.
+
+    The names agree when the NCES name, its abbreviations spelled out and
+    case and state code ignored, is the TIGER name or its first words
+    ("Albertville City" for "Albertville City School District"). A
+    differing name is returned without its state code, its school district
+    abbreviations spelled out, and in title case when NCES writes it in
+    capitals.
     """
     if directory_entry is None or not directory_entry.name or not division.name:
         return None
     nces_words = _name_words(directory_entry.name)
-    if nces_words == _name_words(division.name):
+    tiger_words = _name_words(division.name)
+    if tiger_words[: len(nces_words)] == nces_words:
         return None
-    for entry in listed:
-        words = _name_words(entry.name)
-        if len(words) > len(nces_words) and words[: len(nces_words)] == nces_words:
-            return entry
-    logger.warning(
-        "school district name has no full form",
-        extra={
-            "leaid": directory_entry.leaid,
-            "nces_name": directory_entry.name,
-            "tiger_name": division.name,
-        },
-    )
-    return None
+    return _nces_display_name(_without_state_code(directory_entry.name))
 
 
 def _division_identifiers(
@@ -386,12 +403,13 @@ def build_division(
     files that list it.
 
     A school district whose NCES directory name differs from its TIGER/Line
-    name, once the directory's abbreviations (``ISD``, ``USD``, ``SD``) are
-    spelled out, is named by the name listed for it that begins with the
-    directory name ("Sausalito Marin City School District" for "Sausalito
-    Marin City"), cited to the directory and to that name's source; its
-    TIGER name moves to ``other_names``. Without such a listed name it keeps
-    the TIGER name.
+    name is named by the directory, cited to it, and its TIGER name moves to
+    ``other_names``. The names agree when the directory name, its
+    abbreviations (``ISD``, ``USD``, ``SD``) spelled out and case and state
+    code ignored, is the TIGER name or its first words. A differing name is
+    written in title case when the directory gives it in capitals, without
+    the state's district number ("Sausalito Marin City" for 0636000, whose
+    TIGER name is "Sausalito Elementary School District").
 
     A school district lists its seven-digit NCES ``LEAID`` (``nces`` /
     ``lea``: its state FIPS code and TIGER/Line LEA code), cited to TIGER.
@@ -416,13 +434,13 @@ def build_division(
     listed_names = (
         division_names if division_names is not None else load_division_names()
     ).for_division(canonical_ocdid)
-    researched_name = (
-        _researched_school_district_name(division, directory_entry, listed_names)
+    nces_name = (
+        _nces_school_district_name(division, directory_entry)
         if division.geography_type == SCHOOL_DISTRICT_GEOGRAPHY
         else None
     )
-    if researched_name is not None:
-        display_name = researched_name.name
+    if nces_name is not None:
+        display_name = nces_name
 
     release = division.geometry_source.release
     geometry = Geometry(
@@ -434,9 +452,8 @@ def build_division(
     )
 
     sourcing = Sourcing()
-    if researched_name is not None and lea_directory is not None:
+    if nces_name is not None and lea_directory is not None:
         sourcing.add("display_name", lea_directory.source)
-        sourcing.add("display_name", researched_name.source)
     else:
         sourcing.add("display_name", division.geometry_source)
     for path in (
@@ -531,7 +548,6 @@ def build_jurisdiction(
     state_names: StateGovernmentNames | None = None,
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
-    jurisdiction_urls: JurisdictionUrls | None = None,
     jurisdiction_websites: JurisdictionWebsites | None = None,
     state_websites: StateWebsites | None = None,
 ) -> Jurisdiction:
@@ -549,12 +565,8 @@ def build_jurisdiction(
     government, the USA.gov directory's in ``state_websites``; otherwise a
     listed website whose check in ``website_checks`` loads, the NCES
     ``lea_directory`` listing a school district's. Without one, ``url`` is
-    empty and uncited.
-
-    The pages listed for it in ``jurisdiction_urls``, defaulting to
-    ``config/jurisdiction_urls.yaml``, are its ``metadata.urls`` in the
-    listed order, each cited to its source under ``metadata.urls``. A
-    Jurisdiction not listed there has no ``metadata``.
+    empty and uncited. The member roster and meeting pages of its bodies
+    are written on their Organizations, not here.
 
     A city that also governs ``governed_counties`` lists ``administrativeArea2``
     after its own level, cited to the counties' TIGER records as well as the
@@ -614,17 +626,6 @@ def build_jurisdiction(
         sourcing.add("other_names", government.source)
     for source in website.sources:
         sourcing.add("url", source)
-    listing = (
-        jurisdiction_urls if jurisdiction_urls is not None else load_jurisdiction_urls()
-    )
-    listed = listing.for_jurisdiction(jurisdiction_ocdid)
-    metadata = None
-    if listed is not None:
-        metadata = JurisdictionMetadata(
-            urls=[URLObject(url_type=page.url_type, url=page.url) for page in listed.urls]
-        )
-        for page in listed.urls:
-            sourcing.add("metadata.urls", page.source)
     if governed_counties:
         if AdministrativeLevel.ADMINISTRATIVE_AREA_2 not in levels:
             levels.append(AdministrativeLevel.ADMINISTRATIVE_AREA_2)
@@ -642,7 +643,6 @@ def build_jurisdiction(
         name=named.name,
         other_names=named.other_names,
         url=website.url,
-        metadata=metadata,
         classification=classification,
         identifiers=[
             Identifier(
@@ -700,6 +700,23 @@ def jurisdiction_organizations(
     return bodies
 
 
+def organization_posts(
+    organizations: Sequence[Organization], posts: Sequence[Post]
+) -> list[Post]:
+    """The seats of ``organizations``, in display order.
+
+    Raises ``ValueError`` for a Post that names none of them.
+    """
+    bodies = {body.ocdid for body in organizations}
+    for post in posts:
+        if post.organization_id not in bodies:
+            raise ValueError(
+                f"Post {post.label!r} belongs to organization {post.organization_id}, "
+                "which this government does not have"
+            )
+    return posts_in_display_order(organizations, posts)
+
+
 def governed_by(
     division: Division,
     jurisdiction_id: str,
@@ -725,7 +742,7 @@ def related(
         id=relationship_id(division.id, relationship_type, target.id),
         relationship_type=relationship_type,
         target_model=TargetModel.DIVISION,
-        target_id=target.id,
+        target_id=target.ocdid,
     )
     sourcing = division.sourcing.model_copy(deep=True)
     for source in sources:
@@ -805,10 +822,10 @@ def build_canonical_models(
     prior_counties: Sequence[Division] = (),
     division_relationships: DivisionRelationships | None = None,
     organizations: Sequence[Organization] | None = None,
+    posts: Sequence[Post] = (),
     state_names: StateGovernmentNames | None = None,
     website_checks: WebsiteChecks | None = None,
     lea_directory: LeaDirectory | None = None,
-    jurisdiction_urls: JurisdictionUrls | None = None,
     place_legislative_districts: PlaceLegislativeDistricts | None = None,
     jurisdiction_websites: JurisdictionWebsites | None = None,
     state_websites: StateWebsites | None = None,
@@ -817,11 +834,13 @@ def build_canonical_models(
     """Build the canonical models for one verified pipeline record.
 
     ``organizations`` are the government's bodies (see
-    ``jurisdiction_organizations``); ``state_names`` the state
-    government names, defaulting to the repository's file;
-    ``jurisdiction_websites``, ``state_websites``, ``website_checks`` and
-    ``lea_directory`` the inputs to the Jurisdiction's ``url``; and
-    ``jurisdiction_urls`` its ``metadata.urls``. See ``build_jurisdiction``.
+    ``jurisdiction_organizations``) and ``posts`` their seats (see
+    ``organization_posts``). When ``organizations`` is omitted, the bodies
+    and their seats come from ``config/governing_bodies.yaml``, and
+    ``posts`` adds to those seats. ``state_names`` the state government names,
+    defaulting to the repository's file; and ``jurisdiction_websites``,
+    ``state_websites``, ``website_checks`` and ``lea_directory`` the inputs
+    to the Jurisdiction's ``url``. See ``build_jurisdiction``.
 
     ``place_legislative_districts`` are the state legislative districts each
     Census place lies in; the government's Division lists its own when it is
@@ -886,7 +905,6 @@ def build_canonical_models(
         state_names=state_names,
         website_checks=website_checks,
         lea_directory=lea_directory,
-        jurisdiction_urls=jurisdiction_urls,
         jurisdiction_websites=jurisdiction_websites,
         state_websites=state_websites,
     )
@@ -938,10 +956,14 @@ def build_canonical_models(
     priors = {prior.ocdid: prior for prior in prior_counties}
     counties = [carry_timestamps(county, priors.get(county.ocdid)) for county in counties]
 
+    bodies = jurisdiction_organizations(jurisdiction, organizations)
+    if organizations is None:
+        posts = [*resolve_posts(bodies), *posts]
     return CanonicalModels(
         division=division,
         jurisdiction=jurisdiction,
-        organizations=jurisdiction_organizations(jurisdiction, organizations),
+        organizations=bodies,
+        posts=organization_posts(bodies, posts),
         counties=counties,
     )
 

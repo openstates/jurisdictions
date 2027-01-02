@@ -40,10 +40,10 @@ When reviewing a YAML-only PR:
 git checkout -b fix/update-seattle-boundaries
 
 # 2. Edit YAML files only
-nano divisions/wa/local/seattle_12345_uuid.yaml
+nano divisions/wa/place/seattle_uuid.yaml
 
 # 3. Commit and push
-git add divisions/wa/local/seattle_12345_uuid.yaml
+git add divisions/wa/place/seattle_uuid.yaml
 git commit -m "Update Seattle division boundaries"
 git push origin fix/update-seattle-boundaries
 

@@ -4,8 +4,8 @@ Three jobs, all offline:
 
 1. Regenerate the golden records from the hand-authored fixture objects in
    ``tests/fixtures/`` into a caller-supplied directory, using the same
-   serializer and the same ``<kind>/test/<state>/local/<slug>_<id>.yaml``
-   layout as the checked-in files.
+   serializer and the same ``<kind>/test/<area>/<folder>/<slug>_<id>.yaml``
+   layout as the checked-in files (see ``src.render_yaml``).
 2. Run the canonical path over the controlled source snapshot fixtures and
    render what it writes into a caller-supplied directory.
 3. Diff two YAML trees structurally and report every difference as
@@ -28,6 +28,7 @@ from src.build_canonical_models import CanonicalModels
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
+from src.models.post import Post
 from src.normalize_government import (
     GovernmentRecord,
     GovernmentType,
@@ -40,8 +41,10 @@ from src.ocdid_validation import (
     OCDIDValidationResult,
 )
 from src.render_yaml import (
+    CanonicalRecord,
     record_relative_path,
-    write_yaml_record,
+    write_yaml,
+    write_yaml_records,
 )
 from src.render_yaml import (
     slugify as render_slugify,
@@ -64,7 +67,8 @@ FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"
 DIVISIONS = "divisions"
 JURISDICTIONS = "jurisdictions"
 ORGANIZATIONS = "organizations"
-RECORD_KINDS = (DIVISIONS, JURISDICTIONS, ORGANIZATIONS)
+POSTS = "posts"
+RECORD_KINDS = (DIVISIONS, JURISDICTIONS, ORGANIZATIONS, POSTS)
 
 # Field path used for whole-file differences (missing, unexpected, renamed).
 FILE_PATH_FIELD = "<path>"
@@ -157,7 +161,7 @@ def compare_records(
 
 
 def record_key(data: dict) -> str:
-    """A record's key: its OCD ID, or its id when it has none (an Organization)."""
+    """A record's key: its OCD ID, or its id when it has none (a Post)."""
     return data.get("ocdid") or str(data["id"])
 
 
@@ -275,17 +279,29 @@ def state_segment(ocdid: str) -> str:
     return render_state_segment(ocdid)
 
 
-def golden_relative_path(record: Division | Jurisdiction | Organization) -> Path:
-    """``<kind>/test/<state>/local/<slug>_<id>.yaml`` for a fixture object."""
-    return record_relative_path(record, namespace="test")
+def golden_relative_path(
+    record: CanonicalRecord, related: tuple[CanonicalRecord, ...] | list[CanonicalRecord] = ()
+) -> Path:
+    """``<kind>/test/<area>/<folder>/<slug>_<id>.yaml`` for a fixture object.
+
+    ``related`` holds the Jurisdiction an Organization needs, and the
+    Organization (and its Jurisdiction) a Post needs.
+    """
+    return record_relative_path(record, namespace="test", related=related)
 
 
 def dump_golden_record(
-    record: Division | Jurisdiction | Organization, root: Path
+    record: CanonicalRecord, root: Path, related: tuple[CanonicalRecord, ...] = ()
 ) -> Path:
-    """Write one fixture object through the Phase 10 deterministic renderer."""
+    """Write one fixture object; ``related`` as in ``golden_relative_path``."""
     refuse_golden_root(root)
-    return write_yaml_record(record, root, namespace="test")
+    return write_yaml(root / golden_relative_path(record, related), record)
+
+
+def dump_golden_records(records: list[CanonicalRecord], root: Path) -> list[Path]:
+    """Write records through the deterministic renderer, placing each by the others."""
+    refuse_golden_root(root)
+    return write_yaml_records(records, root, namespace="test")
 
 
 # ------------------------------------------------------------------- fixtures
@@ -311,13 +327,26 @@ def load_organization_fixtures() -> list[Organization]:
     return list(org_list)
 
 
+def load_post_fixtures() -> list[Post]:
+    """Return the post fixtures loaded from golden sample output."""
+    from tests.fixtures.posts_sample import post_list
+
+    return list(post_list)
+
+
+def load_record_fixtures() -> list[CanonicalRecord]:
+    """Every fixture record: Divisions, Jurisdictions, Organizations, then Posts."""
+    return [
+        *load_division_fixtures(),
+        *load_jurisdiction_fixtures(),
+        *load_organization_fixtures(),
+        *load_post_fixtures(),
+    ]
+
+
 def regenerate_from_fixtures(root: Path) -> list[Path]:
     """Dump every constructible fixture object into ``root``."""
-    refuse_golden_root(root)
-    written = [dump_golden_record(d, root) for d in load_division_fixtures()]
-    written += [dump_golden_record(j, root) for j in load_jurisdiction_fixtures()]
-    written += [dump_golden_record(o, root) for o in load_organization_fixtures()]
-    return written
+    return dump_golden_records(load_record_fixtures(), root)
 
 
 def load_normalized_government_fixtures() -> NormalizationResult:
@@ -433,14 +462,15 @@ def render_canonical_golden_fixtures(
     written: list[Path] = []
     for census_id in sorted(models):
         pair = models[census_id]
-        written.append(write_yaml_record(pair.division, root, namespace="test"))
-        written.append(write_yaml_record(pair.jurisdiction, root, namespace="test"))
-        written.extend(
-            write_yaml_record(organization, root, namespace="test")
-            for organization in pair.organizations
-        )
-        written.extend(
-            write_yaml_record(county, root, namespace="test") for county in pair.counties
+        written += dump_golden_records(
+            [
+                pair.division,
+                pair.jurisdiction,
+                *pair.organizations,
+                *pair.posts,
+                *pair.counties,
+            ],
+            root,
         )
 
     return models, quarantines, unresolved, written
@@ -493,7 +523,7 @@ def _on_texas_path(government: GovernmentRecord) -> bool:
 
 
 def canonicalize_texas_golden_fixtures() -> tuple[
-    dict[str, list[Division | Jurisdiction | Organization]],
+    dict[str, list[CanonicalRecord]],
     list[OCDIDQuarantineRecord],
 ]:
     """Build the Texas state, county and school district records from the fixtures.
@@ -503,7 +533,7 @@ def canonicalize_texas_golden_fixtures() -> tuple[
     governments = load_texas_government_fixtures()
     inputs = load_survey_fixture_inputs()
 
-    models: dict[str, list[Division | Jurisdiction | Organization]] = {}
+    models: dict[str, list[CanonicalRecord]] = {}
     quarantines: list[OCDIDQuarantineRecord] = []
     for government in governments:
         if not _on_texas_path(government):
@@ -521,7 +551,7 @@ def canonicalize_texas_golden_fixtures() -> tuple[
 def render_texas_golden_fixtures(
     root: Path,
 ) -> tuple[
-    dict[str, list[Division | Jurisdiction | Organization]],
+    dict[str, list[CanonicalRecord]],
     list[OCDIDQuarantineRecord],
     list[Path],
 ]:
@@ -529,14 +559,12 @@ def render_texas_golden_fixtures(
     refuse_golden_root(root)
     models, quarantines = canonicalize_texas_golden_fixtures()
     written = [
-        write_yaml_record(record, root, namespace="test")
-        for census_id in sorted(models)
-        for record in models[census_id]
+        path for census_id in sorted(models) for path in dump_golden_records(models[census_id], root)
     ]
     return models, quarantines, written
 
 
-def canonicalize_other_golden_fixtures() -> dict[str, list[Division | Jurisdiction | Organization]]:
+def canonicalize_other_golden_fixtures() -> dict[str, list[CanonicalRecord]]:
     """Build every written government outside the municipal and Texas paths.
 
     These are the remaining counties, school districts and townships the
@@ -544,7 +572,7 @@ def canonicalize_other_golden_fixtures() -> dict[str, list[Division | Jurisdicti
     """
     governments = load_texas_government_fixtures()
     inputs = load_survey_fixture_inputs()
-    models: dict[str, list[Division | Jurisdiction | Organization]] = {}
+    models: dict[str, list[CanonicalRecord]] = {}
     for government in governments:
         if government.government_type is GovernmentType.MUNICIPAL or _on_texas_path(
             government
@@ -558,14 +586,12 @@ def canonicalize_other_golden_fixtures() -> dict[str, list[Division | Jurisdicti
 
 def render_other_golden_fixtures(
     root: Path,
-) -> tuple[dict[str, list[Division | Jurisdiction | Organization]], list[Path]]:
+) -> tuple[dict[str, list[CanonicalRecord]], list[Path]]:
     """Render every written government outside the municipal and Texas paths."""
     refuse_golden_root(root)
     models = canonicalize_other_golden_fixtures()
     written = [
-        write_yaml_record(record, root, namespace="test")
-        for census_id in sorted(models)
-        for record in models[census_id]
+        path for census_id in sorted(models) for path in dump_golden_records(models[census_id], root)
     ]
     return models, written
 

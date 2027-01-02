@@ -48,7 +48,19 @@ package's own:
   `extra="forbid"`, so a misspelled or unknown key fails validation.
 - **OCD IDs are required.** Every Division and Jurisdiction has an `ocdid`,
   and every `jurisdiction_id` on a Division or Organization is a
-  Jurisdiction OCD ID, not a UUID.
+  Jurisdiction OCD ID, not a UUID. Every Organization has the `ocdid`
+  `ocd-organization/<id>` and every Post the `ocdid` `ocd-post/<id>`, each
+  derived from the record's `id`.
+- **Every link is an OCD ID.** A Post's `organization_id`, an Organization's
+  `parent_id`, and a LegislativeSession's `organization_id` hold the
+  Organization's `ocd-organization/<id>`, and a Relationship's `target_id`
+  holds the target's OCD ID (`ocd-division/…`, `ocd-jurisdiction/…`, or
+  `ocd-organization/<id>`). A bare UUID fails validation. The rules for
+  record OCD IDs are in
+  [Record OCD IDs](schemas/docs/ocd_ids.md#record-ocd-ids).
+- **Other systems' OCD IDs are identifiers.** An Open States
+  `ocd-organization/<uuid>` is recorded in `identifiers` with authority
+  `openstates`, never as the record's `ocdid`.
 - **Fields the package leaves optional are required**: `created_at` on every
   record; `country` and `accurate_asof` on a Division; `classification` and
   `accurate_asof` on a Jurisdiction; `classification` on a Post; a `slug`,
@@ -59,7 +71,7 @@ package's own:
 - **An Organization's `parent_id`** names another Organization of the same
   Jurisdiction.
 - **A stale id is kept and flagged, not rejected.** When a record's `id`, or
-  that of a Post, session, or relationship inside it, does not match the id
+  that of a session or relationship inside it, does not match the id
   its key fields give, the record keeps the stored id and gains an `issue`
   review with code `id_mismatch`, naming the field, the stored id
   (`from_value`), and the derived id (`to_value`), from reviewer
@@ -68,8 +80,8 @@ package's own:
 - **Every citation is checked.** Each `sourcing` path, and each review's
   `field`, names a field the record has, including identifier and geometry
   items that exist. Every source is cited by at least one path and is
-  stored under its own `slug`. A Jurisdiction's Organizations are cited in
-  their own `sourcing`, not the Jurisdiction's.
+  stored under its own `slug`. A Jurisdiction's Organizations, and an
+  Organization's Posts, are cited in their own `sourcing`.
 - **One geometry series per Division.** Every geometry in a Division file
   comes from the same Census series and shares one validity window. Boundary
   history is kept by versioning files, not by adding geometries to a record.
@@ -197,9 +209,8 @@ The pipeline fills them this way:
 
 `src/administrative_ordering.py` gives sort keys that list records the way
 representatives are usually shown: federal, state, regional, county, city.
-The pipeline writes a Jurisdiction's Organizations, and each
-Organization's `posts`, in this order. See [Display Order](docs/display_order.md) for the
-rules.
+The pipeline builds a Jurisdiction's Organizations, and their Posts, in this
+order. See [Display Order](docs/display_order.md) for the rules.
 
 ---
 
@@ -209,8 +220,44 @@ Every record type has a UUID5 `id` built from its key fields; see
 [What each id is built from](schemas/docs/how_to_use_this_package.md#what-each-id-is-built-from).
 No two record files share an `id`: `scripts/check_duplicate_ids.py` checks
 this in CI and names every file that carries a repeated `id`.
-Each record type is stored in its own top-level folder, one record per file,
-split by state:
+
+### Records the pipeline writes
+
+`src/render_yaml.py` computes each path from the record itself:
+
+```
+<kind>/<area>/<slug>_<uuid>.yaml            an area's own records
+<kind>/<area>/<folder>/<slug>_<uuid>.yaml   everything inside the area
+```
+
+- **`kind`**: `divisions`, `jurisdictions`, `organizations` or `posts`.
+- **`area`**: the state or district postal code from the OCD ID (`tx`,
+  `dc`), or `us` for a record above the states. A state's, the District of
+  Columbia's or the country's own Division, Jurisdiction and Organizations
+  sit at the area root.
+- **`folder`**: a Division's TIGER/Line layer, from its `census` / `mtfcc`
+  identifier (`place`, `cdp`, `county`, `county_subdivision`,
+  `school_district`, `sldu`, `sldl`), else the type of its OCD ID's last
+  segment (`council_district`, `anc`); a Jurisdiction's Government Units
+  Survey type, from its `census` / `gus_unit_type` identifier (`county`,
+  `municipal`, `township`, `special_district`, `school_district`), else the
+  type of its Division's last OCD ID segment; an Organization's
+  Jurisdiction's folder; a Post's Organization's folder.
+- **`slug`**: the Division's `display_name`, the Jurisdiction's or
+  Organization's `name`, or the Post's Organization name followed by its
+  `label`, lowercased with spaces as `_`.
+
+| Model | Example path |
+|---|---|
+| Division | `divisions/tx/place/austin_<uuid>.yaml`, `divisions/tx/texas_<uuid>.yaml` |
+| Jurisdiction | `jurisdictions/tx/municipal/city_of_austin_<uuid>.yaml` |
+| Organization | `organizations/tx/municipal/austin_city_council_<uuid>.yaml` |
+| Post | `posts/tx/house_49_<uuid>.yaml` |
+
+### Other record types
+
+Records the pipeline does not write are named from OCD slugs, each type in
+its own top-level folder, one record per file, split by state:
 
 - **OCD slug:** the record's OCD ID segments after `country:us`, joined with
   `.`, with `:` replaced by `-`. For example,
@@ -223,10 +270,6 @@ split by state:
 
 | Model | Filename built from | Example filename |
 |---|---|---|
-| Division | OCD slug | `divisions/wa/state-wa.place-seattle_<uuid>.yaml` |
-| Jurisdiction | OCD slug, including classification | `jurisdictions/wa/state-wa.place-seattle.government_<uuid>.yaml` |
-| Organization | Jurisdiction slug + parent names + name | `organizations/wa/state-wa.place-seattle.government.city_council_<uuid>.yaml` |
-| Post | Organization slug + label | `posts/wa/state-wa.place-seattle.government.city_council.district_1_<uuid>.yaml` |
 | LegislativeSession | Organization slug + identifier | `legislative_sessions/wa/state-wa.government.legislature.2025-2026_<uuid>.yaml` |
 | Person | Legal name + disambiguator | `people/jane_marie_doe_<uuid>.yaml` |
 | Membership | Post slug + person name + `valid_from` | `memberships/wa/state-wa.place-seattle.government.city_council.district_1.jane_marie_doe.2024-01-01_<uuid>.yaml` |
@@ -391,10 +434,14 @@ Its departments, boards, and commissions are Organization records whose
 - [Popolo alignment: Organization](schemas/docs/schema_alignment/popolo_alignment.md#organization--organization)
 
 Seats are Post records in their own files. Each names its body in
-`Post.organization_id`. The models check that seat labels are unique within
-a body, ignoring case and spacing, and that `total_seats` is at least the sum
-of the listed Posts' `maximum_memberships`; pipeline output also requires
-that `parent_id` names an Organization of the same Jurisdiction.
+`Post.organization_id`, and its `id` is derived from that id and its
+`label`, so two Posts of one body with the same label share an id. The graph
+integrity check (`src/graph_integrity.py`) reports a Post whose Organization
+is missing, a district Post whose Division is missing or not governed by the
+body's Jurisdiction, and a body whose non-concurrent Posts'
+`maximum_memberships` add up to more than its `total_seats`. Pipeline output
+also requires that `parent_id` names an Organization of the same
+Jurisdiction.
 
 ### When to Use Organization vs Creating a New Jurisdiction
 

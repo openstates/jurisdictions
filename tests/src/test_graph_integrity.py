@@ -26,6 +26,7 @@ from src.graph_integrity import (
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
+from src.models.post import Post
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
@@ -63,20 +64,26 @@ def _council(**fields) -> Organization:
         "created_at": CREATED_AT,
         "jurisdiction_id": SEATTLE_GOV,
         "name": "Seattle City Council",
-        "posts": [
-            {
-                "label": "District 1",
-                "classification": "district",
-                "division_id": DISTRICT_1,
-            }
-        ],
         "legislative_sessions": [{"identifier": "2024-2027"}],
     }
     data.update(fields)
     return Organization.model_validate(data)
 
 
-def _corpus() -> tuple[list[Division], list[Jurisdiction], list[Organization]]:
+def _seat(organization: Organization, **fields) -> Post:
+    data = {
+        "created_at": CREATED_AT,
+        "organization_id": organization.ocdid,
+        "label": "District 1",
+        "classification": "district",
+        "division_id": DISTRICT_1,
+    }
+    data.update(fields)
+    return Post.model_validate(data)
+
+
+def _corpus() -> tuple[list[Division], list[Jurisdiction], list[Organization], list[Post]]:
+    council = _council()
     return (
         [
             _division(WA, WA_GOV),
@@ -87,13 +94,14 @@ def _corpus() -> tuple[list[Division], list[Jurisdiction], list[Organization]]:
             _jurisdiction(WA_GOV, administrative_levels=["administrativeArea1"]),
             _jurisdiction(SEATTLE_GOV, administrative_levels=["locality"]),
         ],
-        [_council()],
+        [council],
+        [_seat(council)],
     )
 
 
-def _check(divisions, jurisdictions, organizations, **others):
+def _check(divisions, jurisdictions, organizations, posts=(), **others):
     return check_integrity(
-        divisions, jurisdictions, organizations=organizations, **others
+        divisions, jurisdictions, organizations=organizations, posts=posts, **others
     )
 
 
@@ -106,20 +114,20 @@ def test_a_consistent_corpus_has_no_issues() -> None:
 
 
 def test_relationship_targets_must_exist() -> None:
-    from civic_schemas.organization import organization_id
+    from civic_schemas.organization import organization_id, organization_ocdid
 
-    divisions, jurisdictions, organizations = _corpus()
-    council = organization_id(SEATTLE_GOV, "Seattle City Council")
-    missing = organization_id(WA_GOV, "Example Boundary Commission")
+    divisions, jurisdictions, organizations, posts = _corpus()
+    council = organization_ocdid(organization_id(SEATTLE_GOV, "Seattle City Council"))
+    missing = organization_ocdid(organization_id(WA_GOV, "Example Boundary Commission"))
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
         administrative_levels=["administrativeArea1"],
         relationships=[
-            {"relationship_type": "funder", "target_model": "Organization", "target_id": str(council)},
-            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(SEATTLE_GOV)},
+            {"relationship_type": "funder", "target_model": "Organization", "target_id": council},
+            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": SEATTLE_GOV},
         ],
     )
-    assert _check(divisions, jurisdictions, organizations) == []
+    assert _check(divisions, jurisdictions, organizations, posts) == []
 
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
@@ -128,71 +136,75 @@ def test_relationship_targets_must_exist() -> None:
             {
                 "relationship_type": "boundary_authority",
                 "target_model": "Organization",
-                "target_id": str(missing),
+                "target_id": missing,
             },
-            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": generate_id(TACOMA_GOV)},
+            {"relationship_type": "funder", "target_model": "Jurisdiction", "target_id": TACOMA_GOV},
         ],
     )
-    issues = _check(divisions, jurisdictions, organizations)
+    issues = _check(divisions, jurisdictions, organizations, posts)
     assert {
         (issue.kind, issue.record_id, issue.reference) for issue in issues
     } == {
-        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(missing)),
-        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(generate_id(TACOMA_GOV))),
+        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, missing),
+        (IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, TACOMA_GOV),
     }
 
 
 def test_a_relationship_target_of_the_wrong_model_is_missing() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    from civic_schemas.organization import organization_ocdid
+
+    divisions, jurisdictions, organizations, posts = _corpus()
+    # An Organization OCD ID whose id is the Seattle Jurisdiction's.
+    wrong = organization_ocdid(generate_id(SEATTLE_GOV))
     jurisdictions[0] = _jurisdiction(
         WA_GOV,
         administrative_levels=["administrativeArea1"],
         relationships=[
-            {"relationship_type": "funder", "target_model": "Organization", "target_id": generate_id(SEATTLE_GOV)},
+            {"relationship_type": "funder", "target_model": "Organization", "target_id": wrong},
         ],
     )
 
     assert {
         (issue.kind, issue.record_id, issue.reference)
-        for issue in _check(divisions, jurisdictions, organizations)
-    } == {(IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, str(generate_id(SEATTLE_GOV)))}
+        for issue in _check(divisions, jurisdictions, organizations, posts)
+    } == {(IssueKind.MISSING_RELATIONSHIP_TARGET, WA_GOV, wrong)}
 
 
 def test_organization_relationship_targets_must_exist() -> None:
-    from civic_schemas.organization import organization_id
+    from civic_schemas.organization import organization_id, organization_ocdid
 
-    divisions, jurisdictions, organizations = _corpus()
-    missing = organization_id(WA_GOV, "Example Boundary Commission")
+    divisions, jurisdictions, organizations, posts = _corpus()
+    missing = organization_ocdid(organization_id(WA_GOV, "Example Boundary Commission"))
     council = _council(
         relationships=[
-            {"relationship_type": "funder", "target_model": "Organization", "target_id": str(missing)}
+            {"relationship_type": "funder", "target_model": "Organization", "target_id": missing}
         ]
     )
     organizations = [council]
     assert (
         IssueKind.MISSING_RELATIONSHIP_TARGET,
         str(council.id),
-        str(missing),
+        missing,
     ) in {
         (issue.kind, issue.record_id, issue.reference)
-        for issue in _check(divisions, jurisdictions, organizations)
+        for issue in _check(divisions, jurisdictions, organizations, posts)
     }
 
 
 def test_division_pointing_at_a_missing_jurisdiction() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     divisions.append(_division(f"{WA}/place:tacoma", TACOMA_GOV))
     assert (IssueKind.MISSING_JURISDICTION, f"{WA}/place:tacoma") in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
 def test_division_pointing_at_a_government_on_another_branch() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     divisions.append(_division(f"{WA}/place:tacoma", SEATTLE_GOV))
     jurisdictions.append(_jurisdiction(TACOMA_GOV))
     assert (IssueKind.JURISDICTION_DOES_NOT_GOVERN, f"{WA}/place:tacoma") in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
@@ -334,18 +346,18 @@ def test_a_city_governing_a_county_lists_the_county_level() -> None:
 
 
 def test_division_with_a_missing_parent() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     divisions = [d for d in divisions if d.ocdid != SEATTLE]
     assert (IssueKind.MISSING_PARENT_DIVISION, DISTRICT_1) in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
 def test_jurisdiction_whose_own_division_is_missing() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     jurisdictions.append(_jurisdiction(TACOMA_GOV))
     assert (IssueKind.MISSING_JURISDICTION_DIVISION, TACOMA_GOV) in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
@@ -356,53 +368,61 @@ def _with_levels(jurisdiction: Jurisdiction, levels: list[str]) -> Jurisdiction:
 
 
 def test_first_administrative_level_must_match_the_ocdid() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     jurisdictions[1] = _with_levels(jurisdictions[1], ["administrativeArea2", "locality"])
     assert (IssueKind.ADMINISTRATIVE_LEVEL_MISMATCH, SEATTLE_GOV) in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
 def test_a_consolidated_government_lists_its_other_levels_after_the_first() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     jurisdictions[1] = _with_levels(jurisdictions[1], ["locality", "administrativeArea2"])
-    assert _check(divisions, jurisdictions, organizations) == []
+    assert _check(divisions, jurisdictions, organizations, posts) == []
 
 
 def test_post_district_must_exist_and_be_governed_by_its_jurisdiction() -> None:
-    divisions, jurisdictions, _ = _corpus()
+    divisions, jurisdictions, organizations, _ = _corpus()
     tacoma_district = f"{WA}/place:tacoma/council_district:1"
-    council = _council(
-        posts=[
-            {
-                "label": "District 1",
-                "classification": "district",
-                "division_id": tacoma_district,
-            }
-        ],
-        legislative_sessions=[],
+    seat = _seat(organizations[0], division_id=tacoma_district)
+    kinds = _kinds(_check(divisions, jurisdictions, organizations, [seat]))
+    assert (IssueKind.MISSING_POST_DIVISION, str(seat.id)) in kinds
+    assert (IssueKind.POST_DIVISION_NOT_GOVERNED, str(seat.id)) in kinds
+
+
+def test_a_post_must_name_an_organization_in_the_corpus() -> None:
+    divisions, jurisdictions, _, posts = _corpus()
+    assert (IssueKind.MISSING_ORGANIZATION, str(posts[0].id)) in _kinds(
+        _check(divisions, jurisdictions, [], posts)
     )
-    kinds = _kinds(_check(divisions, jurisdictions, [council]))
-    assert (IssueKind.MISSING_POST_DIVISION, str(council.id)) in kinds
-    assert (IssueKind.POST_DIVISION_NOT_GOVERNED, str(council.id)) in kinds
+
+
+def test_a_bodys_posts_may_not_exceed_its_total_seats() -> None:
+    divisions, jurisdictions, _, _ = _corpus()
+    council = _council(total_seats=1, legislative_sessions=[])
+    seats = [_seat(council), _seat(council, label="District 2", classification="at_large", division_id=None)]
+    assert (IssueKind.POSTS_EXCEED_TOTAL_SEATS, str(council.id)) in _kinds(
+        _check(divisions, jurisdictions, [council], seats)
+    )
+    assert _check(divisions, jurisdictions, [council], seats[:1]) == []
 
 
 def test_an_organization_must_name_a_jurisdiction_in_the_corpus() -> None:
-    divisions, jurisdictions, organizations = _corpus()
-    council = _council(jurisdiction_id=TACOMA_GOV, posts=[], legislative_sessions=[])
+    divisions, jurisdictions, organizations, posts = _corpus()
+    council = _council(jurisdiction_id=TACOMA_GOV, legislative_sessions=[])
     assert (
         IssueKind.MISSING_JURISDICTION,
         str(council.id),
         TACOMA_GOV,
     ) in {
         (issue.kind, issue.record_id, issue.reference)
-        for issue in _check(divisions, jurisdictions, [*organizations, council])
+        for issue in _check(divisions, jurisdictions, posts=posts, organizations=[*organizations, council])
     }
 
 
 def test_an_organization_parent_must_be_in_the_corpus() -> None:
-    divisions, jurisdictions, organizations = _corpus()
-    missing_parent = uuid4()
+    divisions, jurisdictions, organizations, posts = _corpus()
+    missing_parent = f"ocd-organization/{uuid4()}"
     committee = Organization(
         created_at=CREATED_AT,
         jurisdiction_id=SEATTLE_GOV,
@@ -412,72 +432,73 @@ def test_an_organization_parent_must_be_in_the_corpus() -> None:
     assert (
         IssueKind.MISSING_PARENT_ORGANIZATION,
         str(committee.id),
-        str(missing_parent),
+        missing_parent,
     ) in {
         (issue.kind, issue.record_id, issue.reference)
-        for issue in _check(divisions, jurisdictions, [*organizations, committee])
+        for issue in _check(divisions, jurisdictions, posts=posts, organizations=[*organizations, committee])
     }
-    parented = committee.model_copy(update={"parent_id": organizations[0].id})
-    assert _check(divisions, jurisdictions, [*organizations, parented]) == []
+    parented = committee.model_copy(update={"parent_id": organizations[0].ocdid})
+    assert _check(divisions, jurisdictions, posts=posts, organizations=[*organizations, parented]) == []
 
 
 def test_duplicate_records_are_reported() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     divisions.append(_division(SEATTLE, SEATTLE_GOV))
     assert (IssueKind.DUPLICATE_RECORD, SEATTLE) in _kinds(
-        _check(divisions, jurisdictions, organizations)
+        _check(divisions, jurisdictions, organizations, posts)
     )
 
 
-def test_load_corpus_reads_divisions_jurisdictions_and_organizations(tmp_path) -> None:
-    divisions, jurisdictions, organizations = _corpus()
+def test_load_corpus_reads_divisions_jurisdictions_organizations_and_posts(tmp_path) -> None:
+    divisions, jurisdictions, organizations, posts = _corpus()
     for kind, records in (
         ("divisions", divisions),
         ("jurisdictions", jurisdictions),
         ("organizations", organizations),
+        ("posts", posts),
     ):
         for index, record in enumerate(records):
             path = tmp_path / kind / "wa" / f"{index}.yaml"
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(yaml.safe_dump(record.model_dump(mode="json")))
 
-    loaded_divisions, loaded_jurisdictions, loaded_organizations = load_corpus(tmp_path)
+    loaded_divisions, loaded_jurisdictions, loaded_organizations, loaded_posts = load_corpus(tmp_path)
 
     assert {d.ocdid for d in loaded_divisions} == {d.ocdid for d in divisions}
     assert {j.ocdid for j in loaded_jurisdictions} == {j.ocdid for j in jurisdictions}
     assert {o.id for o in loaded_organizations} == {o.id for o in organizations}
+    assert {p.id for p in loaded_posts} == {p.id for p in posts}
 
 
 # --- People and memberships (populated by applications, not the pipeline) ---
 
 
-def _seat_ids(organizations):
-    council = organizations[0]
-    return council.id, council.posts[0].id
+def _seat_ids(posts):
+    return posts[0].organization_id, posts[0].id
 
 
 def test_memberships_resolve_to_people_organizations_and_posts() -> None:
-    divisions, jurisdictions, organizations = _corpus()
-    council_id, seat_id = _seat_ids(organizations)
+    divisions, jurisdictions, organizations, posts = _corpus()
+    council_id, seat_id = _seat_ids(posts)
     person = Person(created_at=CREATED_AT, legal_name="Jane Marie Doe", id_state="wa", name="Jane Doe")
     membership = Membership(created_at=CREATED_AT, 
         person_id=person.id, organization_id=council_id, post_id=seat_id
     )
     assert (
         _check(
-            divisions, jurisdictions, organizations, persons=[person], memberships=[membership]
+            divisions, jurisdictions, organizations, posts, persons=[person], memberships=[membership]
         )
         == []
     )
 
 
 def test_membership_with_missing_person_organization_and_post() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     membership = Membership(created_at=CREATED_AT, person_id=uuid4(), organization_id=uuid4(), post_id=uuid4())
     kinds = {
         issue.kind
         for issue in _check(
-            divisions, jurisdictions, organizations, persons=[], memberships=[membership]
+            divisions, jurisdictions, organizations, posts, persons=[], memberships=[membership]
         )
     }
     assert {
@@ -488,8 +509,8 @@ def test_membership_with_missing_person_organization_and_post() -> None:
 
 
 def test_membership_post_must_belong_to_its_organization() -> None:
-    divisions, jurisdictions, organizations = _corpus()
-    _council_id, seat_id = _seat_ids(organizations)
+    divisions, jurisdictions, organizations, posts = _corpus()
+    _council_id, seat_id = _seat_ids(posts)
     party = CivicOrganization(created_at=CREATED_AT, name="Example Party", classification="party")
     person = Person(created_at=CREATED_AT, legal_name="Jane Marie Doe", id_state="wa", name="Jane Doe")
     membership = Membership(created_at=CREATED_AT, 
@@ -502,6 +523,7 @@ def test_membership_post_must_belong_to_its_organization() -> None:
             *organizations,
             party.model_copy(update={"id": membership.organization_id}),
         ],
+        posts=posts,
         persons=[person],
         memberships=[membership],
     )
@@ -509,8 +531,8 @@ def test_membership_post_must_belong_to_its_organization() -> None:
 
 
 def test_on_behalf_of_must_be_a_known_organization() -> None:
-    divisions, jurisdictions, organizations = _corpus()
-    _council_id, seat_id = _seat_ids(organizations)
+    divisions, jurisdictions, organizations, posts = _corpus()
+    _council_id, seat_id = _seat_ids(posts)
     person = Person(created_at=CREATED_AT, legal_name="Jane Marie Doe", id_state="wa", name="Jane Doe")
     membership = Membership(created_at=CREATED_AT, 
         person_id=person.id, post_id=seat_id, on_behalf_of_id=uuid4()
@@ -518,7 +540,7 @@ def test_on_behalf_of_must_be_a_known_organization() -> None:
     assert {
         issue.kind
         for issue in _check(
-            divisions, jurisdictions, organizations, persons=[person], memberships=[membership]
+            divisions, jurisdictions, organizations, posts, persons=[person], memberships=[membership]
         )
     } == {IssueKind.MISSING_ORGANIZATION}
 
@@ -528,9 +550,9 @@ def test_on_behalf_of_must_be_a_known_organization() -> None:
 
 def _full_graph():
     """One record of every model, linked the way an application would link them."""
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     council = organizations[0]
-    seat = council.posts[0]
+    seat = posts[0]
     session = council.legislative_sessions[0]
     party = Organization(created_at=CREATED_AT, 
         name="Example Party", classification="party", jurisdiction_id=WA_GOV
@@ -609,16 +631,17 @@ def _full_graph():
         vote,
         speech,
     ]
-    return divisions, jurisdictions, [*organizations, party], [person], [membership], records
+    return divisions, jurisdictions, [*organizations, party], posts, [person], [membership], records
 
 
 def test_every_model_is_reachable_from_divisions_and_jurisdictions() -> None:
-    divisions, jurisdictions, orgs, persons, memberships, records = _full_graph()
+    divisions, jurisdictions, orgs, posts, persons, memberships, records = _full_graph()
     assert (
         check_integrity(
             divisions,
             jurisdictions,
             organizations=orgs,
+            posts=posts,
             persons=persons,
             memberships=memberships,
             records=records,
@@ -628,33 +651,34 @@ def test_every_model_is_reachable_from_divisions_and_jurisdictions() -> None:
 
 
 def test_records_with_no_path_to_the_stable_graph_are_reported() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     lonely_person = Person(created_at=CREATED_AT, legal_name="No Body", id_state="wa", name="Nobody")
     stray_meeting = Event(created_at=CREATED_AT, organizer={"organization_id": uuid4()})
     issues = _check(
-        divisions, jurisdictions, organizations, persons=[lonely_person], records=[stray_meeting]
+        divisions, jurisdictions, organizations, posts, persons=[lonely_person], records=[stray_meeting]
     )
     unreachable = {
         issue.record_id
         for issue in issues
         if issue.kind is IssueKind.UNREACHABLE_RECORD
     }
-    assert unreachable == {str(lonely_person.id), str(stray_meeting.id)}
+    assert stray_meeting.ocdid is None
+    assert unreachable == {lonely_person.ocdid, str(stray_meeting.id)}
 
 
 def test_an_event_organized_by_a_jurisdiction_is_reachable() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     town_hall = Event(
         created_at=CREATED_AT,
         name="Budget town hall",
         organizer={"jurisdiction_id": jurisdictions[0].ocdid},
     )
 
-    assert _check(divisions, jurisdictions, organizations, records=[town_hall]) == []
+    assert _check(divisions, jurisdictions, organizations, posts, records=[town_hall]) == []
 
 
 def test_event_relationship_targets_must_exist() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     jurisdiction = jurisdictions[0]
     missing_speaker = uuid4()
     meeting = Event(
@@ -666,7 +690,7 @@ def test_event_relationship_targets_must_exist() -> None:
         ],
     )
 
-    issues = _check(divisions, jurisdictions, organizations, records=[meeting])
+    issues = _check(divisions, jurisdictions, organizations, posts, records=[meeting])
 
     assert IntegrityIssue(
         kind=IssueKind.MISSING_RELATIONSHIP_TARGET,
@@ -697,28 +721,29 @@ def test_the_full_graph_covers_every_record_model() -> None:
             ):
                 record_models.add(cls.__name__)
 
-    divisions, jurisdictions, orgs, persons, memberships, records = _full_graph()
+    divisions, jurisdictions, orgs, posts, persons, memberships, records = _full_graph()
     covered = {
         type(record).__name__
         for record in [
             *divisions,
             *jurisdictions,
             *orgs,
+            *posts,
             *persons,
             *memberships,
             *records,
         ]
     }
-    covered |= {"Post", "LegislativeSession"}  # nested in an Organization
+    covered |= {"LegislativeSession"}  # nested in an Organization
     assert record_models <= covered
 
 
 def test_records_without_ids_are_reported_not_merged() -> None:
-    divisions, jurisdictions, organizations = _corpus()
+    divisions, jurisdictions, organizations, posts = _corpus()
     first = CivicOrganization(created_at=CREATED_AT, name="Party A", classification="party")
     second = CivicOrganization(created_at=CREATED_AT, name="Party B", classification="party")
     issues = check_integrity(
-        divisions, jurisdictions, organizations=[*organizations, first, second]
+        divisions, jurisdictions, organizations=[*organizations, first, second], posts=posts
     )
     missing = [issue for issue in issues if issue.kind is IssueKind.MISSING_ID]
     assert [issue.reference for issue in missing] == ["Organization", "Organization"]

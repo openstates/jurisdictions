@@ -8,7 +8,8 @@ Elections, contests, and candidacies follow Open Civic Data's elections
 proposal (OCDEP 20). OCDEP 20 leaves results to a later proposal, so results
 follow the NIST Election Results Common Data Format (SP 1500-100 v2), whose
 vote-count types also cover the OpenElections result columns. As elsewhere in this
-package, references use the referenced record's id, provenance is one
+package, references name the referenced record by its OCD ID, or by its id
+when it has none, provenance is one
 ``sourcing`` index, and each relationship is stored once — on the record
 that points (a Contest names its Election; an Election lists no Contests).
 
@@ -18,7 +19,7 @@ https://pages.nist.gov/ElectionResultsReporting/
 
 import datetime as dt
 from enum import Enum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 from pydantic import Field, model_validator
@@ -26,7 +27,17 @@ from pydantic import Field, model_validator
 from civic_schemas.ids import generate_id, key_link, key_text
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.dates import CivicDateTime
-from civic_schemas.shared.ocdid import DivisionRef
+from civic_schemas.shared.ocdid import (
+    CandidacyRef,
+    ContestRef,
+    DivisionRef,
+    ElectionRef,
+    MembershipRef,
+    OrganizationRef,
+    PersonRef,
+    PostRef,
+    record_ocdid_field,
+)
 from civic_schemas.shared.record import Record
 
 
@@ -62,10 +73,13 @@ class Election(_ElectionRecord):
     """A collection of contests held on one date, administered for one Division.
     """
 
+    ocdid_type: ClassVar[str | None] = "election"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from division_id, date, and name. Derived when omitted, checked when given.",
     )
+    ocdid: str | None = record_ocdid_field("election")
     name: NonEmptyStr = Field(description="e.g. '2025 General Election'.")
     classification: ElectionType | str | None = Field(
         default=None,
@@ -80,21 +94,21 @@ class Election(_ElectionRecord):
         default=None,
         description="The broadest Division the election covers, e.g. the state: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
-    administrative_organization_id: UUID | None = Field(
+    administrative_organization_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the Organization that administers the election, e.g. a county elections office.",
+        description="The Organization that administers the election, e.g. a county elections office: its OCD ID, or its id when it has none.",
     )
 
     @model_validator(mode="after")
     def derive_id(self) -> "Election":
         if self.start_date is not None and self.start_date > self.date:
             raise ValueError("start_date cannot be after the election date")
-        self._settle_id(
-            generate_id(
-                f"election:{key_link(self.division_id)}/{self.date.isoformat()}"
-                f"/{key_text(self.name)}"
-            )
+        derived = generate_id(
+            f"election:{key_link(self.division_id)}/{self.date.isoformat()}"
+            f"/{key_text(self.name)}"
         )
+        self._settle_id(derived)
+        self._settle_ocdid(derived)
         return self
 
 
@@ -125,20 +139,30 @@ class BallotMeasureType(CivicEnum):
 
 
 class _ContestBase(_ElectionRecord):
-    """Fields shared by every kind of contest."""
+    """Fields shared by every kind of contest.
+
+    Every kind of contest shares one OCD ID type, ``ocd-contest/<id>``, as
+    they share one id key.
+    """
+
+    ocdid_type: ClassVar[str | None] = "contest"
 
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from election_id and name. Derived when omitted, checked when given.",
     )
+    ocdid: str | None = record_ocdid_field("contest")
     name: NonEmptyStr = Field(description="Name as it appears on the ballot.")
-    election_id: UUID = Field(description="id of the Election the contest is part of.")
+    election_id: ElectionRef = Field(
+        description="The Election the contest is part of: its OCD ID, or its id when it has none."
+    )
     division_id: DivisionRef | None = Field(
         default=None,
         description="The Division voting in the contest, within the Election's division: its OCD ID (recommended), or its id when it has no OCD ID.",
     )
-    runoff_for_contest_id: UUID | None = Field(
-        default=None, description="id of the contest this one is a runoff for."
+    runoff_for_contest_id: ContestRef | None = Field(
+        default=None,
+        description="The contest this one is a runoff for: its OCD ID, or its id when it has none.",
     )
     ballot_title: str | None = Field(
         default=None, description="Title as printed on the ballot."
@@ -157,16 +181,20 @@ class _ContestBase(_ElectionRecord):
 
     @model_validator(mode="after")
     def derive_id(self):
-        self._settle_id(
-            generate_id(f"contest:{key_link(self.election_id)}/{key_text(self.name)}")
+        derived = generate_id(
+            f"contest:{key_link(self.election_id)}/{key_text(self.name)}"
         )
+        self._settle_id(derived)
+        self._settle_ocdid(derived)
         return self
 
 
 class ContestPost(CivicModel):
     """A Post filled by a candidate contest."""
 
-    post_id: UUID = Field(description="id of the Post.")
+    post_id: PostRef = Field(
+        description="The Post: its OCD ID, or its id when it has none."
+    )
     sort_order: int | None = Field(
         default=None, description="Order of the post among the contest's posts."
     )
@@ -180,9 +208,9 @@ class CandidateContest(_ContestBase):
     posts: list[ContestPost] = Field(
         default_factory=list, description="The Posts this contest fills."
     )
-    primary_party_ids: list[UUID] = Field(
+    primary_party_ids: list[OrganizationRef] = Field(
         default_factory=list,
-        description="ids of the party Organizations whose primary this is; empty for a nonpartisan or general contest.",
+        description="The party Organizations whose primary this is, each by OCD ID, or by id when it has none; empty for a nonpartisan or general contest.",
     )
     previous_term_unexpired: bool = Field(
         default=False,
@@ -236,16 +264,18 @@ class RetentionContest(BallotMeasureContest):
     """
 
     contest_type: Literal["retention"] = "retention"  # type: ignore[assignment]
-    membership_id: UUID | None = Field(
+    membership_id: MembershipRef | None = Field(
         default=None,
-        description="id of the Membership (the officeholder's term) being decided.",
+        description="The Membership (the officeholder's term) being decided: its OCD ID, or its id when it has none.",
     )
 
 
 class ContestParty(CivicModel):
     """A party on the ballot in a party contest."""
 
-    party_id: UUID = Field(description="id of the party Organization.")
+    party_id: OrganizationRef = Field(
+        description="The party Organization: its OCD ID, or its id when it has none."
+    )
     is_incumbent: bool | None = None
 
 
@@ -282,18 +312,29 @@ class Candidacy(_ElectionRecord):
     links one person's candidacies and memberships together.
     """
 
+    ocdid_type: ClassVar[str | None] = "candidacy"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from contest_id, post_id, and person_id. Derived when omitted, checked when given.",
     )
-    person_id: UUID = Field(description="id of the Person running.")
+    ocdid: str | None = record_ocdid_field("candidacy")
+    person_id: PersonRef = Field(
+        description="The Person running: their OCD ID, or their id when they have none."
+    )
     ballot_name: NonEmptyStr = Field(
         description="Name as printed on the ballot, which may differ from the Person's name."
     )
-    contest_id: UUID = Field(description="id of the CandidateContest.")
-    post_id: UUID | None = Field(default=None, description="id of the Post sought.")
-    party_id: UUID | None = Field(
-        default=None, description="id of the party Organization."
+    contest_id: ContestRef = Field(
+        description="The CandidateContest: its OCD ID, or its id when it has none."
+    )
+    post_id: PostRef | None = Field(
+        default=None,
+        description="The Post sought: its OCD ID, or its id when it has none.",
+    )
+    party_id: OrganizationRef | None = Field(
+        default=None,
+        description="The party Organization: its OCD ID, or its id when it has none.",
     )
     filed_date: dt.date | None = None
     pre_election_status: PreElectionStatus | str | None = Field(
@@ -302,19 +343,19 @@ class Candidacy(_ElectionRecord):
         description="Status before the vote: filed, qualified, withdrawn, or write-in.",
     )
     is_incumbent: bool | None = None
-    top_ticket_candidacy_id: UUID | None = Field(
+    top_ticket_candidacy_id: CandidacyRef | None = Field(
         default=None,
-        description="id of the top-of-ticket Candidacy, for a running mate.",
+        description="The top-of-ticket Candidacy, for a running mate: its OCD ID, or its id when it has none.",
     )
 
     @model_validator(mode="after")
     def derive_id(self) -> "Candidacy":
-        self._settle_id(
-            generate_id(
-                f"candidacy:{key_link(self.contest_id)}/{key_link(self.post_id)}"
-                f"/{key_link(self.person_id)}"
-            )
+        derived = generate_id(
+            f"candidacy:{key_link(self.contest_id)}/{key_link(self.post_id)}"
+            f"/{key_link(self.person_id)}"
         )
+        self._settle_id(derived)
+        self._settle_ocdid(derived)
         return self
 
 
@@ -384,20 +425,22 @@ class SelectionResult(CivicModel):
     party. Aggregated write-ins set ``is_write_in`` and name no candidacy.
     """
 
-    candidacy_id: UUID | None = Field(
-        default=None, description="id of the Candidacy, in a candidate contest."
+    candidacy_id: CandidacyRef | None = Field(
+        default=None,
+        description="The Candidacy, in a candidate contest: its OCD ID, or its id when it has none.",
     )
     ballot_selection: str | None = Field(
         default=None,
         description="The ballot-measure option, e.g. 'yes'; one of the contest's options.",
     )
-    party_id: UUID | None = Field(
-        default=None, description="id of the party Organization, in a party contest."
+    party_id: OrganizationRef | None = Field(
+        default=None,
+        description="The party Organization, in a party contest: its OCD ID, or its id when it has none.",
     )
     is_write_in: bool = Field(default=False, description="True for write-in votes.")
-    endorsement_party_ids: list[UUID] = Field(
+    endorsement_party_ids: list[OrganizationRef] = Field(
         default_factory=list,
-        description="ids of other party Organizations the candidate also appears under (fusion voting).",
+        description="Other party Organizations the candidate also appears under (fusion voting), each by OCD ID, or by id when it has none.",
     )
     sequence_order: int | None = Field(
         default=None, ge=0, description="Position of the selection on the ballot."
@@ -445,11 +488,16 @@ class ContestResult(_ElectionRecord):
     ``reported_at`` describe the latest report.
     """
 
+    ocdid_type: ClassVar[str | None] = "contest_result"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from contest_id and division_id. Derived when omitted, checked when given.",
     )
-    contest_id: UUID = Field(description="id of the Contest.")
+    ocdid: str | None = record_ocdid_field("contest_result")
+    contest_id: ContestRef = Field(
+        description="The Contest: its OCD ID, or its id when it has none."
+    )
     division_id: DivisionRef | None = Field(
         default=None,
         description="The reporting unit: the Division these counts cover, e.g. a precinct, county, or the contest's whole division. Its OCD ID (recommended), or its id when it has no OCD ID.",
@@ -494,9 +542,9 @@ class ContestResult(_ElectionRecord):
 
     @model_validator(mode="after")
     def derive_id(self) -> "ContestResult":
-        self._settle_id(
-            generate_id(
-                f"result:{key_link(self.contest_id)}/{key_link(self.division_id)}"
-            )
+        derived = generate_id(
+            f"result:{key_link(self.contest_id)}/{key_link(self.division_id)}"
         )
+        self._settle_id(derived)
+        self._settle_ocdid(derived)
         return self

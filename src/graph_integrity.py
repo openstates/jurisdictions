@@ -12,6 +12,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from civic_schemas.ids import linked_id
 from civic_schemas.membership import Membership
 from civic_schemas.person import Person
 from civic_schemas.proceedings import Event
@@ -26,6 +27,7 @@ from src.admin_levels import (
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
 from src.models.organization import Organization
+from src.models.post import Post
 from src.sources.census_tiger import CITY_GOVERNED_COUNTY_CLASS_CODES
 
 
@@ -43,6 +45,7 @@ class IssueKind(str, Enum):
     MISSING_PARENT_ORGANIZATION = "missing_parent_organization"
     MISSING_POST = "missing_post"
     POST_NOT_IN_ORGANIZATION = "post_not_in_organization"
+    POSTS_EXCEED_TOTAL_SEATS = "posts_exceed_total_seats"
     UNREACHABLE_RECORD = "unreachable_record"
     MISSING_ID = "missing_id"
     MISSING_RELATIONSHIP_TARGET = "missing_relationship_target"
@@ -119,6 +122,7 @@ def check_integrity(
     jurisdictions: Iterable[Jurisdiction],
     *,
     organizations: Iterable[Organization] = (),
+    posts: Iterable[Post] = (),
     persons: Iterable[Person] = (),
     memberships: Iterable[Membership] = (),
     records: Iterable[BaseModel] = (),
@@ -126,13 +130,16 @@ def check_integrity(
     """Return every cross-record issue in the corpus; empty when it is consistent.
 
     ``organizations`` are the bodies of the Jurisdictions, and bodies outside
-    any government, such as parties. ``persons``, ``memberships``, and ``records`` (elections,
+    any government, such as parties; ``posts`` are their seats. A body's
+    seats, not counting concurrent ones, may not add up to more than its
+    ``total_seats``. ``persons``, ``memberships``, and ``records`` (elections,
     contests, candidacies, events, motions, votes, speeches) are populated by
     applications, not the pipeline, and are checked only when given. Every
     record must be reachable from a Division or Jurisdiction by following
     references in either direction.
     """
     organizations = list(organizations)
+    posts = list(posts)
     persons = list(persons)
     memberships = list(memberships)
     records = list(records)
@@ -227,7 +234,7 @@ def check_integrity(
             )
         if (
             organization.parent_id is not None
-            and organization.parent_id not in organization_ids
+            and linked_id(organization.parent_id) not in organization_ids
         ):
             issues.append(
                 IntegrityIssue(
@@ -236,31 +243,57 @@ def check_integrity(
                     reference=str(organization.parent_id),
                 )
             )
-        for post in organization.posts or []:
-            if post.division_id is None:
-                continue
-            if post.division_id not in division_ids:
-                issues.append(
-                    IntegrityIssue(
-                        kind=IssueKind.MISSING_POST_DIVISION,
-                        record_id=record_id,
-                        reference=post.division_id,
-                    )
-                )
-            if owner is not None and not jurisdiction_governs_division(
-                str(owner), post.division_id
-            ):
-                issues.append(
-                    IntegrityIssue(
-                        kind=IssueKind.POST_DIVISION_NOT_GOVERNED,
-                        record_id=record_id,
-                        reference=post.division_id,
-                    )
-                )
 
-    issues += _check_memberships(jurisdictions, organizations, persons, memberships)
+    organization_by_id = {organization.id: organization for organization in organizations}
+    seats: Counter = Counter()
+    for post in posts:
+        record_id = str(post.id)
+        organization = organization_by_id.get(linked_id(post.organization_id))
+        if organization is None:
+            issues.append(
+                IntegrityIssue(
+                    kind=IssueKind.MISSING_ORGANIZATION,
+                    record_id=record_id,
+                    reference=str(post.organization_id),
+                )
+            )
+        elif not post.concurrent:
+            seats[organization.id] += post.maximum_memberships
+        if post.division_id is None:
+            continue
+        if post.division_id not in division_ids:
+            issues.append(
+                IntegrityIssue(
+                    kind=IssueKind.MISSING_POST_DIVISION,
+                    record_id=record_id,
+                    reference=post.division_id,
+                )
+            )
+        owner = organization.jurisdiction_id if organization is not None else None
+        if owner is not None and not jurisdiction_governs_division(
+            str(owner), post.division_id
+        ):
+            issues.append(
+                IntegrityIssue(
+                    kind=IssueKind.POST_DIVISION_NOT_GOVERNED,
+                    record_id=record_id,
+                    reference=post.division_id,
+                )
+            )
+    issues += [
+        IntegrityIssue(
+            kind=IssueKind.POSTS_EXCEED_TOTAL_SEATS,
+            record_id=str(organization_id),
+            reference=str(count),
+        )
+        for organization_id, count in sorted(seats.items(), key=lambda item: str(item[0]))
+        if organization_by_id[organization_id].total_seats is not None
+        and count > organization_by_id[organization_id].total_seats
+    ]
+
+    issues += _check_memberships(jurisdictions, organizations, posts, persons, memberships)
     issues += _check_relationships(jurisdictions, organizations, persons, records)
-    others = [*organizations, *persons, *memberships, *records]
+    others = [*organizations, *posts, *persons, *memberships, *records]
     identified = [record for record in others if _has_key(record)]
     issues += [
         IntegrityIssue(
@@ -322,7 +355,7 @@ def _references(model: BaseModel) -> set[str]:
 
 
 def _nested_records(model: BaseModel) -> list[BaseModel]:
-    """Records stored inside another record, e.g. an Organization's posts."""
+    """Records stored inside another record, e.g. an Organization's legislative sessions."""
     nested = []
     for name in type(model).model_fields:
         value = getattr(model, name)
@@ -399,14 +432,12 @@ def _unreachable_records(
 def _check_memberships(
     jurisdictions: list[Jurisdiction],
     organizations: list[Organization],
+    posts: list[Post],
     persons: list[Person],
     memberships: list[Membership],
 ) -> list[IntegrityIssue]:
-    all_organizations = organizations
-    organization_ids = {org.id for org in all_organizations}
-    post_organization = {
-        post.id: org.id for org in all_organizations for post in org.posts or []
-    }
+    organization_ids = {org.id for org in organizations}
+    post_organization = {post.id: linked_id(post.organization_id) for post in posts}
     person_ids = {person.id for person in persons}
     issues: list[IntegrityIssue] = []
 
@@ -418,18 +449,19 @@ def _check_memberships(
         )
 
     for membership in memberships:
-        if membership.person_id not in person_ids:
+        if linked_id(membership.person_id) not in person_ids:
             report(IssueKind.MISSING_PERSON, membership, membership.person_id)
         for org_id in (membership.organization_id, membership.on_behalf_of_id):
-            if org_id is not None and org_id not in organization_ids:
+            if org_id is not None and linked_id(org_id) not in organization_ids:
                 report(IssueKind.MISSING_ORGANIZATION, membership, org_id)
         if membership.post_id is None:
             continue
-        if membership.post_id not in post_organization:
+        post_id = linked_id(membership.post_id)
+        if post_id not in post_organization:
             report(IssueKind.MISSING_POST, membership, membership.post_id)
         elif (
             membership.organization_id is not None
-            and post_organization[membership.post_id] != membership.organization_id
+            and post_organization[post_id] != linked_id(membership.organization_id)
         ):
             report(IssueKind.POST_NOT_IN_ORGANIZATION, membership, membership.post_id)
     return issues
@@ -465,17 +497,17 @@ def _check_relationships(
         )
         for key, holder in holders
         for relationship in holder.relationships
-        if (relationship.target_model, relationship.target_id) not in targets
+        if (relationship.target_model, linked_id(relationship.target_id)) not in targets
     ]
 
 
 def load_corpus(
     root: Path | str,
-) -> tuple[list[Division], list[Jurisdiction], list[Organization]]:
-    """Load every Division, Jurisdiction and Organization YAML under ``root``.
+) -> tuple[list[Division], list[Jurisdiction], list[Organization], list[Post]]:
+    """Load every Division, Jurisdiction, Organization and Post YAML under ``root``.
 
-    They are read from ``root/divisions``, ``root/jurisdictions`` and
-    ``root/organizations``.
+    They are read from ``root/divisions``, ``root/jurisdictions``,
+    ``root/organizations`` and ``root/posts``.
     """
     root = Path(root)
     divisions = [
@@ -490,4 +522,5 @@ def load_corpus(
         Organization.load_organization(path)
         for path in sorted((root / "organizations").rglob("*.yaml"))
     ]
-    return divisions, jurisdictions, organizations
+    posts = [Post.load_post(path) for path in sorted((root / "posts").rglob("*.yaml"))]
+    return divisions, jurisdictions, organizations, posts

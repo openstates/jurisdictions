@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from civic_schemas.errors import IdMismatchError
+from civic_schemas.ids import record_ocdid
 
 #: Text that cannot be empty, with surrounding whitespace removed. Used for
 #: names and labels that identify a record.
@@ -168,6 +169,29 @@ class CivicModel(BaseModel):
             self._set("id", expected)
         elif current != expected:
             self.on_id_mismatch(expected)
+
+    #: The OCD ID type of a model whose derived id gives it an OCD ID,
+    #: ``ocd-<type>/<id>``; None for a model without one.
+    ocdid_type: ClassVar[str | None] = None
+
+    def _settle_ocdid(self, derived: UUID | None) -> None:
+        """Fill ``ocdid`` when ``id`` is the one the model derives, or check the one given.
+
+        ``derived`` is the id the record's fields give, or None when they give
+        none. A record whose id is not the derived one, such as a random id,
+        gets no OCD ID. An OCD ID given with the record is kept when it
+        matches ``id``, and rejected when it does not.
+        """
+        record_id = self.__dict__.get("id")
+        if record_id is None or self.ocdid_type is None:
+            return
+        expected = record_ocdid(self.ocdid_type, record_id)
+        current = self.__dict__.get("ocdid")
+        if current is None:
+            if derived is not None and record_id == derived:
+                self._set("ocdid", expected)
+        elif current != expected:
+            raise ValueError(f"ocdid {current!r} does not match id; expected {expected!r}")
 
     def _settle_item_id(self, item: "CivicModel", expected: UUID, path: str) -> None:
         """Fill a nested object's ``id``, or check it, reporting a mismatch through this record."""

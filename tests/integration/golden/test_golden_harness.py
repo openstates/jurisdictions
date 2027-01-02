@@ -14,6 +14,7 @@ import pytest
 import yaml
 
 from src.normalize_government import GovernmentType
+from src.render_yaml import record_relative_paths
 from src.resolve_government import ResolutionStatus
 from tests.integration.golden.harness import (
     ABSENT,
@@ -28,6 +29,9 @@ from tests.integration.golden.harness import (
     load_division_fixtures,
     load_jurisdiction_fixtures,
     load_normalized_government_fixtures,
+    load_organization_fixtures,
+    load_post_fixtures,
+    load_record_fixtures,
     regenerate_from_fixtures,
     render_canonical_golden_fixtures,
     render_other_golden_fixtures,
@@ -163,16 +167,41 @@ def test_golden_relative_path_reproduces_checked_in_layout():
 
     sausalito = by_ocdid["ocd-division/country:us/state:ca/place:sausalito"]
     assert golden_relative_path(sausalito) == Path(
-        f"divisions/test/ca/local/sausalito_{sausalito.id}.yaml"
+        f"divisions/test/ca/place/sausalito_{sausalito.id}.yaml"
     )
 
     anc = by_ocdid["ocd-division/country:us/district:dc/anc:1a/council_district:1"]
-    assert golden_relative_path(anc).parts[:4] == ("divisions", "test", "dc", "local")
+    assert golden_relative_path(anc).parent == Path("divisions/test/dc/council_district")
+
+    texas = by_ocdid["ocd-division/country:us/state:tx"]
+    assert golden_relative_path(texas).parent == Path("divisions/test/tx")
 
     austin = by_ocdid["ocd-jurisdiction/country:us/state:tx/place:austin/government"]
     assert golden_relative_path(austin) == Path(
-        f"jurisdictions/test/tx/local/city_of_austin_{austin.id}.yaml"
+        f"jurisdictions/test/tx/municipal/city_of_austin_{austin.id}.yaml"
     )
+
+
+def test_every_golden_record_sits_where_the_renderer_puts_it():
+    records = load_record_fixtures()
+
+    computed = {str(p) for p in record_relative_paths(records, namespace="test")}
+    checked_in = {
+        str(path.relative_to(GOLDEN_ROOT))
+        for kind in RECORD_KINDS
+        for path in (GOLDEN_ROOT / kind).rglob("*.yaml")
+    }
+
+    assert sorted(checked_in - computed) == []
+    assert sorted(computed - checked_in) == []
+
+
+def test_every_post_of_the_golden_output_is_its_own_file():
+    posts = load_post_fixtures()
+    organizations = {o.ocdid for o in load_organization_fixtures()}
+
+    assert posts
+    assert all(p.organization_id in organizations for p in posts)
 
 
 def test_dump_golden_record_refuses_sample_output_root(tmp_path):

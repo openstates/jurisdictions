@@ -21,6 +21,33 @@
 #                   keys the source in a record's sourcing; a source listed
 #                   in several config files with the same fields keeps the
 #                   same slug.
+#   url             the body's own website (optional): url, and the source
+#                   that shows it as a Source
+#   contact_details the body's own contact details (optional), each with
+#                   type (address, email, voice, ...), value, label
+#                   (optional), and the source that shows it as a Source
+#   urls            the body's own pages (optional). No published list ties a
+#                   body's member roster or meeting calendar to an identifier
+#                   the pipeline holds. The pipeline writes them, in this
+#                   order, to the Organization's metadata.urls, each cited to
+#                   its source. Each has:
+#     url_type      people (member roster), meetings (agendas or calendar), or
+#                   another kind
+#     url           the page's address
+#     source        the source that shows what the page is, as a Source
+#   posts           the body's seats (optional), each written as a Post and
+#                   cited to every source of the entry. The seats not held
+#                   concurrently add up to total_seats. Each has:
+#     label         the seat's name, unique within the body
+#     other_labels  other names for the seat (optional)
+#     role          the title of the person holding it (optional)
+#     classification  district or at_large
+#     division_id   a district seat's Division OCD ID; none for at_large
+#     maximum_memberships  how many people hold it at once (default 1)
+#     concurrent    true when a member of another seat holds it, such as a
+#                   mayor the council chooses from its members (default false)
+#     selection     elected, appointed, or another value (optional)
+#     is_partisan   true or false, only when the sources state it (optional)
 
 governing_bodies:
   - jurisdiction: ocd-jurisdiction/country:us/state:ca/place:sausalito/government
@@ -38,6 +65,40 @@ governing_bodies:
         license: unknown
         source_url: https://www.sausalito.gov/government/city_council/index.php
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.sausalito.gov/government/city_council/index.php
+        source:
+          slug: sausalito_city_council
+          source_name: Sausalito City Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.sausalito.gov/government/city_council/index.php
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
+        source:
+          slug: sausalito_city_council_meetings
+          source_name: Sausalito City Council Meetings and Agendas
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.sausalito.gov/government/city_council/meetings_and_agendas.php
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Councilmember
+        role: Councilmember
+        classification: at_large
+        maximum_memberships: 5
+        selection: elected
+        is_partisan: false
+      - label: Mayor
+        role: Mayor
+        classification: at_large
+        concurrent: true
+      - label: Vice Mayor
+        role: Vice Mayor
+        classification: at_large
+        concurrent: true
 
   - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
     name: Tacoma City Council
@@ -62,6 +123,72 @@ governing_bodies:
         license: unknown
         source_url: https://tacoma.gov/government/departments/city-council/
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://tacoma.gov/government/departments/city-council/
+        source:
+          slug: tacoma_city_council
+          source_name: Tacoma Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://tacoma.gov/government/departments/city-council/
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://cityoftacoma.legistar.com/Calendar.aspx
+        source:
+          slug: tacoma_legistar_calendar
+          source_name: City of Tacoma Legistar
+          source_type: human_researched
+          license: unknown
+          source_url: https://cityoftacoma.legistar.com/Calendar.aspx
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Mayor
+        role: Mayor
+        classification: at_large
+        selection: elected
+      - label: Position 1
+        other_labels: [District 1]
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:tacoma/council_district:1
+        selection: elected
+      - label: Position 2
+        other_labels: [District 2]
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:tacoma/council_district:2
+        selection: elected
+      - label: Position 3
+        other_labels: [District 3]
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:tacoma/council_district:3
+        selection: elected
+      - label: Position 4
+        other_labels: [District 4]
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:tacoma/council_district:4
+        selection: elected
+      - label: Position 5
+        other_labels: [District 5]
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:tacoma/council_district:5
+        selection: elected
+      - label: Position 6
+        role: Council Member
+        classification: at_large
+        selection: elected
+      - label: Position 7
+        role: Council Member
+        classification: at_large
+        selection: elected
+      - label: Position 8
+        role: Council Member
+        classification: at_large
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/state:tx/place:austin/government
     name: Austin City Council
@@ -95,6 +222,80 @@ governing_bodies:
         license: unknown
         source_url: https://www.austintexas.gov/council
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.austintexas.gov/council
+        source:
+          slug: austin_city_council
+          source_name: Austin City Council
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austintexas.gov/council
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.austintexas.gov/council/meetings
+        source:
+          slug: austin_city_council_meetings
+          source_name: Austin Council Meeting Information Center
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austintexas.gov/council/meetings
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Mayor
+        role: Mayor
+        classification: at_large
+        selection: elected
+      - label: District 1
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:1
+        selection: elected
+      - label: District 2
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:2
+        selection: elected
+      - label: District 3
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:3
+        selection: elected
+      - label: District 4
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:4
+        selection: elected
+      - label: District 5
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:5
+        selection: elected
+      - label: District 6
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:6
+        selection: elected
+      - label: District 7
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:7
+        selection: elected
+      - label: District 8
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:8
+        selection: elected
+      - label: District 9
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:9
+        selection: elected
+      - label: District 10
+        role: Council Member
+        classification: district
+        division_id: ocd-division/country:us/state:tx/place:austin/council_district:10
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/state:wa/place:seattle/government
     name: Seattle City Council
@@ -121,6 +322,76 @@ governing_bodies:
         license: unknown
         source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/find-your-council-district
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.seattle.gov/council/members
+        source:
+          slug: seattle_city_council_members
+          source_name: Seattle City Council Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.seattle.gov/council/members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
+        source:
+          slug: seattle_city_council_agendas
+          source_name: Seattle City Clerk Agendas
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Position 1
+        other_labels: [District 1]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:1
+        selection: elected
+      - label: Position 2
+        other_labels: [District 2]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:2
+        selection: elected
+      - label: Position 3
+        other_labels: [District 3]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:3
+        selection: elected
+      - label: Position 4
+        other_labels: [District 4]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:4
+        selection: elected
+      - label: Position 5
+        other_labels: [District 5]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:5
+        selection: elected
+      - label: Position 6
+        other_labels: [District 6]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:6
+        selection: elected
+      - label: Position 7
+        other_labels: [District 7]
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/state:wa/place:seattle/council_district:7
+        selection: elected
+      - label: Position 8
+        role: Councilmember
+        classification: at_large
+        selection: elected
+      - label: Position 9
+        role: Councilmember
+        classification: at_large
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/government
     name: Travis County Commissioners Court
@@ -148,6 +419,50 @@ governing_bodies:
         source_url: https://statutes.capitol.texas.gov/Docs/LG/htm/LG.81.htm
         source_description: §81.001, members of the commissioners court.
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.traviscountytx.gov/commissioners-court
+        source:
+          slug: travis_county_commissioners_court
+          source_name: Travis County Commissioners Court
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.traviscountytx.gov/commissioners-court
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+        source:
+          slug: travis_county_commissioners_court_meetings
+          source_name: Travis County Clerk Commissioners Court
+          source_type: human_researched
+          license: unknown
+          source_url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+          retrieval_date: 2026-12-27
+    posts:
+      - label: County Judge
+        role: County Judge
+        classification: at_large
+        selection: elected
+      - label: Precinct 1
+        role: County Commissioner
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/council_district:1
+        selection: elected
+      - label: Precinct 2
+        role: County Commissioner
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/council_district:2
+        selection: elected
+      - label: Precinct 3
+        role: County Commissioner
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/council_district:3
+        selection: elected
+      - label: Precinct 4
+        role: County Commissioner
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/council_district:4
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system
     name: Austin Independent School District Board of Trustees
@@ -173,6 +488,69 @@ governing_bodies:
         license: unknown
         source_url: https://www.austinisd.org/board
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.austinisd.org/board/members
+        source:
+          slug: austin_isd_board_members
+          source_name: Austin ISD Board Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austinisd.org/board/members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.austinisd.org/board/meetings
+        source:
+          slug: austin_isd_board_meetings
+          source_name: Austin ISD Board Meetings
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.austinisd.org/board/meetings
+          retrieval_date: 2026-12-27
+    posts:
+      - label: District 1
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:1
+        selection: elected
+      - label: District 2
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:2
+        selection: elected
+      - label: District 3
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:3
+        selection: elected
+      - label: District 4
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:4
+        selection: elected
+      - label: District 5
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:5
+        selection: elected
+      - label: District 6
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:6
+        selection: elected
+      - label: District 7
+        role: Trustee
+        classification: district
+        division_id: ocd-division/country:us/state:tx/county:travis/school_district:austin_isd/district:7
+        selection: elected
+      - label: At-Large Position 8
+        role: Trustee
+        classification: at_large
+        selection: elected
+      - label: At-Large Position 9
+        role: Trustee
+        classification: at_large
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/state:ca/cdp:marin_city/special_district:marin_city_community_services_district/special_purpose_district
     name: Marin City Community Services District Board of Directors
@@ -202,6 +580,31 @@ governing_bodies:
         source_url: https://www.leginfo.ca.gov/pub/05-06/bill/sen/sb_0101-0150/sb_135_bill_20050922_chaptered.html
         source_description: SB 135 (Stats. 2005, ch. 249), chaptered text of §61042.
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://www.marincitycsd.com/board-members
+        source:
+          slug: marin_city_csd_board_members
+          source_name: Marin City CSD Board Members
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.marincitycsd.com/board-members
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://www.marincitycsd.com/board-meetings
+        source:
+          slug: marin_city_csd_board_meetings
+          source_name: Marin City CSD Board Meetings
+          source_type: human_researched
+          license: unknown
+          source_url: https://www.marincitycsd.com/board-meetings
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Director
+        role: Director
+        classification: at_large
+        maximum_memberships: 5
+        selection: elected
 
   - jurisdiction: ocd-jurisdiction/country:us/district:dc/government
     name: Council of the District of Columbia
@@ -227,3 +630,214 @@ governing_bodies:
         license: unknown
         source_url: https://dccouncil.gov/councilmembers/
         retrieval_date: 2026-12-27
+    urls:
+      - url_type: people
+        url: https://dccouncil.gov/councilmembers/
+        source:
+          slug: dc_councilmembers
+          source_name: Council of the District of Columbia
+          source_type: human_researched
+          license: unknown
+          source_url: https://dccouncil.gov/councilmembers/
+          retrieval_date: 2026-12-27
+      - url_type: meetings
+        url: https://dccouncil.gov/hearings/
+        source:
+          slug: dc_council_hearings
+          source_name: DC Council Hearings
+          source_type: human_researched
+          license: unknown
+          source_url: https://dccouncil.gov/hearings/
+          retrieval_date: 2026-12-27
+    posts:
+      - label: Chairman
+        role: Chairman
+        classification: at_large
+        selection: elected
+        is_partisan: true
+      - label: At-Large
+        role: Councilmember
+        classification: at_large
+        maximum_memberships: 4
+        selection: elected
+        is_partisan: true
+      - label: Ward 1
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:1
+        selection: elected
+        is_partisan: true
+      - label: Ward 2
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:2
+        selection: elected
+        is_partisan: true
+      - label: Ward 3
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:3
+        selection: elected
+        is_partisan: true
+      - label: Ward 4
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:4
+        selection: elected
+        is_partisan: true
+      - label: Ward 5
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:5
+        selection: elected
+        is_partisan: true
+      - label: Ward 6
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:6
+        selection: elected
+        is_partisan: true
+      - label: Ward 7
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:7
+        selection: elected
+        is_partisan: true
+      - label: Ward 8
+        role: Councilmember
+        classification: district
+        division_id: ocd-division/country:us/district:dc/ward:8
+        selection: elected
+        is_partisan: true
+
+  - jurisdiction: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+    name: Advisory Neighborhood Commission 1A
+    classification: commission
+    total_seats: 10
+    term_rules: >-
+      Each member of an Advisory Neighborhood Commission is elected at the
+      general election held in November of each even-numbered year and serves
+      a term of 2 years, beginning at noon on January 2 following the election,
+      or at noon on the day after the election is certified if that is later
+      (D.C. Code §1-309.06). ANC 1A has ten single-member districts, 1A01
+      through 1A10, each electing one commissioner.
+    sources:
+      - slug: dc_code_1_309_06
+        source_name: D.C. Code §1-309.06
+        source_type: human_researched
+        license: public-domain
+        source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-309.06
+        retrieval_date: 2027-01-01
+      - slug: office_of_advisory_neighborhood_commissions
+        source_name: Office of Advisory Neighborhood Commissions
+        source_type: human_researched
+        license: unknown
+        source_url: https://oanc.dc.gov/anc-profile/anc-1a
+        retrieval_date: 2027-01-01
+    url:
+      url: https://anc1a.org/
+      source:
+        slug: anc_1a
+        source_name: ANC 1A
+        source_type: human_researched
+        license: unknown
+        source_url: https://anc1a.org/
+        retrieval_date: 2027-01-01
+    contact_details:
+      - type: address
+        value: 1380 Harvard St NW, Attn. ANC 1A, Washington, DC 20009
+        source:
+          slug: anc_1a
+          source_name: ANC 1A
+          source_type: human_researched
+          license: unknown
+          source_url: https://anc1a.org/
+          retrieval_date: 2027-01-01
+      - type: voice
+        value: (202) 854-1808
+        source:
+          slug: anc_1a
+          source_name: ANC 1A
+          source_type: human_researched
+          license: unknown
+          source_url: https://anc1a.org/
+          retrieval_date: 2027-01-01
+      - type: email
+        value: 1A@anc.dc.gov
+        source:
+          slug: anc_1a
+          source_name: ANC 1A
+          source_type: human_researched
+          license: unknown
+          source_url: https://anc1a.org/
+          retrieval_date: 2027-01-01
+    urls:
+      - url_type: people
+        url: https://oanc.dc.gov/anc-profile/anc-1a
+        source:
+          slug: office_of_advisory_neighborhood_commissions
+          source_name: Office of Advisory Neighborhood Commissions
+          source_type: human_researched
+          license: unknown
+          source_url: https://oanc.dc.gov/anc-profile/anc-1a
+          retrieval_date: 2027-01-01
+      - url_type: meetings
+        url: https://oanc.dc.gov/anc-meetings
+        source:
+          slug: oanc_anc_meetings
+          source_name: Office of Advisory Neighborhood Commissions ANC Meeting Calendar
+          source_type: human_researched
+          license: unknown
+          source_url: https://oanc.dc.gov/anc-meetings
+          retrieval_date: 2027-01-01
+    posts:
+      - label: 1A01
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:1
+        selection: elected
+      - label: 1A02
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:2
+        selection: elected
+      - label: 1A03
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:3
+        selection: elected
+      - label: 1A04
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:4
+        selection: elected
+      - label: 1A05
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:5
+        selection: elected
+      - label: 1A06
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:6
+        selection: elected
+      - label: 1A07
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:7
+        selection: elected
+      - label: 1A08
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:8
+        selection: elected
+      - label: 1A09
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:9
+        selection: elected
+      - label: 1A10
+        role: Commissioner
+        classification: district
+        division_id: ocd-division/country:us/district:dc/anc:1a/council_district:10
+        selection: elected

@@ -138,7 +138,17 @@ def test_state_government_is_counted_from_its_parent_reference(run) -> None:
     assert texas.terminal_state is TerminalState.WRITTEN
     assert texas.ocdid == "ocd-division/country:us/state:tx"
     assert summary.by_type["state"].input == 1
-    assert (root / "jurisdictions" / "tx" / "local").is_dir()
+    assert {str(Path(p).parent) for p in texas.paths} <= {
+        "divisions/tx",
+        "divisions/tx/sldu",
+        "divisions/tx/sldl",
+        "jurisdictions/tx",
+        "organizations/tx",
+        "posts/tx",
+    }
+    assert any(Path(p).parent == Path("divisions/tx") for p in texas.paths)
+    assert any(Path(p).parent == Path("jurisdictions/tx") for p in texas.paths)
+    assert all((root / p).is_file() for p in texas.paths)
 
 
 def test_record_whose_ocdid_is_not_in_the_roster_is_quarantined(run) -> None:
@@ -211,8 +221,11 @@ def test_school_district_verifies_by_the_roster_census_geoid(run) -> None:
         "ocd-division/country:us/state:ca/county:marin/school_district:sausalito_marin_city"
     )
     division = _written(root, district, "divisions")
-    assert division["display_name"] == "Sausalito Marin City School District"
-    assert division["other_names"] == ["Sausalito Elementary School District"]
+    assert division["display_name"] == "Sausalito Marin City"
+    assert division["other_names"] == [
+        "Sausalito Elementary School District",
+        "Sausalito Marin City School District",
+    ]
     assert _identifiers(division)["geoid"] == ["0636000"]
     assert _identifiers(division)["lea"] == ["0636000"]
 
@@ -234,7 +247,7 @@ def test_listed_division_names_come_from_the_inputs(inputs, tmp_path) -> None:
     summary = run_survey(empty, tmp_path)
 
     division = _written(tmp_path, _outcome(summary, "115874"), "divisions")
-    assert division["other_names"] == []
+    assert division["other_names"] == ["Sausalito Elementary School District"]
 
 
 def test_township_resolves_to_its_county_subdivision(run) -> None:
@@ -258,7 +271,10 @@ def test_township_resolves_to_its_county_subdivision(run) -> None:
     assert jurisdiction["name"] == "Township of Austin"
     assert jurisdiction["classification"] == "government"
     assert jurisdiction["administrative_levels"] == ["locality"]
-    assert all(Path(p).parts[1:3] == ("mn", "local") for p in township.paths)
+    assert sorted(str(Path(p).parent) for p in township.paths) == [
+        "divisions/mn/county_subdivision",
+        "jurisdictions/mn/township",
+    ]
 
 
 def test_city_and_township_of_one_name_are_separate_divisions(run) -> None:
@@ -373,8 +389,9 @@ def test_written_records_use_the_recorded_website_checks(run) -> None:
     root, summary = run
 
     [tacoma] = [o for o in summary.outcomes if o.census_government_id == "176868"]
-    kinds = sorted(Path(path).parts[0] for path in tacoma.paths)
-    assert kinds == ["divisions", "jurisdictions", "organizations"]
+    kinds = sorted({Path(path).parts[0] for path in tacoma.paths})
+    assert kinds == ["divisions", "jurisdictions", "organizations", "posts"]
+    assert sum(Path(path).parts[0] == "posts" for path in tacoma.paths) == 9
     [jurisdiction_path] = [p for p in tacoma.paths if p.startswith("jurisdictions/")]
     jurisdiction = yaml.safe_load((root / jurisdiction_path).read_text())
     assert jurisdiction["ocdid"] == (
@@ -388,7 +405,9 @@ def test_each_organization_is_written_in_its_own_file(run) -> None:
 
     [tacoma] = [o for o in summary.outcomes if o.census_government_id == "176868"]
     [organization_path] = [p for p in tacoma.paths if p.startswith("organizations/")]
-    assert Path(organization_path).parts[1:3] == ("wa", "local")
+    [jurisdiction_path] = [p for p in tacoma.paths if p.startswith("jurisdictions/")]
+    assert Path(organization_path).parent == Path("organizations/wa/municipal")
+    assert Path(jurisdiction_path).parent == Path("jurisdictions/wa/municipal")
     council = yaml.safe_load((root / organization_path).read_text())
     assert council["name"] == "Tacoma City Council"
     assert council["jurisdiction_id"] == (

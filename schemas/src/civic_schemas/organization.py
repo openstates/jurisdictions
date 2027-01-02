@@ -1,8 +1,9 @@
 """A body within a government, or a political party, and its legislative sessions.
 
-An Organization holds its seats (Posts) and the named periods in which it
-meets and acts (LegislativeSessions). Shapes follow the Popolo organization
-and the Open Civic Data legislative session.
+An Organization holds the named periods in which it meets and acts
+(LegislativeSessions). Its seats are Posts, records of their own that name
+the Organization in ``organization_id``. Shapes follow the Popolo
+organization and the Open Civic Data legislative session.
 """
 
 from enum import Enum
@@ -14,15 +15,18 @@ from pydantic import (
     model_validator,
 )
 
-from civic_schemas.ids import generate_id, key_link, key_text
-from civic_schemas.post import Post, post_id
+from civic_schemas.ids import generate_id, key_link, key_text, linked_id, record_ocdid
 from civic_schemas.shared.base import CivicEnum, CivicModel, NonEmptyStr
 from civic_schemas.shared.contact import ContactDetail
 from civic_schemas.shared.dates import CivicDateTime
 from civic_schemas.shared.identifiers import Identifiers
 from civic_schemas.shared.image import Image
 from civic_schemas.shared.mapping import AppMapping
-from civic_schemas.shared.ocdid import JurisdictionRef
+from civic_schemas.shared.ocdid import (
+    JurisdictionRef,
+    OrganizationRef,
+    record_ocdid_field,
+)
 from civic_schemas.shared.record import Record
 from civic_schemas.shared.relationship import (
     GOVERNMENT_ROLES,
@@ -91,13 +95,16 @@ class LegislativeSession(CivicModel, AppMapping):
     are Events.
     """
 
+    ocdid_type: ClassVar[str | None] = "legislative_session"
+
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from organization_id and identifier. Derived when the organization is known.",
     )
-    organization_id: UUID | None = Field(
+    ocdid: str | None = record_ocdid_field("legislative_session")
+    organization_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the Organization holding the session. Set by the owning Organization when omitted.",
+        description="The Organization holding the session: its OCD ID, or its id when it has none. Set by the owning Organization when omitted.",
     )
     identifier: NonEmptyStr = Field(
         description="Short name, unique within the organization, e.g. '2025-2026' or '2026s1'."
@@ -129,16 +136,26 @@ class LegislativeSession(CivicModel, AppMapping):
             raise ValueError("end_date cannot be before start_date")
         return self
 
+    @model_validator(mode="after")
+    def derive_id(self) -> "LegislativeSession":
+        """Derive or check the id when the organization is known, then the OCD ID."""
+        derived = None
+        if self.organization_id is not None:
+            derived = legislative_session_id(self.organization_id, self.identifier)
+            self._settle_id(derived)
+        self._settle_ocdid(derived)
+        return self
+
 
 def organization_id(
-    jurisdiction_id: str | UUID, name: str, parent_id: UUID | None = None
+    jurisdiction_id: str | UUID, name: str, parent_id: str | UUID | None = None
 ) -> UUID:
     """UUID5 for an organization, derived from its jurisdiction, parent, and name.
 
     A top-level organization (no parent) is keyed by jurisdiction and name; a
     nested one also by its parent, so same-named committees of different
-    bodies stay distinct. ``jurisdiction_id`` is the jurisdiction's OCD ID or
-    its id; both give the same key.
+    bodies stay distinct. ``jurisdiction_id`` and ``parent_id`` may each be an
+    OCD ID or an id; both give the same key.
     """
     jurisdiction = key_link(jurisdiction_id)
     if parent_id is None:
@@ -148,35 +165,46 @@ def organization_id(
     )
 
 
+def organization_ocdid(organization_id: UUID) -> str:
+    """The OCD ID of the Organization whose id is ``organization_id``."""
+    return record_ocdid("organization", organization_id)
+
+
 class Organization(Record, RelationshipHolder):
     """A body within a government, or a party.
 
     Example organizations: City Council, Mayor's Office, Parks Department,
     Planning Commission, County Board of Supervisors, etc.
 
-    Once its id is known (derived from ``jurisdiction_id`` and ``name``, or
-    given), it fills in its own Posts' and sessions' ``organization_id`` and
-    ``id``. It keeps copies, so Post objects passed in are not changed.
+    Once its id is derived from ``jurisdiction_id``, ``parent_id`` and
+    ``name``, its ``ocdid`` is ``ocd-organization/<id>``. A body outside any
+    government, such as a party, has a given id and no OCD ID unless one is
+    given with it. Once its id is known it fills in its sessions'
+    ``organization_id``, ``id`` and ``ocdid``. It keeps copies, so session
+    objects passed in are not changed. Its seats are Posts, stored as
+    records of their own.
 
-    Provenance for the Organization, its Posts, its sessions, and its
-    relationships is cited in its own ``sourcing``: a Post under
-    ``posts.<post id>``, a session under ``legislative_sessions.<session id>``,
-    a relationship under ``relationships.<relationship id>``.
+    Provenance for the Organization, its sessions, and its relationships is
+    cited in its own ``sourcing``: a session under
+    ``legislative_sessions.<session id>``, a relationship under
+    ``relationships.<relationship id>``.
     """
 
     relationship_roles: ClassVar[frozenset[Enum]] = GOVERNMENT_ROLES
+    ocdid_type: ClassVar[str | None] = "organization"
 
     id: UUID | None = Field(
         default=None,
         description="UUID5 derived from jurisdiction_id, parent_id, and name. Derived when omitted and jurisdiction_id is known; an id that does not match is reported.",
     )
+    ocdid: str | None = record_ocdid_field("organization")
     jurisdiction_id: JurisdictionRef | None = Field(
         default=None,
         description="The Jurisdiction this organization belongs to: its OCD ID, or its id when it has no OCD ID. None for a body outside any government, such as a party.",
     )
-    parent_id: UUID | None = Field(
+    parent_id: OrganizationRef | None = Field(
         default=None,
-        description="id of the organization this one sits under, e.g. a committee's council. None for a top-level organization.",
+        description="The organization this one sits under, e.g. a committee's council: its OCD ID, or its id when it has none. None for a top-level organization.",
     )
     name: NonEmptyStr = Field(
         description="Official name of the body, e.g. 'Seattle City Council'. Surrounding whitespace is removed."
@@ -214,14 +242,10 @@ class Organization(Record, RelationshipHolder):
         default_factory=list,
         description="Contact details for the body, e.g. the council clerk's phone or a board's email.",
     )
-    posts: list[Post] = Field(
-        default_factory=list,
-        description="Seats in this organization, e.g. council districts and at-large positions. May list only some of them.",
-    )
     total_seats: int | None = Field(
         default=None,
         ge=1,
-        description="Number of members of this body, e.g. 9 for a nine-member council, 1 for a mayor. At least the sum of the listed posts' maximum_memberships, excluding concurrent posts.",
+        description="Number of members of this body, e.g. 9 for a nine-member council, 1 for a mayor. At least the sum of its Posts' maximum_memberships, excluding concurrent posts.",
     )
     number_of_employees: int | None = Field(
         default=None,
@@ -239,26 +263,18 @@ class Organization(Record, RelationshipHolder):
 
     @model_validator(mode="after")
     def derive_id(self) -> "Organization":
-        """Derive or check the id when the jurisdiction is known, then link the parts."""
+        """Derive or check the id when the jurisdiction is known, then the OCD ID, then link the parts."""
+        derived = None
         if self.jurisdiction_id is not None:
-            self._settle_id(
-                organization_id(self.jurisdiction_id, self.name, self.parent_id)
-            )
+            derived = organization_id(self.jurisdiction_id, self.name, self.parent_id)
+            self._settle_id(derived)
+        self._settle_ocdid(derived)
         self._check_unique_parts()
         if self.id is not None:
             self.link_sessions()
         return self
 
     def _check_unique_parts(self) -> None:
-        labels: set[str] = set()
-        for post in self.posts or []:
-            label = key_text(post.label)
-            if label in labels:
-                raise ValueError(
-                    f"Organization {self.name!r} has more than one post labelled "
-                    f"{post.label!r}"
-                )
-            labels.add(label)
         identifiers: set[str] = set()
         for session in self.legislative_sessions:
             identifier = key_text(session.identifier)
@@ -270,52 +286,23 @@ class Organization(Record, RelationshipHolder):
             identifiers.add(identifier)
 
     def link_sessions(self) -> None:
-        """Fill the ids of this organization's posts, sessions, and relationships from its id.
+        """Fill the ids of this organization's sessions and relationships from its id.
 
         The organization keeps copies; the objects it was given are not changed.
         """
         self.link_own_relationships()
-        if self.posts:
-            posts = []
-            for index, given in enumerate(self.posts):
-                post = given.model_copy(deep=True)
-                if post.organization_id is None:
-                    post._set("organization_id", self.id)
-                elif post.organization_id != self.id:
-                    raise ValueError(
-                        f"Post {post.label!r} belongs to organization "
-                        f"{post.organization_id}, not {self.name!r}"
-                    )
-                self._settle_item_id(post, post_id(self.id, post.label), f"posts.{index}")
-                posts.append(post)
-            self._set("posts", posts)
         sessions = []
         for index, given in enumerate(self.legislative_sessions):
             session = given.model_copy(deep=True)
             if session.organization_id is None:
-                session._set("organization_id", self.id)
-            elif session.organization_id != self.id:
+                session._set("organization_id", self.ocdid or self.id)
+            elif linked_id(session.organization_id) != self.id:
                 raise ValueError(
                     f"Legislative session {session.identifier!r} belongs to "
                     f"organization {session.organization_id}, not {self.name!r}"
                 )
-            self._settle_item_id(
-                session,
-                legislative_session_id(self.id, session.identifier),
-                f"legislative_sessions.{index}",
-            )
+            expected = legislative_session_id(self.id, session.identifier)
+            self._settle_item_id(session, expected, f"legislative_sessions.{index}")
+            session._settle_ocdid(expected)
             sessions.append(session)
         self._set("legislative_sessions", sessions)
-
-    @model_validator(mode="after")
-    def check_seat_counts(self) -> "Organization":
-        if self.posts and self.total_seats is not None:
-            memberships = sum(
-                post.maximum_memberships for post in self.posts if not post.concurrent
-            )
-            if memberships > self.total_seats:
-                raise ValueError(
-                    f"total_seats ({self.total_seats}) is less than the listed posts' "
-                    f"maximum_memberships ({memberships})"
-                )
-        return self

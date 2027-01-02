@@ -37,7 +37,6 @@ from src.sources.division_names import DivisionNames
 from src.sources.division_relationships import load_division_relationships
 from src.sources.government_units import GovernmentKind, listing_slug
 from src.sources.government_units_merge import merge
-from src.sources.jurisdiction_urls import JurisdictionUrls
 from src.sources.jurisdiction_websites import JurisdictionWebsites
 from src.sources.nces_lea_directory import LeaDirectory, LeaDirectoryEntry
 from src.sources.place_legislative_districts import (
@@ -478,71 +477,21 @@ def test_a_researched_website_in_the_repository_file_is_the_url() -> None:
 SAUSALITO_GOV = "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
 
 
-def _page_source(name: str, url: str) -> dict:
-    return {
-        "slug": _slug(name),
-        "source_name": name,
-        "source_type": "human_researched",
-        "license": "unknown",
-        "source_url": url,
-        "retrieval_date": "2026-12-27",
-    }
-
-
-def test_listed_people_and_meetings_pages_are_written_to_metadata_and_cited() -> None:
-    people = "https://www.sausalito.gov/government/city_council/index.php"
-    meetings = "https://www.sausalito.gov/government/city_council/meetings_and_agendas.php"
-    listing = JurisdictionUrls.model_validate(
-        {
-            "jurisdiction_urls": [
-                {
-                    "jurisdiction": SAUSALITO_GOV,
-                    "urls": [
-                        {
-                            "url_type": "people",
-                            "url": people,
-                            "source": _page_source("Sausalito City Council", people),
-                        },
-                        {
-                            "url_type": "meetings",
-                            "url": meetings,
-                            "source": _page_source("Sausalito Meetings", meetings),
-                        },
-                    ],
-                }
-            ]
-        }
+def test_people_and_meetings_pages_are_on_the_governing_body_not_the_jurisdiction() -> None:
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
     )
 
-    jurisdiction = build_canonical_models(
-        government=_government(),
-        resolved_division=_division(),
-        validation=_verified(),
-        jurisdiction_urls=listing,
-    ).jurisdiction
-
-    assert jurisdiction.metadata is not None
-    assert [(u.url_type, str(u.url), u.description) for u in jurisdiction.metadata.urls] == [
-        ("people", people, None),
-        ("meetings", meetings, None),
+    assert models.jurisdiction.metadata is None
+    assert "metadata.urls" not in models.jurisdiction.sourcing.fields
+    (council,) = models.organizations
+    assert [page["url_type"] for page in council.metadata.model_extra["urls"]] == [
+        "people",
+        "meetings",
     ]
-    assert [s.source_name for s in jurisdiction.sourcing.sources_for("metadata.urls")] == [
-        "Sausalito City Council",
-        "Sausalito Meetings",
-    ]
-    assert "metadata" not in jurisdiction.sourcing.fields
-
-
-def test_an_unlisted_jurisdiction_has_no_metadata() -> None:
-    jurisdiction = build_canonical_models(
-        government=_government(),
-        resolved_division=_division(),
-        validation=_verified(),
-        jurisdiction_urls=JurisdictionUrls(),
-    ).jurisdiction
-
-    assert jurisdiction.metadata is None
-    assert "metadata.urls" not in jurisdiction.sourcing.fields
+    assert council.sourcing.sources_for("metadata.urls")
 
 
 def test_school_government_uses_school_system_jurisdiction_classification() -> None:
@@ -798,7 +747,6 @@ def test_build_jurisdiction_sets_sorted_feature_flags_for_populated_fields() -> 
 
     assert models.jurisdiction.feature_flags == [
         "identifiers",
-        "metadata",
         "sourcing",
         "url",
     ]
@@ -894,7 +842,6 @@ def test_canonical_models_take_the_organizations_from_the_resolver(monkeypatch) 
                 jurisdiction_id=jurisdiction_ocdid,
                 name="Sausalito City Council",
                 classification="legislature",
-                posts=[{"label": "Seat 1", "classification": "at_large"}],
             )
         ]
 
@@ -909,7 +856,60 @@ def test_canonical_models_take_the_organizations_from_the_resolver(monkeypatch) 
     assert "organizations" not in type(jurisdiction).model_fields
     [council] = models.organizations
     assert council.jurisdiction_id == jurisdiction.ocdid
-    assert council.posts[0].organization_id == council.id
+    assert council.ocdid == f"ocd-organization/{council.id}"
+    assert [post.label for post in models.posts] == ["Mayor", "Vice Mayor", "Councilmember"]
+    assert {post.organization_id for post in models.posts} == {council.ocdid}
+
+
+def _seat(organization_id, label: str):
+    from src.models.post import Post
+
+    return Post(
+        created_at=CREATED_AT,
+        organization_id=organization_id,
+        label=label,
+        classification="at_large",
+    )
+
+
+def test_canonical_models_carry_the_posts_of_their_organizations() -> None:
+    from src.models.organization import Organization
+
+    council = Organization(
+        created_at=CREATED_AT,
+        jurisdiction_id=SAUSALITO_GOV,
+        name="Sausalito City Council",
+        classification="legislature",
+    )
+    models = build_canonical_models(
+        government=_government(),
+        resolved_division=_division(),
+        validation=_verified(),
+        organizations=[council],
+        posts=[_seat(council.ocdid, "Seat 2"), _seat(council.ocdid, "Seat 1")],
+    )
+
+    assert [post.label for post in models.posts] == ["Seat 1", "Seat 2"]
+    assert {post.organization_id for post in models.posts} == {council.ocdid}
+
+
+def test_canonical_models_reject_a_post_of_another_organization() -> None:
+    from src.models.organization import Organization
+
+    council = Organization(
+        created_at=CREATED_AT, jurisdiction_id=SAUSALITO_GOV, name="Sausalito City Council"
+    )
+    other = Organization(
+        created_at=CREATED_AT, jurisdiction_id=SAUSALITO_GOV, name="Planning Commission"
+    )
+    with pytest.raises(ValueError, match="does not have"):
+        build_canonical_models(
+            government=_government(),
+            resolved_division=_division(),
+            validation=_verified(),
+            organizations=[council],
+            posts=[_seat(other.ocdid, "Seat 1")],
+        )
 
 
 def test_canonical_models_reject_an_organization_of_another_jurisdiction() -> None:
@@ -1482,7 +1482,7 @@ def test_a_consolidated_city_lies_within_the_county_it_governs() -> None:
 
     [within] = _within(division)
     assert within.target_model is TargetModel.DIVISION
-    assert within.target_id == generate_id(MARION)
+    assert within.target_id == MARION
     assert {
         source.dataset
         for source in division.sourcing.sources_for(f"relationships.{within.id}")
@@ -1527,7 +1527,7 @@ def test_a_city_in_one_county_lies_within_the_county_it_governs() -> None:
     models = _jacksonville_models()
 
     [within] = _within(models.division)
-    assert within.target_id == generate_id(DUVAL)
+    assert within.target_id == DUVAL
     assert {
         source.dataset
         for source in models.division.sourcing.sources_for(f"relationships.{within.id}")
@@ -1552,7 +1552,7 @@ def test_each_county_a_listed_source_puts_inside_the_city_lies_within_it() -> No
 
     for county in models.counties:
         [within] = _within(county)
-        assert within.target_id == generate_id(NYC_PLACE)
+        assert within.target_id == NYC_PLACE
         assert {
             source.dataset
             for source in county.sourcing.sources_for(f"relationships.{within.id}")
@@ -1610,7 +1610,7 @@ def test_a_city_and_county_a_listed_source_makes_one_area_are_equal() -> None:
 
     [equals] = models.division.relationships
     assert equals.relationship_type is RelationshipType.EQUALS
-    assert equals.target_id == generate_id(PHILADELPHIA_COUNTY)
+    assert equals.target_id == PHILADELPHIA_COUNTY
     assert {
         source.source_name
         for source in models.division.sourcing.sources_for(f"relationships.{equals.id}")
@@ -1622,7 +1622,7 @@ def test_a_city_and_county_a_listed_source_makes_one_area_are_equal() -> None:
 def test_without_a_listed_source_a_city_in_one_county_lies_within_it() -> None:
     [within] = _within(_philadelphia_models().division)
 
-    assert within.target_id == generate_id(PHILADELPHIA_COUNTY)
+    assert within.target_id == PHILADELPHIA_COUNTY
 
 
 def test_a_listed_relationship_needs_both_divisions_in_the_build() -> None:
@@ -2452,7 +2452,7 @@ def _named_directory(leaid: str, name: str, st_leaid: str | None = None) -> LeaD
     )
 
 
-def test_an_nces_name_that_differs_from_tiger_names_the_district_in_its_researched_full_form() -> None:
+def test_an_nces_name_that_differs_from_tiger_names_the_district() -> None:
     division = build_division(
         division=_sausalito_sd_division(),
         validation=_sausalito_sd_verified(),
@@ -2460,13 +2460,22 @@ def test_an_nces_name_that_differs_from_tiger_names_the_district_in_its_research
         lea_directory=_named_directory("0636000", "Sausalito Marin City", "CA-2165474"),
     )
 
-    assert division.display_name == "Sausalito Marin City School District"
-    assert division.other_names == ["Sausalito Elementary School District"]
-    assert [s.slug for s in division.sourcing.sources_for("display_name")] == [
-        LEA_DIRECTORY_SOURCE.slug,
+    assert division.display_name == "Sausalito Marin City"
+    assert division.sourcing.sources_for("display_name") == [LEA_DIRECTORY_SOURCE]
+    assert division.other_names == [
+        "Sausalito Elementary School District",
+        "Sausalito Marin City School District",
+    ]
+    assert [s.slug for s in division.sourcing.sources_for("other_names")] == [
+        division.sourcing.sources_for("geometries")[0].slug,
         "sausalito_marin_city_school_district_site",
     ]
-    assert division.sourcing.fields["other_names"] == division.sourcing.fields["geometries"]
+
+
+def _district(leaid: str, tiger_name: str) -> CensusDivisionRecord:
+    return _austin_isd_division().model_copy(
+        update={"geoid": leaid, "state_fips": leaid[:2], "lea": leaid[2:], "name": tiger_name}
+    )
 
 
 @pytest.mark.parametrize(
@@ -2475,15 +2484,17 @@ def test_an_nces_name_that_differs_from_tiger_names_the_district_in_its_research
         ("4808940", "AUSTIN ISD", "Austin Independent School District"),
         ("5308700", "Tacoma School District", "Tacoma School District"),
         ("1100030", "District of Columbia Public Schools", "District of Columbia Public Schools"),
+        ("0500001", "DEWITT SCHOOL DISTRICT", "DeWitt School District"),
+        ("0400001", "Cave Creek Unified District (4244)", "Cave Creek Unified District"),
+        ("0100005", "Albertville City", "Albertville City School District"),
     ],
+    ids=["abbreviation", "identical", "identical-dc", "case", "state code", "prefix"],
 )
 def test_an_nces_name_that_agrees_with_tiger_keeps_the_tiger_name(
     leaid: str, nces_name: str, tiger_name: str
 ) -> None:
     division = build_division(
-        division=_austin_isd_division().model_copy(
-            update={"geoid": leaid, "state_fips": leaid[:2], "lea": leaid[2:], "name": tiger_name}
-        ),
+        division=_district(leaid, tiger_name),
         validation=_austin_isd_verified(),
         division_names=DivisionNames(),
         lea_directory=_named_directory(leaid, nces_name),
@@ -2494,26 +2505,58 @@ def test_an_nces_name_that_agrees_with_tiger_keeps_the_tiger_name(
 
 
 @pytest.mark.parametrize(
-    "listed",
-    [(), ("Marin City Schools",)],
-    ids=["no listed name", "listed name not starting with the nces name"],
+    "leaid, nces_name, tiger_name, display_name",
+    [
+        ("0200570", "NOME PUBLIC SCHOOLS", "Nome School District", "Nome Public Schools"),
+        (
+            "0200680",
+            "SAINT MARY'S ISD",
+            "St. Marys City School District",
+            "Saint Mary's Independent School District",
+        ),
+        (
+            "0600033",
+            "DOS PALOS ORO LOMA JOINT UNIFIED",
+            "Dos Palos-Oro Loma Joint Unified School District",
+            "Dos Palos Oro Loma Joint Unified",
+        ),
+        ("0401000", "Bagdad Unified District (4468)", "Bagdad Unified School District",
+         "Bagdad Unified District"),
+        ("0200810", "Wrangell Public School District", "Wrangell School District",
+         "Wrangell Public School District"),
+        ("4800001", "Lake Travis CISD", "Lake Travis Independent School District",
+         "Lake Travis Consolidated Independent School District"),
+        ("0600002", "PALO ALTO USD", "Palo Alto City Unified School District",
+         "Palo Alto Unified School District"),
+        ("0600003", "Mesa Union SD", "Mesa Union Elementary School District",
+         "Mesa Union School District"),
+        ("0600004", "MESA UNION DIST.", "Mesa Union Elementary School District",
+         "Mesa Union District"),
+    ],
+    ids=[
+        "all caps",
+        "apostrophe and ISD",
+        "no type word",
+        "state code",
+        "mixed case",
+        "mixed case CISD",
+        "all caps USD",
+        "mixed case SD",
+        "Dist with period",
+    ],
 )
-def test_an_nces_name_without_a_researched_full_form_keeps_the_tiger_name_and_is_logged(
-    listed: tuple[str, ...], caplog
+def test_a_differing_nces_name_is_written_spelled_out_in_title_case_without_its_state_code(
+    leaid: str, nces_name: str, tiger_name: str, display_name: str
 ) -> None:
-    with caplog.at_level("WARNING", logger="src.build_canonical_models"):
-        division = build_division(
-            division=_sausalito_sd_division(),
-            validation=_sausalito_sd_verified(),
-            division_names=_division_names(*listed),
-            lea_directory=_named_directory("0636000", "Sausalito Marin City"),
-        )
+    division = build_division(
+        division=_district(leaid, tiger_name),
+        validation=_austin_isd_verified(),
+        division_names=DivisionNames(),
+        lea_directory=_named_directory(leaid, nces_name),
+    )
 
-    assert division.display_name == "Sausalito Elementary School District"
-    assert division.sourcing.fields["display_name"] == division.sourcing.fields["geometries"]
-    record = next(r for r in caplog.records if r.msg == "school district name has no full form")
-    assert record.nces_name == "Sausalito Marin City"
-    assert record.tiger_name == "Sausalito Elementary School District"
+    assert division.display_name == display_name
+    assert division.other_names == [tiger_name]
 
 
 def test_canonical_models_carry_the_listed_division_names() -> None:

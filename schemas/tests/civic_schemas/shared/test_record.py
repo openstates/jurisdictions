@@ -17,8 +17,8 @@ from civic_schemas.shared.record import SHARED_FIELDS, Record
 ACCURATE_ASOF = datetime(2026, 1, 1, tzinfo=UTC)
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 
-TOP_LEVEL = [Division, Jurisdiction, Organization, Person, Membership, Election, Event]
-NESTED = [Post, LegislativeSession, Vote]
+TOP_LEVEL = [Division, Jurisdiction, Organization, Post, Person, Membership, Election, Event]
+NESTED = [LegislativeSession, Vote]
 
 
 @pytest.mark.parametrize("model", TOP_LEVEL, ids=lambda cls: cls.__name__)

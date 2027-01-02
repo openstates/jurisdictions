@@ -21,6 +21,11 @@ AZ = "ocd-division/country:us/state:az"
 AZ_GOVERNMENT = "ocd-jurisdiction/country:us/state:az/government"
 
 
+def _held_by(records, organization):
+    """The Posts of ``records`` that ``organization`` holds."""
+    return [p for p in records.posts if p.organization_id == organization.ocdid]
+
+
 def _arizona():
     az = legislature(
         "az",
@@ -40,9 +45,8 @@ def _arizona():
 def test_a_bicameral_legislature_has_two_chambers_under_it():
     az, matches = _arizona()
 
-    body, senate, house = build_legislature_organizations(
-        az, matches, openstates_source=OPEN_STATES
-    )
+    records = build_legislature_organizations(az, matches, openstates_source=OPEN_STATES)
+    body, senate, house = records.organizations
 
     assert (body.name, body.classification, body.parent_id) == (
         "Arizona State Legislature",
@@ -50,7 +54,7 @@ def test_a_bicameral_legislature_has_two_chambers_under_it():
         None,
     )
     assert body.total_seats == 3
-    assert body.posts == []
+    assert _held_by(records, body) == []
     assert [(o.name, o.classification, o.total_seats) for o in (senate, house)] == [
         ("Senate", OrganizationClassificationEnum.UPPER, 1),
         ("House", OrganizationClassificationEnum.LOWER, 2),
@@ -59,7 +63,7 @@ def test_a_bicameral_legislature_has_two_chambers_under_it():
         assert organization.jurisdiction_id == AZ_GOVERNMENT
         assert organization.sourcing.uncited_sources() == []
         assert organization.sourcing.sources_for("name") == [OPEN_STATES]
-    assert senate.parent_id == house.parent_id == body.id
+    assert senate.parent_id == house.parent_id == body.ocdid
     assert body.identifiers.get("organization", "openstates").value == az.organization_id
     assert (
         house.identifiers.get("organization", "openstates").value
@@ -70,19 +74,22 @@ def test_a_bicameral_legislature_has_two_chambers_under_it():
 def test_each_seat_is_a_post_for_its_district():
     az, matches = _arizona()
 
-    _, senate, house = build_legislature_organizations(
-        az, matches, openstates_source=OPEN_STATES
-    )
+    records = build_legislature_organizations(az, matches, openstates_source=OPEN_STATES)
+    _, senate, house = records.organizations
 
-    (seat,) = house.posts
+    (seat,) = _held_by(records, house)
     assert seat.label == "1"
     assert seat.role == "Representative"
     assert seat.classification is PostClassificationEnum.DISTRICT
     assert seat.division_id == f"{AZ}/sldl:1"
     assert seat.maximum_memberships == 2
-    assert seat.organization_id == house.id
-    assert house.sourcing.sources_for(f"posts.{seat.id}") == [OPEN_STATES]
-    assert [(p.label, p.role, p.division_id) for p in senate.posts] == [
+    assert seat.organization_id == house.ocdid
+    assert seat.ocdid == f"ocd-post/{seat.id}"
+    assert seat.accurate_asof == seat.created_at == OPEN_STATES.retrieval_date
+    assert seat.sourcing.uncited_sources() == []
+    for field in ("organization_id", "label", "role", "classification", "division_id", "maximum_memberships"):
+        assert seat.sourcing.sources_for(field) == [OPEN_STATES]
+    assert [(p.label, p.role, p.division_id) for p in _held_by(records, senate)] == [
         ("1", "Senator", f"{AZ}/sldu:1")
     ]
 
@@ -102,13 +109,14 @@ def test_a_unicameral_legislature_holds_its_seats_itself():
         ne, [census(UPPER, "31", "001", "1")], roster((f"{ne_division}/sldu:1", ""))
     )
 
-    (body,) = build_legislature_organizations(ne, matches, openstates_source=OPEN_STATES)
+    records = build_legislature_organizations(ne, matches, openstates_source=OPEN_STATES)
+    (body,) = records.organizations
 
     assert body.name == "Nebraska Legislature"
     assert body.classification is OrganizationClassificationEnum.LEGISLATURE
     assert body.parent_id is None
     assert body.total_seats == 1
-    assert [(p.label, p.division_id) for p in body.posts] == [
+    assert [(p.label, p.division_id) for p in records.posts] == [
         ("1", f"{ne_division}/sldu:1")
     ]
     assert body.identifiers.get("organization", "openstates").value == ne.organization_id
@@ -133,17 +141,18 @@ def test_each_designated_seat_of_a_district_is_its_own_post():
         seated=seats,
     )
 
-    _, house = build_legislature_organizations(
+    records = build_legislature_organizations(
         idaho, matches, openstates_source=OPEN_STATES, seated=seats
     )
+    _, house = records.organizations
 
-    assert [(p.label, p.division_id, p.maximum_memberships) for p in house.posts] == [
+    assert [(p.label, p.division_id, p.maximum_memberships) for p in _held_by(records, house)] == [
         ("1A", f"{id_division}/sldl:1", 1),
         ("1B", f"{id_division}/sldl:1", 1),
     ]
     (entry,) = seats.seated_districts
-    for post in house.posts:
-        assert house.sourcing.sources_for(f"posts.{post.id}") == [
+    for post in _held_by(records, house):
+        assert post.sourcing.sources_for("division_id") == [
             OPEN_STATES,
             entry.source,
         ]
@@ -158,11 +167,10 @@ def test_a_maryland_subdistrict_seat_names_its_subdistrict():
         maryland, [census(LOWER, "24", "01A", "1A")], roster((f"{md}/sldl:1a", ""))
     )
 
-    _, house = build_legislature_organizations(
-        maryland, matches, openstates_source=OPEN_STATES
-    )
+    records = build_legislature_organizations(maryland, matches, openstates_source=OPEN_STATES)
+    _, house = records.organizations
 
-    assert [(p.label, p.division_id) for p in house.posts] == [("1A", f"{md}/sldl:1a")]
+    assert [(p.label, p.division_id) for p in _held_by(records, house)] == [("1A", f"{md}/sldl:1a")]
 
 
 def test_a_district_that_was_not_paired_has_no_post_but_keeps_its_seats_counted():
@@ -181,9 +189,10 @@ def test_a_district_that_was_not_paired_has_no_post_but_keeps_its_seats_counted(
         roster((f"{nh}/sldl:belknap_1", "")),
     )
 
-    _, house = build_legislature_organizations(
+    records = build_legislature_organizations(
         new_hampshire, matches, openstates_source=OPEN_STATES
     )
+    _, house = records.organizations
 
-    assert [p.label for p in house.posts] == ["Belknap 1"]
+    assert [p.label for p in _held_by(records, house)] == ["Belknap 1"]
     assert house.total_seats == 2

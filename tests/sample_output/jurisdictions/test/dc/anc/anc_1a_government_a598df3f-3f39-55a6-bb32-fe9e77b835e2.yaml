@@ -1,0 +1,55 @@
+id: a598df3f-3f39-55a6-bb32-fe9e77b835e2
+ocdid: ocd-jurisdiction/country:us/district:dc/anc:1a/government
+administrative_levels:
+- locality
+name: ANC 1A Government
+display_name: null
+other_names: []
+contact_details: []
+url: https://oanc.dc.gov/anc-profile/anc-1a
+classification: government
+feature_flags: []
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2025-10-27T01:29:51Z'
+created_at: '2025-10-27T01:29:51Z'
+updated_at: '2025-10-27T01:29:51Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    office_of_advisory_neighborhood_commissions:
+      slug: office_of_advisory_neighborhood_commissions
+      source_name: Office of Advisory Neighborhood Commissions
+      source_type: human_researched
+      source_url: https://oanc.dc.gov/anc-profile/anc-1a
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
+    anc_1a:
+      slug: anc_1a
+      source_name: ANC 1A
+      source_type: human_researched
+      source_url: https://anc1a.org/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: null
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    url:
+    - office_of_advisory_neighborhood_commissions
+    metadata:
+    - anc_1a
+reviews: []
+metadata: null

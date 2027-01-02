@@ -2,6 +2,7 @@
 
 import tomllib
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -119,8 +120,8 @@ def test_metadata_paths_may_name_any_key():
     organization.sourcing.check_paths(Organization)
 
 
-def test_an_organization_lists_no_posts_by_default():
-    assert Organization(name="X").posts == []
+def test_a_post_names_its_organization():
+    assert Post(label="D1", organization_id=Organization(name="X", id=uuid4()).id).id
 
 
 def test_the_package_reports_its_version():

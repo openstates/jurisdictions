@@ -15,8 +15,15 @@ from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
-from civic_schemas.ids import generate_id, key_link, key_time
+from civic_schemas.ids import (
+    generate_id,
+    key_link,
+    key_time,
+    linked_id,
+    parse_record_ocdid,
+)
 from civic_schemas.shared.base import CivicEnum, CivicModel
+from civic_schemas.shared.ocdid import get_ocdid_type, validate_ocdid
 from civic_schemas.shared.validity import ValidityWindow
 
 
@@ -116,6 +123,41 @@ class TargetModel(CivicEnum):
     SPEECH = "Speech"
 
 
+#: The OCD ID type that names a target of each model.
+TARGET_OCDID_TYPES: dict[TargetModel, str] = {
+    TargetModel.DIVISION: "division",
+    TargetModel.JURISDICTION: "jurisdiction",
+    TargetModel.ORGANIZATION: "organization",
+    TargetModel.POST: "post",
+    TargetModel.LEGISLATIVE_SESSION: "legislative_session",
+    TargetModel.PERSON: "person",
+    TargetModel.MEMBERSHIP: "membership",
+    TargetModel.ELECTION: "election",
+    TargetModel.CANDIDATE_CONTEST: "contest",
+    TargetModel.BALLOT_MEASURE_CONTEST: "contest",
+    TargetModel.RETENTION_CONTEST: "contest",
+    TargetModel.PARTY_CONTEST: "contest",
+    TargetModel.CANDIDACY: "candidacy",
+    TargetModel.CONTEST_RESULT: "contest_result",
+    TargetModel.EVENT: "event",
+    TargetModel.MOTION: "motion",
+    TargetModel.VOTE_EVENT: "vote_event",
+    TargetModel.VOTE: "vote",
+    TargetModel.SPEECH: "speech",
+}
+
+
+def _target_ocdid_type(value: str) -> str | None:
+    """The OCD ID type of a target named by OCD ID, or None when it is not a valid one."""
+    parsed = parse_record_ocdid(value)
+    if parsed is not None:
+        return parsed[0]
+    try:
+        return get_ocdid_type(validate_ocdid(value)).removeprefix("ocd-")
+    except ValueError:
+        return None
+
+
 def target_model_name(model: type) -> str:
     """The ``TargetModel`` value for a model class, or for an application's subclass of one."""
     names = {target.value for target in TargetModel}
@@ -155,10 +197,9 @@ def _role_code(relationship_type: Any) -> str:
 class Relationship(ValidityWindow):
     """A link from a record to any other ``civic_schemas`` record, naming the target's role.
 
-    The target is named by its model (``target_model``) and its ``id``
-    (``target_id``). A Division's or Jurisdiction's ``id`` is derived from
-    its OCD ID, so an application that knows the target's OCD ID can compute
-    its ``target_id``.
+    The target is named by its model (``target_model``) and its OCD ID, or
+    its ``id`` when it has none (``target_id``). Either form gives the same
+    relationship id.
 
     On a Jurisdiction or Organization: a government or body that governs,
     funds, or shapes it (``GOVERNMENT_ROLES``). On an Event: a host, sponsor,
@@ -192,8 +233,9 @@ class Relationship(ValidityWindow):
     target_model: TargetModel = Field(
         description="The target's model, e.g. 'Jurisdiction'. Accepts the model class, or an application's subclass of it, and stores the package model's name. See TargetModel."
     )
-    target_id: UUID = Field(
-        description="The target's id. For a Division or Jurisdiction, the UUID5 derived from its OCD ID."
+    target_id: str | UUID = Field(
+        union_mode="left_to_right",
+        description="The target: its OCD ID, of the target_model's type, e.g. 'ocd-jurisdiction/...' or 'ocd-organization/<id>'; or its id when it has none.",
     )
     description: str | None = Field(
         default=None,
@@ -207,8 +249,26 @@ class Relationship(ValidityWindow):
             return target_model_name(value)
         return value
 
+    @field_validator("target_id", mode="before")
+    @classmethod
+    def read_the_target(cls, value: Any) -> Any:
+        """Keep an OCD ID as text, in lowercase; read anything else as a UUID."""
+        if isinstance(value, str):
+            text = value.strip()
+            if text.lower().startswith("ocd-"):
+                return text.lower()
+            return UUID(text)
+        return value
+
     @model_validator(mode="after")
     def check_target(self) -> "Relationship":
+        if isinstance(self.target_id, str):
+            expected = TARGET_OCDID_TYPES[self.target_model]
+            if _target_ocdid_type(self.target_id) != expected:
+                raise ValueError(
+                    f"target_id {self.target_id!r} is not the OCD ID of a "
+                    f"{self.target_model.value} ('ocd-{expected}/...')"
+                )
         spatial = self.relationship_type in SPATIAL_ROLES
         division = self.target_model == TargetModel.DIVISION
         if spatial and not division:
@@ -250,10 +310,11 @@ def link_relationships(
                 f"{name!r} cannot record a "
                 f"{relationship.relationship_type.value!r} relationship"
             )
-        if relationship.target_id == holder_id:
+        target = linked_id(relationship.target_id)
+        if target == holder_id:
             raise ValueError(f"{name!r} has a relationship with itself")
         start = key_time(relationship.valid_from)
-        key = (relationship.relationship_type, relationship.target_id, start)
+        key = (relationship.relationship_type, target, start)
         if key in seen:
             raise ValueError(
                 f"{name!r} has more than one {relationship.relationship_type.value!r} "

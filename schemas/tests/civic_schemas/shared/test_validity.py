@@ -25,7 +25,6 @@ WINDOW = ["valid_from", "valid_to"]
 NON_RECORDS = [
     division.Geometry,
     Relationship,
-    post.Post,
     proceedings.Offer,
     ContactDetail,
 ]
@@ -147,6 +146,7 @@ def test_a_reversed_window_is_rejected(name) -> None:
         division.Division,
         jurisdiction.Jurisdiction,
         organization.Organization,
+        post.Post,
         membership.Membership,
         person.Person,
         election.Election,
@@ -159,7 +159,7 @@ def test_a_record_writes_its_window_after_its_own_fields(model) -> None:
     assert model.list_fields()[-len(tail) :] == tail
 
 
-@pytest.mark.parametrize("name", ["Geometry", "Relationship", "Post", "Offer", "ContactDetail"])
+@pytest.mark.parametrize("name", ["Geometry", "Relationship", "Offer", "ContactDetail"])
 def test_a_dated_part_writes_its_window_last(name) -> None:
     item = FACTORIES[name](valid_from="2020", valid_to="2024")
     assert type(item).list_fields()[-2:] == WINDOW

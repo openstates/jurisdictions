@@ -90,10 +90,14 @@ this pipeline populates it.
 |---|---|---|
 | Division | `ocdid` (`ocd-division/…`); `id` is a UUID derived from it | its Jurisdiction via `jurisdiction_id`; its parent Division, derived from its `ocdid` |
 | Jurisdiction | `ocdid` (`ocd-jurisdiction/…/<classification>`); `id` derived from it | the Division its `ocdid` is built on |
-| Organization | `id`, derived from the Jurisdiction and name | its Jurisdiction via `jurisdiction_id`; a parent body via `parent_id` |
-| Post | `id`, derived from the Organization and label | its Organization via `organization_id`; the Division it represents via `division_id` |
+| Organization | `ocdid` (`ocd-organization/<id>`); `id` derived from the Jurisdiction and name | its Jurisdiction via `jurisdiction_id`; a parent body via `parent_id` |
+| Post | `ocdid` (`ocd-post/<id>`); `id` derived from the Organization and label | its Organization via `organization_id`; the Division it represents via `division_id` |
 | Person *(placeholder)* | `id`, derived from `legal_name`, `id_state`, and `id_disambiguator` | — |
 | Membership *(placeholder)* | `id`, derived from the person, organization, post, and start date | its Person via `person_id`; its Post via `post_id`; its Organization via `organization_id`; its party via `on_behalf_of_id` |
+
+Every link holds the target's OCD ID, so a Post's `organization_id` is its
+Organization's `ocd-organization/<id>`. Match records across datasets by
+`ocdid`.
 
 Each relationship is stored on one side only. For example, a Jurisdiction does
 not list its Divisions; find them by `Division.jurisdiction_id`.
@@ -193,10 +197,10 @@ only within one Census layer. See [Census Identifiers](census_identifiers.md).
 Every record has one `sourcing` field: its sources, keyed by a readable
 slug, and an index from each field path (e.g. `display_name`,
 `identifiers.census.geoid`) to the sources that support it. Each
-Organization carries its own `sourcing`, which also cites its Posts under
-`posts.<post id>`, its sessions under `legislative_sessions.<session id>`,
-and its relationships under `relationships.<relationship id>`; a Jurisdiction's
-`sourcing` covers only the Jurisdiction's own fields. Drop `sourcing` if you
+Organization carries its own `sourcing`, which also cites its sessions under
+`legislative_sessions.<session id>` and its relationships under
+`relationships.<relationship id>`; a Post's and a Jurisdiction's `sourcing`
+cover only their own fields. Drop `sourcing` if you
 only need the data;
 keep it to show where a value came from or whether it was AI-generated.
 

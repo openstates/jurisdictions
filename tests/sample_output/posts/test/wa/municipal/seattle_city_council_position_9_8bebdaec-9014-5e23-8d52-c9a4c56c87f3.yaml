@@ -1,0 +1,72 @@
+id: 8bebdaec-9014-5e23-8d52-c9a4c56c87f3
+ocdid: ocd-post/8bebdaec-9014-5e23-8d52-c9a4c56c87f3
+organization_id: ocd-organization/5fa2f3e3-a677-5e9e-aa9e-75dddd2fdff5
+label: Position 9
+other_labels: []
+role: Councilmember
+classification: at_large
+division_id: null
+contact_details: []
+links: []
+is_partisan: null
+selection: elected
+maximum_memberships: 1
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    seattle_charter_amendment_19:
+      slug: seattle_charter_amendment_19
+      source_name: Seattle City Charter Amendment 19
+      source_type: human_researched
+      source_url: https://aqua.kingcounty.gov/elections/2013nov-general/docs/measures/seattle31464.pdf
+      source_description: 'Resolution 31464, Attachment A: Art. IV §2 as amended in
+        2013.'
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: public-domain
+      license_url: null
+      credit: null
+    seattle_find_your_council_district:
+      slug: seattle_find_your_council_district
+      source_name: Seattle City Clerk
+      source_type: human_researched
+      source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/find-your-council-district
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    label:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    role:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    classification:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    maximum_memberships:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    selection:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+reviews: []
+metadata: null

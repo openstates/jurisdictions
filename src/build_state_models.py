@@ -1,8 +1,9 @@
 """Build a state's government, its legislature, and its legislative districts.
 
 A state government's Jurisdiction is built like any other government's (see
-``build_canonical_models``), with the state legislature's Organizations and
-Posts (``src.legislature_organizations``) as its organizations. Each House and Senate district
+``build_canonical_models``), with the state legislature's Organizations
+(``src.legislature_organizations``) as its organizations and their Posts as
+its posts. Each House and Senate district
 Open States lists and Census publishes is paired (``src.legislative_districts``)
 and written as a Division the state government governs.
 
@@ -99,15 +100,17 @@ def build_state_models(
     matches = match_legislative_districts(
         legislature, legislative_districts, index, seated=seated
     )
+    legislature_records = build_legislature_organizations(
+        legislature, matches, openstates_source=openstates_source, seated=seated
+    )
     canonical = build_canonical_models(
         government=government,
         resolved_division=resolved_division,
         validation=validation,
         prior_division=prior_division,
         prior_jurisdiction=prior_jurisdiction,
-        organizations=build_legislature_organizations(
-            legislature, matches, openstates_source=openstates_source, seated=seated
-        ),
+        organizations=legislature_records.organizations,
+        posts=legislature_records.posts,
         state_names=state_names,
         website_checks=website_checks,
         state_websites=state_websites,

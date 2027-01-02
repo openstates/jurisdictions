@@ -4,24 +4,19 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from civic_schemas.organization import Organization, organization_id
-from civic_schemas.post import Post, PostClassificationEnum, Term, post_id
+from civic_schemas.organization import Organization, organization_id, organization_ocdid
+from civic_schemas.post import Post, PostClassificationEnum, Term, post_id, post_ocdid
 
 CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
 SEATTLE = "ocd-jurisdiction/country:us/state:wa/place:seattle/government"
 DISTRICT_1 = "ocd-division/country:us/state:wa/place:seattle/council_district:1"
+COUNCIL = organization_id(SEATTLE, "Seattle City Council")
+COUNCIL_OCDID = organization_ocdid(COUNCIL)
 
 
-def _council(posts: list[dict]) -> Organization:
-    return Organization.model_validate(
-        {
-            "created_at": CREATED_AT,
-            "name": "Seattle City Council",
-            "classification": "legislature",
-            "jurisdiction_id": SEATTLE,
-            "posts": posts,
-        }
-    )
+def _seat(**fields) -> Post:
+    """A seat of the Seattle City Council."""
+    return Post.model_validate({"organization_id": COUNCIL_OCDID, **fields})
 
 
 def _district(label: str = "District 1", **kwargs) -> dict:
@@ -72,8 +67,8 @@ def test_post_other_labels_and_links_round_trip() -> None:
 
 
 def test_post_other_labels_do_not_change_the_post_id() -> None:
-    plain = _council([_district()]).posts[0]
-    labelled = _council([_district(other_labels=["Ward 1"])]).posts[0]
+    plain = _seat(**_district())
+    labelled = _seat(**_district(other_labels=["Ward 1"]))
     assert labelled.id == plain.id
 
 
@@ -133,29 +128,84 @@ def test_post_selection_keeps_other_values() -> None:
     assert Post(label="At-Large", selection="Elected").selection == "elected"
 
 
-def test_posts_get_ids_and_their_organization() -> None:
-    council = _council([_district(role="Councilmember")])
-    [post] = council.posts
-    assert council.id == organization_id(SEATTLE, "Seattle City Council")
-    assert post.organization_id == council.id
-    assert post.id == post_id(council.id, "District 1")
+def test_a_post_derives_its_id_from_its_organization_and_label() -> None:
+    post = _seat(**_district(role="Councilmember"))
+    assert post.organization_id == COUNCIL_OCDID
+    assert post.id == post_id(COUNCIL_OCDID, "District 1")
     assert post.division_id == DISTRICT_1
 
 
-def test_post_round_trips_through_the_organization() -> None:
-    council = _council(
-        [
-            _district(),
-            {"label": "Position 8 (At-Large)", "classification": "at_large"},
-        ]
+def test_a_post_id_is_the_same_from_the_organizations_id_or_ocdid() -> None:
+    assert post_id(COUNCIL_OCDID, "District 1") == post_id(COUNCIL, "District 1")
+
+
+def test_a_post_derives_its_ocdid_from_its_id() -> None:
+    post = _seat(**_district())
+    assert post.ocdid == f"ocd-post/{post.id}"
+    assert post.ocdid == post_ocdid(post.id)
+
+
+def test_a_post_ocdid_that_does_not_match_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="ocdid"):
+        _seat(**_district(), ocdid=f"ocd-post/{uuid4()}")
+
+
+def test_a_post_ocdid_must_be_an_ocd_post_id() -> None:
+    with pytest.raises(ValidationError, match="ocdid"):
+        Post(label="District 1", ocdid=COUNCIL_OCDID)
+
+
+def test_a_post_names_its_organization_by_ocdid_or_by_id() -> None:
+    by_id = Post(label="District 1", organization_id=str(COUNCIL))
+    assert by_id.organization_id == COUNCIL
+    assert by_id.id == _seat(label="District 1").id
+    with pytest.raises(ValidationError, match="organization_id"):
+        Post(label="District 1", organization_id=DISTRICT_1)
+    with pytest.raises(ValidationError, match="organization_id"):
+        Post(label="District 1", organization_id=f"ocd-post/{uuid4()}")
+
+
+def test_a_post_without_an_organization_has_no_id() -> None:
+    post = Post(label="District 1")
+    assert post.id is None
+    assert post.ocdid is None
+
+
+def test_a_post_id_that_does_not_match_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="id does not match"):
+        _seat(**_district(), id=str(uuid4()))
+
+
+def test_a_post_round_trips_as_its_own_record() -> None:
+    post = _seat(
+        **_district(),
+        created_at=CREATED_AT,
+        sourcing={
+            "sources": {
+                "seattle_council": {
+                    "source_name": "Seattle City Council",
+                    "source_type": "human_researched",
+                    "source_url": "https://www.seattle.gov/council",
+                    "retrieval_date": "2026-01-01T00:00:00Z",
+                }
+            },
+            "fields": {"label": ["seattle_council"]},
+        },
     )
-    restored = Organization.model_validate(council.model_dump(mode="json"))
-    assert restored == council
+    restored = Post.model_validate(post.model_dump(mode="json"))
+    assert restored == post
+    assert restored.sourcing.sources_for("label")
 
 
-def test_post_labels_are_unique_within_an_organization() -> None:
-    with pytest.raises(ValidationError, match="District 1"):
-        _council([_district(), _district()])
+def test_a_post_is_a_record() -> None:
+    fields = Post.list_fields()
+    assert fields[:4] == ["id", "ocdid", "organization_id", "label"]
+    assert fields[-4:] == ["identifiers", "sourcing", "reviews", "metadata"]
+    assert {"created_at", "updated_at", "accurate_asof", "deleted_at"} <= set(fields)
+
+
+def test_an_organization_has_no_posts_field() -> None:
+    assert "posts" not in Organization.model_fields
 
 
 def test_post_division_must_be_a_division_ocdid() -> None:
@@ -163,21 +213,10 @@ def test_post_division_must_be_a_division_ocdid() -> None:
         Post(label="District 1", classification="district", division_id=SEATTLE)
 
 
-def test_post_from_another_organization_is_rejected() -> None:
-    with pytest.raises(ValidationError, match="belongs to"):
-        _council(
-            [
-                _district(
-                    organization_id=str(organization_id(SEATTLE, "Other Board"))
-                )
-            ]
-        )
-
-
 def test_post_keeps_unknown_fields() -> None:
-    assert "sourcing" not in Post.model_fields
-    post = Post(label="At-Large", classification="at_large", sourcing=[])
-    assert post.model_extra == {"sourcing": []}
+    assert "notes" not in Post.model_fields
+    post = Post(label="At-Large", classification="at_large", notes=[])
+    assert post.model_extra == {"notes": []}
 
 
 def test_post_carries_identifiers() -> None:

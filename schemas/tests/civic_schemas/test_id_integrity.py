@@ -13,6 +13,7 @@ from civic_schemas.jurisdiction import Jurisdiction
 from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization
 from civic_schemas.person import Person
+from civic_schemas.post import Post
 from civic_schemas.proceedings import Event
 from civic_schemas.shared.review import Review
 
@@ -46,13 +47,10 @@ def test_a_renamed_organization_with_its_old_id_is_rejected():
         Organization(name="Council", jurisdiction_id=SEATTLE, id=council.id)
 
 
-def test_a_nested_post_with_a_stale_id_is_rejected():
+def test_a_post_with_a_stale_id_is_rejected():
+    council = Organization(name="City Council", jurisdiction_id=SEATTLE)
     with pytest.raises(ValidationError, match="id does not match"):
-        Organization(
-            name="City Council",
-            jurisdiction_id=SEATTLE,
-            posts=[{"label": "District 1", "id": OTHER}],
-        )
+        Post(organization_id=council.id, label="District 1", id=OTHER)
 
 
 def test_a_relationship_with_a_stale_id_is_rejected():

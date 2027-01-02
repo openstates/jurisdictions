@@ -25,7 +25,7 @@ from typing import Any
 from uuid import UUID
 
 from civic_schemas.division import Division
-from civic_schemas.ids import key_link
+from civic_schemas.ids import key_link, linked_id
 from civic_schemas.jurisdiction import ClassificationEnum, Jurisdiction
 from civic_schemas.membership import Membership
 from civic_schemas.organization import Organization, OrganizationClassificationEnum
@@ -280,7 +280,7 @@ def post_sort_key(
     Raises ``ValueError`` when ``organization`` does not hold ``post`` or
     does not belong to ``jurisdiction``.
     """
-    if post.organization_id is None or post.organization_id != organization.id:
+    if linked_id(post.organization_id) != organization.id:
         raise ValueError(
             f"post {post.label!r} is not held by {organization.name!r}"
         )
@@ -298,41 +298,50 @@ def _post_rank(post: Post) -> tuple:
 
 
 def in_display_order[O: Organization](organizations: Iterable[O]) -> list[O]:
-    """Copies of ``organizations``, and of each one's posts, in display order.
+    """``organizations`` in display order: the order a Jurisdiction's Organizations are written in."""
+    return sorted(organizations, key=_organization_rank)
 
-    This is the order a Jurisdiction's Organizations and each
-    Organization's ``posts`` are written in. An Organization whose ``posts``
-    is None keeps None. The Organizations passed in are not changed.
+
+def posts_in_display_order[P: Post](
+    organizations: Iterable[Organization], posts: Iterable[P]
+) -> list[P]:
+    """``posts`` in display order: by their Organization's place among
+    ``organizations`` (see ``in_display_order``), then by their place within it.
+
+    A Post whose Organization is not among ``organizations`` sorts last.
     """
-    return [
-        organization.model_copy(
-            update={
-                "posts": (
-                    None
-                    if organization.posts is None
-                    else sorted(organization.posts, key=_post_rank)
-                )
-            }
-        )
-        for organization in sorted(organizations, key=_organization_rank)
-    ]
+    places = {
+        organization.id: index
+        for index, organization in enumerate(in_display_order(organizations))
+    }
+    return sorted(
+        posts,
+        key=lambda post: (
+            places.get(linked_id(post.organization_id), len(places)),
+            _post_rank(post),
+        ),
+    )
 
 
 def post_sort_keys(
-    jurisdictions: Iterable[Jurisdiction], organizations: Iterable[Organization]
+    jurisdictions: Iterable[Jurisdiction],
+    organizations: Iterable[Organization],
+    posts: Iterable[Post],
 ) -> dict[UUID, tuple]:
     """``post_sort_key`` for every Post of ``organizations`` that belong to ``jurisdictions``, by Post id."""
     jurisdictions = list(jurisdictions)
-    keys: dict[UUID, tuple] = {}
+    owners: dict[UUID, tuple[Organization, Jurisdiction]] = {}
     for organization in organizations:
         jurisdiction = next(
             (j for j in jurisdictions if _member_of(organization, j)), None
         )
-        if jurisdiction is None:
-            continue
-        for post in organization.posts or []:
-            if post.id is not None:
-                keys[post.id] = post_sort_key(post, organization, jurisdiction)
+        if jurisdiction is not None and organization.id is not None:
+            owners[organization.id] = (organization, jurisdiction)
+    keys: dict[UUID, tuple] = {}
+    for post in posts:
+        owner = owners.get(linked_id(post.organization_id))
+        if owner is not None and post.id is not None:
+            keys[post.id] = post_sort_key(post, *owner)
     return keys
 
 
@@ -357,10 +366,10 @@ def person_sort_key(
     sort after every office holder.
     """
     held = [
-        post_keys[membership.post_id]
+        post_keys[linked_id(membership.post_id)]
         for membership in memberships
-        if membership.person_id == person.id
-        and membership.post_id in post_keys
+        if linked_id(membership.person_id) == person.id
+        and linked_id(membership.post_id) in post_keys
         and _held_on(membership, asof)
     ]
     office = (0, min(held)) if held else (1, ())

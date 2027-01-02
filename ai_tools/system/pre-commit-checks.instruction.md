@@ -3,7 +3,7 @@ id: pre-commit-checks
 type: instruction
 owner: maintainers
 status: active
-last_updated: 2026-03-07
+last_updated: 2027-01-01
 tags: [system, validation, pre-commit]
 ---
 
@@ -23,9 +23,11 @@ uv run pytest -m "not integration and not slow"
 - If model-adjacent behavior changed, verify generated YAML still validates against Pydantic contracts.
 
 ## Artifact Validation
-- Confirm output paths are correct:
-  - `divisions/<state>/local/`
-  - `jurisdictions/<state>/local/`
+- Confirm output paths are the ones `src/render_yaml.py` computes:
+  `<kind>/<area>/` for an area's own records, `<kind>/<area>/<folder>/` for
+  the rest (TIGER/Line layer for Divisions, Government Units Survey type for
+  Jurisdictions, the Jurisdiction's folder for Organizations and the
+  Organization's for Posts).
 - Confirm orphan/quarantine outputs are reproducible when applicable.
 
 ## Catalog and Documentation Checks

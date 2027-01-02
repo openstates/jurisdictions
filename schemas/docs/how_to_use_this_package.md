@@ -25,7 +25,7 @@ descriptions; mappings to other standards are in
 
 ## Fields for interoperability
 
-Every top-level record (Division, Jurisdiction, Organization, Person,
+Every top-level record (Division, Jurisdiction, Organization, Post, Person,
 Membership, Election and its contests, Candidacy, ContestResult, Event,
 Motion, VoteEvent, Speech) inherits four shared fields from `Record`. They are
 written last in every serialized record, after the record's own fields.
@@ -37,7 +37,7 @@ written last in every serialized record, after the record's own fields.
 | `reviews` | Human, AI, and automated review notes |
 | `metadata` | Anything else worth keeping, under any key |
 
-`Post`, `Vote`, and `LegislativeSession` live inside other records and carry
+`Vote` and `LegislativeSession` live inside other records and carry
 `identifiers` only.
 
 ### Identity: `identifiers`
@@ -74,6 +74,10 @@ are used widely enough that they are top-level fields rather than identifier
 entries: `ocdid` on Division and Jurisdiction, and `division_id` or
 `jurisdiction_id` on the records that point at one (an Organization's
 `jurisdiction_id`, a Post's `division_id`, an Election's `division_id`).
+Every other record whose `id` is derived has an OCD ID of its own,
+`ocd-<type>/<id>` (an Organization is `ocd-organization/<id>`, a Post
+`ocd-post/<id>`), and records link to each other by it. See
+[Record OCD IDs](ocd_ids.md#record-ocd-ids) for the rules.
 
 **OCD IDs are optional, but strongly recommended.** Many applications do not
 use them, and can still map the rest of their data. A Division or Jurisdiction
@@ -114,10 +118,11 @@ building the record again next year gives the same `id` it has today.
   the `id`, so the record keeps its `id` as they change. Compare this year's
   version of a record with last year's by `id` to see what changed, and
   references to it from other records keep working.
-- **Links that hold.** Records point at each other by `id` (a Post's
-  `organization_id`, a Membership's `person_id`), and child ids are built from
-  their parent's, so a whole tree of records can be rebuilt with every link
-  intact.
+- **Links that hold.** Records point at each other by OCD ID (a Post's
+  `organization_id` is its Organization's `ocd-organization/<id>`, a
+  Membership's `person_id` its Person's `ocd-person/<id>`), and child ids are
+  built from their parent's, so a whole tree of records can be rebuilt with
+  every link intact.
 
 #### What each id is built from
 
@@ -153,6 +158,9 @@ first, so values written differently give the same `id`:
 | Relationship | the holder's `id`, `relationship_type`, the target, and `valid_from` when it is set |
 
 Stable `id`s are automatically generated when you leave out the `id` field.
+A record whose `id` is the derived one also gets its `ocdid`,
+`ocd-<type>/<id>` (see [Record OCD IDs](ocd_ids.md#record-ocd-ids)); an
+`ocdid` you give must match the `id`.
 
 An Event, Motion, VoteEvent, Vote, or Speech whose key fields are missing
 gets a random `id` instead: an Event with neither `start_date` nor `name`, a
@@ -160,14 +168,16 @@ Motion with neither `identifier` nor `date`, a VoteEvent with neither
 `identifier` nor `start_date`, a Vote with no `voter_id`, and a Speech with
 neither a `position` nor both a `date` and a `title`. A random `id` cannot be
 recomputed: loading the same record twice gives two `id`s, and two sources
-that describe it get different ones. An application that needs stable `id`s
-for these records subclasses them and requires the key fields.
+that describe it get different ones, so a record with a random `id` has no
+`ocdid`. An application that needs stable `id`s for these records subclasses
+them and requires the key fields.
 Some are generated only once the record's parent is known:
 
 - An Organization's, once it has a `jurisdiction_id`. Without one, it has
-  no `id`.
-- A Post's or LegislativeSession's, by the Organization that holds it, once
-  that Organization has an `id`.
+  no `id` and no `ocdid` unless you give them, as for a political party.
+- A Post's, once it has an `organization_id`.
+- A LegislativeSession's, by the Organization that holds it, once that
+  Organization has an `id`.
 
 ```python
 from civic_schemas.jurisdiction import Jurisdiction
@@ -197,8 +207,8 @@ and kept, so a corrected title or text does not change it.
 
 An application that would rather keep the record and flag it overrides the
 hook the check calls: `on_id_mismatch(expected)` for the record's own `id`,
-and `on_nested_id_mismatch(item, path, expected)` for a Post, session, or
-relationship inside it (`path` is, for example, `posts.0`). Mutate the record
+and `on_nested_id_mismatch(item, path, expected)` for a session or
+relationship inside it (`path` is, for example, `legislative_sessions.0`). Mutate the record
 in the hook, for example by appending a review:
 
 ```python
@@ -225,19 +235,22 @@ class MyOrganization(Organization):
 
 #### Records placed in other records are copied
 
-An Organization keeps copies of its Posts and sessions. The copies get the
+An Organization keeps copies of its sessions. The copies get the
 Organization's link and their ids; the objects you passed in are not
 changed, so one object can be placed in two Organizations. Read the linked
-copies from the Organization, as in `council.posts[0].id`.
+copies from the Organization, as in `council.legislative_sessions[0].id`.
 
 An Organization is a record of its own, not part of its Jurisdiction: it
-names the Jurisdiction in `jurisdiction_id`, by its OCD ID or its `id`.
+names the Jurisdiction in `jurisdiction_id`, by its OCD ID or its `id`. A
+Post is likewise a record of its own that names its Organization in
+`organization_id`, by the Organization's OCD ID or its `id`.
 
 #### When an id is not stable
 
 - **A key field changes.** Renaming an Organization or relabeling a Post
-  gives it a new `id`, as does a new OCD ID for a Division. To connect the new
-  record to the old one, keep the old `id` in the new record's `identifiers`.
+  makes a new record, with a new `id` and `ocdid`, as does a new OCD ID for a
+  Division. To connect the new record to the old one, keep the old OCD ID in
+  the new record's `identifiers`.
   A Post's `other_labels` are not part of its key, so record a former label
   there.
 - **No OCD ID.** A Division or Jurisdiction without an `ocdid` has nothing to
@@ -250,8 +263,9 @@ names the Jurisdiction in `jurisdiction_id`, by its OCD ID or its `id`.
   [Open Civic Data IDs](ocd_ids.md).
 - **Random ids.** Motion, VoteEvent, and Speech get a random `id`, as does an
   Event with neither a `start_date` nor a `name`, and a Vote with no
-  `voter_id`. Store the `id` with the record and send it along when you
-  exchange the record; building the record again gives a different one.
+  `voter_id`. These records have no `ocdid`. Store the `id` with the record
+  and send it along when you exchange the record; building the record again
+  gives a different one.
 
 Your own application's ids go in `identifiers`, not in `id`, so the `id`
 stays the same in every application.
@@ -438,9 +452,8 @@ it in one form:
   rules stay closed: a Jurisdiction's classification (a legislature or other
   body is an Organization, and the error says so), a Post's classification,
   relationship roles, and relationship target models.
-- **Partial lists.** An Organization may list some of its seats: its
-  `total_seats` must be at least the seats its posts add up to. A Jurisdiction
-  may list a committee without its parent body. A ballot measure's `options`
+- **Partial lists.** An Organization may give its `total_seats` without any
+  of its Posts. A Jurisdiction may list a committee without its parent body. A ballot measure's `options`
   may be empty while unknown, but not a single choice.
 - **Assignment** is validated: `record.url = "seattle.gov"` stores
   `https://seattle.gov/`, and assigning an invalid value, or changing a key
@@ -696,8 +709,8 @@ Whatever your data looks like, the conventions are the same:
   authority, so `to_app` (and other applications) can find it again.
 - Put facts with no field in `metadata` where the model has it; anything else
   is kept as an extra field.
-- Build nested models with their own subclasses: an Organization's
-  `from_app` builds its posts with your Post subclass's `from_app`.
+- Build nested models with their own subclasses, and build a record that
+  names another (a Post naming its Organization) after the record it names.
 
 ### Example 1: Popolo data
 
@@ -706,13 +719,13 @@ JSON maps it like this, following
 [schema_alignment/popolo_alignment.md](schema_alignment/popolo_alignment.md).
 Popolo's `founding_date` / `dissolution_date` and `start_date` / `end_date`
 become `valid_from` / `valid_to`; a Post with an `area_id` is a district seat.
-Popolo keeps posts beside their organization, so the organization's
-`from_app` takes them as a second argument. Popolo has no jurisdiction, so
-`from_app` also takes the government's OCD ID: an Organization's `id` is built
-from its Jurisdiction and name, and without one the Organization has no `id`.
+Popolo keeps posts beside their organization, as the package does, so a
+post's `from_app` takes the Organization it belongs to. Popolo has no
+jurisdiction, so the organization's `from_app` takes the government's OCD ID:
+an Organization's `id` is built from its Jurisdiction and name, and without
+one the Organization has no `id`.
 
 ```python
-from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -724,9 +737,12 @@ APP = "my_popolo"
 
 class PopoloPost(Post):
     @classmethod
-    def from_app(cls, data: dict[str, Any]) -> "PopoloPost":
+    def from_app(
+        cls, data: dict[str, Any], organization: Organization | None = None
+    ) -> "PopoloPost":
         area_id = data.get("area_id")
         return cls(
+            organization_id=(organization.ocdid or organization.id) if organization else None,
             label=data["label"],
             role=data.get("role"),
             classification="district" if area_id else "at_large",
@@ -752,10 +768,7 @@ class PopoloPost(Post):
 class PopoloOrganization(Organization):
     @classmethod
     def from_app(
-        cls,
-        data: dict[str, Any],
-        posts: Iterable[dict[str, Any]] = (),
-        jurisdiction_id: str | None = None,
+        cls, data: dict[str, Any], jurisdiction_id: str | None = None
     ) -> "PopoloOrganization":
         return cls(
             jurisdiction_id=jurisdiction_id,
@@ -764,17 +777,15 @@ class PopoloOrganization(Organization):
             other_names=[other["name"] for other in data.get("other_names", [])],
             valid_from=data.get("founding_date"),
             valid_to=data.get("dissolution_date"),
-            posts=[PopoloPost.from_app(post) for post in posts],
             identifiers=[
                 {"authority": APP, "id_type": "organization", "value": data["id"]}
             ],
             created_at=datetime.now(UTC),
         )
 
-    def to_app(self) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-        popolo_id = self.identifiers.get("organization", authority=APP).value
+    def to_app(self) -> dict[str, Any]:
         popolo = {
-            "id": popolo_id,
+            "id": self.identifiers.get("organization", authority=APP).value,
             "name": self.name,
             # An open list: an Enum member, or a value the package does not list.
             "classification": getattr(self.classification, "value", self.classification),
@@ -782,9 +793,7 @@ class PopoloOrganization(Organization):
             "founding_date": self.valid_from.date().isoformat() if self.valid_from else None,
             "dissolution_date": self.valid_to.date().isoformat() if self.valid_to else None,
         }
-        organization = {key: value for key, value in popolo.items() if value is not None}
-        posts = [post.to_app(organization_id=popolo_id) for post in self.posts or []]
-        return organization, posts
+        return {key: value for key, value in popolo.items() if value is not None}
 ```
 
 ```python
@@ -797,27 +806,32 @@ council = PopoloOrganization.from_app(
         "classification": "legislature",
         "other_names": [{"name": "City Council"}],
     },
-    posts=[
-        {
-            "id": "seattle-council-district-1",
-            "label": "District 1",
-            "role": "Councilmember",
-            "area_id": "ocd-division/country:us/state:wa/place:seattle/council_district:1",
-        },
-    ],
     jurisdiction_id=SEATTLE,
 )
+district = PopoloPost.from_app(
+    {
+        "id": "seattle-council-district-1",
+        "label": "District 1",
+        "role": "Councilmember",
+        "area_id": "ocd-division/country:us/state:wa/place:seattle/council_district:1",
+    },
+    council,
+)
 council.id  # built from the jurisdiction and the name
-council.posts[0].organization_id == council.id  # True: the Organization links each post to itself
-organization, posts = council.to_app()  # back to Popolo JSON; each post names its organization_id
+council.ocdid  # "ocd-organization/" followed by council.id
+district.organization_id == council.ocdid  # True: the post names its organization
+# Popolo's own "ocd-organization/2f0c…" id is in council.identifiers, not in ocdid.
+organization = council.to_app()  # back to Popolo JSON
+post = district.to_app(organization_id=organization["id"])
 ```
 
-A Post gets its `id` and `organization_id` once its Organization has an `id`:
-here from the `jurisdiction_id` passed to `from_app`. An Organization with no
-`jurisdiction_id` has no `id`, and neither do its Posts.
+A Post gets its `id` once it names an Organization that has an `id`: here
+from the `jurisdiction_id` passed to the organization's `from_app`. An
+Organization with no `jurisdiction_id` has no `id`, and a Post naming none
+has no `id` either.
 
-An override may take extra arguments, like the posts above or a Post's
-`organization_id`, as long as the first argument is your data.
+An override may take extra arguments, like the Organization above, as long
+as the first argument is your data.
 
 ### Example 2: My Civic Data App, with methods named for your app
 
@@ -974,10 +988,11 @@ A relationship can target any `civic_schemas` record, named by two fields:
   `"Organization"`, `"Person"`, `"Division"`, `"Event"`, `"Motion"`, and so
   on. You can also pass the class itself, `target_model=Jurisdiction`, or
   your own subclass of it; the package model's name is stored.
-- **`target_id`**: the target's `id`. A Division's or Jurisdiction's `id` is
-  derived from its OCD ID, so `civic_schemas.ids.generate_id(ocdid)` gives
-  it without loading the record (see
-  [Stable ids](#stable-ids-the-same-record-gets-the-same-id)).
+- **`target_id`**: the target's OCD ID, such as
+  `ocd-jurisdiction/country:us/state:ca/county:marin/government` or
+  `ocd-organization/<id>`, or its `id` when it has none. An OCD ID must be
+  of the type `target_model` names (see
+  [Record OCD IDs](ocd_ids.md#record-ocd-ids)).
 
 Marin City, California shows why. Marin City is a census-designated place in
 Marin County: an unincorporated community with no city government.
@@ -998,7 +1013,6 @@ Marin County: an unincorporated community with no city government.
   Relationship on the district's record:
 
 ```python
-from civic_schemas.ids import generate_id
 from civic_schemas.jurisdiction import Jurisdiction
 
 csd = Jurisdiction.model_validate(
@@ -1016,7 +1030,7 @@ csd = Jurisdiction.model_validate(
             {
                 "relationship_type": "boundary_authority",
                 "target_model": "Jurisdiction",
-                "target_id": generate_id(
+                "target_id": (
                     "ocd-jurisdiction/country:us/state:ca/county:marin/boundary_authority"
                 ),
                 "description": "Marin LAFCo approves the district's boundaries and services.",
@@ -1043,7 +1057,7 @@ recorded on Marin City's Division, as a `within` edge to the county's Division
   two cover the same area, so no spatial edge is needed:
 
 ```python
-marin_county = generate_id("ocd-jurisdiction/country:us/state:ca/county:marin/government")
+marin_county = "ocd-jurisdiction/country:us/state:ca/county:marin/government"
 
 lafco = Jurisdiction.model_validate(
     {
@@ -1118,7 +1132,6 @@ is `overlaps`:
 
 ```python
 from civic_schemas.division import Division
-from civic_schemas.ids import generate_id
 
 atlanta = Division.model_validate(
     {
@@ -1131,13 +1144,13 @@ atlanta = Division.model_validate(
             {
                 "relationship_type": "overlaps",
                 "target_model": "Division",
-                "target_id": generate_id("ocd-division/country:us/state:ga/county:fulton"),
+                "target_id": "ocd-division/country:us/state:ga/county:fulton",
                 "description": "Most of the city lies in Fulton County.",
             },
             {
                 "relationship_type": "overlaps",
                 "target_model": "Division",
-                "target_id": generate_id("ocd-division/country:us/state:ga/county:dekalb"),
+                "target_id": "ocd-division/country:us/state:ga/county:dekalb",
                 "description": "The eastern part of the city lies in DeKalb County.",
             },
         ],
@@ -1161,7 +1174,7 @@ marin_city = Division.model_validate(
             {
                 "relationship_type": "within",
                 "target_model": "Division",
-                "target_id": generate_id("ocd-division/country:us/state:ca/county:marin"),
+                "target_id": "ocd-division/country:us/state:ca/county:marin",
             },
         ],
     }
@@ -1293,11 +1306,10 @@ uses.
 ```python
 from pydantic import ConfigDict, Field, model_validator
 
-from civic_schemas.organization import Organization
-from civic_schemas.post import Post
+from civic_schemas.organization import LegislativeSession, Organization
 
 
-class StrictPost(Post):
+class StrictLegislativeSession(LegislativeSession):
     model_config = ConfigDict(extra="forbid")
 
 
@@ -1305,7 +1317,7 @@ class StrictOrganization(Organization):
     model_config = ConfigDict(extra="forbid")
 
     description: str = Field(description="How the body's seats are made up.")
-    posts: list[StrictPost] = Field(default_factory=list)
+    legislative_sessions: list[StrictLegislativeSession] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def check_sourcing(self) -> "StrictOrganization":
@@ -1322,9 +1334,10 @@ class StrictOrganization(Organization):
   listed before the published model is overridden by the published model's
   "allow".
 - **Strictness does not reach nested models on its own.** `StrictOrganization`
-  rejects unknown keys at its top level only. To reject them inside its seats,
-  subclass `Post` as well and re-declare the field that holds it
-  (`posts: list[StrictPost]`). Repeat for each nested model you want checked:
+  rejects unknown keys at its top level only. To reject them inside its
+  sessions, subclass `LegislativeSession` as well and re-declare the field
+  that holds it (`legislative_sessions: list[StrictLegislativeSession]`).
+  Repeat for each nested model you want checked:
   `Review`, `ContactDetail`, `Relationship`, and so on. Leave `Metadata`
   open. Two containers need one more step:
   - `Identifiers`: re-declare `root: list[MyIdentifier]` in a subclass.

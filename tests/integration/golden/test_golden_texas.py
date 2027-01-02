@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import pytest
 
+from src.models.organization import Organization
+from src.models.post import Post
 from src.render_yaml import render_yaml
 from tests.integration.golden.harness import (
     RECORD_KINDS,
@@ -18,9 +20,12 @@ STATE_CENSUS_ID = "227541"
 
 
 def _label(record) -> str:
-    """A Division's or Jurisdiction's OCD ID, or an Organization's name."""
-    ocdid = getattr(record, "ocdid", None)
-    return str(ocdid) if ocdid is not None else record.name
+    """A Division's or Jurisdiction's OCD ID, an Organization's name, or a Post's label."""
+    if isinstance(record, Organization):
+        return record.name
+    if isinstance(record, Post):
+        return f"Post {record.label}"
+    return str(record.ocdid)
 
 TRAVIS_COUNTY_CENSUS_ID = "191593"
 AUSTIN_ISD_CENSUS_ID = "213227"
@@ -45,6 +50,8 @@ def test_texas_path_builds_the_state_county_and_school_district(rendered) -> Non
         "Texas Legislature",
         "Senate",
         "House",
+        "Post 14",
+        "Post 49",
         "ocd-division/country:us/state:tx/sldu:14",
         "ocd-division/country:us/state:tx/sldl:49",
     ]
@@ -55,8 +62,14 @@ def test_texas_path_builds_the_state_county_and_school_district(rendered) -> Non
             "/school_system"
         ),
         "Austin Independent School District Board of Trustees",
+        "Post At-Large Position 8",
+        "Post At-Large Position 9",
+        *(f"Post District {n}" for n in range(1, 8)),
     ]
-    assert len(written) == 13
+    assert [
+        _label(record) for record in models[TRAVIS_COUNTY_CENSUS_ID] if isinstance(record, Post)
+    ] == ["Post County Judge", *(f"Post Precinct {n}" for n in range(1, 5))]
+    assert len(written) == 29
     assert quarantines == []
 
 

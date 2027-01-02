@@ -10,9 +10,9 @@ from civic_schemas.election import ContestResult, Election
 from civic_schemas.ids import generate_id
 from civic_schemas.jurisdiction import Jurisdiction
 from civic_schemas.membership import Membership
-from civic_schemas.organization import Organization
+from civic_schemas.organization import LegislativeSession, Organization
 from civic_schemas.person import Person
-from civic_schemas.post import Post
+from civic_schemas.post import Post, post_id
 from civic_schemas.proceedings import Event
 from civic_schemas.shared.relationship import Relationship
 
@@ -104,12 +104,8 @@ def test_a_result_id_does_not_change_with_its_status_or_report_time():
 def test_post_labels_and_election_names_are_normalized():
     council = Organization(name="City Council", jurisdiction_id=SEATTLE)
     assert (
-        Organization(
-            name="City Council", jurisdiction_id=SEATTLE, posts=[{"label": "District 1"}]
-        ).posts[0].id
-        == Organization(
-            name="City Council", jurisdiction_id=SEATTLE, posts=[{"label": " district  1 "}]
-        ).posts[0].id
+        Post(organization_id=council.id, label="District 1").id
+        == Post(organization_id=council.id, label=" district  1 ").id
     )
     assert council.id is not None
     assert (
@@ -125,34 +121,29 @@ def test_a_membership_id_uses_the_normalized_start_date():
     ).id
 
 
-def test_an_organization_fills_in_its_own_posts_and_sessions():
+def test_an_organization_fills_in_its_own_sessions():
     council = Organization(
         name="City Council",
         jurisdiction_id=SEATTLE,
-        posts=[{"label": "District 1", "classification": "district"}],
         legislative_sessions=[{"identifier": "2025"}],
     )
-    assert council.posts[0].organization_id == council.id
-    assert council.posts[0].id is not None
-    assert council.legislative_sessions[0].organization_id == council.id
+    assert council.legislative_sessions[0].organization_id == council.ocdid
 
 
-def test_an_organization_rejects_duplicate_post_labels_on_its_own():
-    with pytest.raises(ValueError, match="more than one post labelled"):
-        Organization(
-            name="City Council",
-            jurisdiction_id=SEATTLE,
-            posts=[{"label": "District 1"}, {"label": "district 1"}],
-        )
+def test_a_post_derives_its_id_from_its_organization():
+    council = Organization(name="City Council", jurisdiction_id=SEATTLE)
+    seat = Post(organization_id=council.id, label="District 1", classification="district")
+    assert seat.id == post_id(council.id, "District 1")
 
 
 def test_building_a_parent_does_not_change_the_objects_passed_in():
-    seat = Post(label="District 1")
-    council = Organization(name="City Council", jurisdiction_id=SEATTLE, posts=[seat])
-    assert seat.id is None
-    assert seat.organization_id is None
-    assert council.posts[0].id is not None
-    assert council.posts[0].organization_id == council.id
+    session = LegislativeSession(identifier="2025")
+    council = Organization(
+        name="City Council", jurisdiction_id=SEATTLE, legislative_sessions=[session]
+    )
+    assert session.id is None
+    assert session.organization_id is None
+    assert council.legislative_sessions[0].id is not None
 
 
 def test_one_relationship_object_can_be_shared_by_two_holders():
@@ -181,13 +172,15 @@ def test_the_same_organization_name_in_two_jurisdictions_has_two_ids():
 
 
 def test_a_subclass_kept_when_placed_in_a_parent():
-    class MyPost(Post):
+    class MySession(LegislativeSession):
         pass
 
     council = Organization(
-        name="City Council", jurisdiction_id=SEATTLE, posts=[MyPost(label="District 1")]
+        name="City Council",
+        jurisdiction_id=SEATTLE,
+        legislative_sessions=[MySession(identifier="2025")],
     )
-    assert type(council.posts[0]) is MyPost
+    assert type(council.legislative_sessions[0]) is MySession
 
 
 def test_division_and_jurisdiction_ids_are_the_hash_of_the_ocd_id():
@@ -205,14 +198,13 @@ def _vectors():
     council = Organization(
         name="City Council",
         jurisdiction_id=SEATTLE,
-        posts=[{"label": "District 1"}],
         legislative_sessions=[{"identifier": "2025"}],
     )
     return {
         "division": Division(ocdid=SEATTLE_DIVISION, display_name="Seattle").id,
         "jurisdiction": Jurisdiction(ocdid=SEATTLE, name="Seattle").id,
         "organization": council.id,
-        "post": council.posts[0].id,
+        "post": Post(organization_id=council.id, label="District 1").id,
         "session": council.legislative_sessions[0].id,
         "person": Person(legal_name="Jane Marie Doe", id_state="wa", name="Jane").id,
         "election": Election(

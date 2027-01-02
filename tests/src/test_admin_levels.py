@@ -1,6 +1,4 @@
-"""Tests for administrative level classification and output-path resolution."""
-
-from pathlib import Path
+"""Tests for administrative level classification."""
 
 import pytest
 
@@ -15,7 +13,6 @@ from src.admin_levels import (
     jurisdiction_division_ocdid,
     jurisdiction_governs_division,
     post_levels,
-    resolve_output_dir,
     segment_level,
 )
 
@@ -35,12 +32,14 @@ def _seat(
         name="Government",
         administrative_levels=levels,
     )
-    organization = Organization(
-        jurisdiction_id=jurisdiction_ocdid,
-        name=body,
-        posts=[Post(label=label, division_id=division_id, selection=selection)],
+    organization = Organization(jurisdiction_id=jurisdiction_ocdid, name=body)
+    post = Post(
+        organization_id=organization.id,
+        label=label,
+        division_id=division_id,
+        selection=selection,
     )
-    return organization.posts[0], organization, jurisdiction
+    return post, organization, jurisdiction
 
 
 US = "ocd-jurisdiction/country:us/government"
@@ -235,136 +234,28 @@ def test_jurisdiction_ids_ignore_the_classification_segment():
     )
 
 
-# --- Directory resolution ---
-
-
-@pytest.mark.parametrize(
-    ("ocdid", "kind", "expected"),
-    [
-        ("ocd-division/country:us", "divisions", "divisions/us"),
-        ("ocd-division/country:us/state:wa", "divisions", "divisions/wa"),
-        ("ocd-division/country:us/district:dc", "divisions", "divisions/dc"),
-        (
-            "ocd-division/country:us/state:oh/board_of_education:1",
-            "divisions",
-            "divisions/oh",
-        ),
-        (
-            "ocd-division/country:us/state:tx/county:harris",
-            "divisions",
-            "divisions/tx/regional",
-        ),
-        (
-            "ocd-division/country:us/state:tx/county:harris/council_district:3",
-            "divisions",
-            "divisions/tx/regional",
-        ),
-        (
-            "ocd-division/country:us/state:tx/place:austin",
-            "divisions",
-            "divisions/tx/local",
-        ),
-        (
-            "ocd-division/country:us/state:tx/place:austin/council_district:8",
-            "divisions",
-            "divisions/tx/local",
-        ),
-        (
-            "ocd-division/country:us/district:dc/anc:1a/council_district:1",
-            "divisions",
-            "divisions/dc/local",
-        ),
-        (
-            "ocd-jurisdiction/country:us/state:wa/place:seattle/government",
-            "jurisdictions",
-            "jurisdictions/wa/local",
-        ),
-        (
-            "ocd-jurisdiction/country:us/state:tx/county:harris/government",
-            "jurisdictions",
-            "jurisdictions/tx/regional",
-        ),
-        (
-            "ocd-jurisdiction/country:us/state:wa/government",
-            "jurisdictions",
-            "jurisdictions/wa",
-        ),
-        ("ocd-jurisdiction/country:us/government", "jurisdictions", "jurisdictions/us"),
-    ],
-)
-def test_resolve_output_dir(ocdid, kind, expected):
-    assert resolve_output_dir(ocdid, kind) == Path(expected)
-
-
-def test_resolve_output_dir_is_relative_to_the_given_root():
-    """Callers write under a configured root, not the process CWD."""
-    assert resolve_output_dir(
-        "ocd-division/country:us/state:wa/place:seattle",
-        "divisions",
-        root=Path("/tmp/out"),
-    ) == Path("/tmp/out/divisions/wa/local")
-
-
-def test_a_division_and_its_jurisdiction_resolve_to_matching_trees():
-    """The two writers must not disagree, or one record lands in two paths."""
-    division = "ocd-division/country:us/state:tx/county:harris/council_district:3"
-    jurisdiction = "ocd-jurisdiction/country:us/state:tx/county:harris/government"
-
-    assert resolve_output_dir(division, "divisions") == Path("divisions/tx/regional")
-    assert resolve_output_dir(jurisdiction, "jurisdictions") == Path(
-        "jurisdictions/tx/regional"
-    )
-
-
-def test_unknown_kind_is_rejected():
-    with pytest.raises(ValueError, match="kind"):
-        resolve_output_dir("ocd-division/country:us/state:wa", "organizations")
-
-
-def test_regional_authorities_file_with_counties():
-    """A regional authority shares the county tier's directory.
-
-    Regional bodies are often county-level or span several counties, so
-    separating them from the counties they overlap would not help anyone.
-    """
-    county = "ocd-division/country:us/state:tx/county:harris"
-    regional = "ocd-division/country:us/state:tx/regional:houston_metro"
-
-    assert governing_level(regional) == AdministrativeLevel.REGIONAL
-    assert resolve_output_dir(regional, "divisions") == resolve_output_dir(
-        county, "divisions"
-    )
-    assert resolve_output_dir(regional, "divisions") == Path("divisions/tx/regional")
+# --- County-equivalents and regional authorities ---
 
 
 @pytest.mark.parametrize(
     ("ocdid", "expected"),
     [
-        # Parishes, boroughs and census areas are county-equivalents.
+        ("ocd-division/country:us/state:tx/regional:houston_metro", AdministrativeLevel.REGIONAL),
+        # Parishes and boroughs are county-equivalents.
         (
             "ocd-division/country:us/state:la/parish:orleans/council_district:a",
-            "divisions/la/regional",
+            AdministrativeLevel.ADMINISTRATIVE_AREA_2,
         ),
-        ("ocd-division/country:us/state:ak/borough:juneau", "divisions/ak/regional"),
-        # A district under a transit authority is not DC.
-        ("ocd-division/country:us/state:ca/transit:bart/district:1", "divisions/ca"),
-        # A precinct files with the unit that governs it.
+        ("ocd-division/country:us/state:ak/borough:juneau", AdministrativeLevel.ADMINISTRATIVE_AREA_2),
+        # A precinct takes the level of the unit that governs it.
         (
             "ocd-division/country:us/state:tx/county:harris/precinct:101",
-            "divisions/tx/regional",
+            AdministrativeLevel.ADMINISTRATIVE_AREA_2,
         ),
     ],
 )
-def test_resolve_output_dir_for_county_equivalents_and_contextual_districts(
-    ocdid, expected
-):
-    assert resolve_output_dir(ocdid, "divisions") == Path(expected)
-
-
-def test_dc_still_files_under_its_own_area():
-    assert resolve_output_dir(
-        "ocd-division/country:us/district:dc/anc:1a", "divisions"
-    ) == Path("divisions/dc/local")
+def test_county_equivalents_and_regional_authorities(ocdid, expected):
+    assert governing_level(ocdid) == expected
 
 
 # --- The division a government belongs to ---

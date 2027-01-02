@@ -26,7 +26,13 @@ Open States' bills, votes, and events use the Open Civic Data types; see
   (`ocd-person/<uuid>`, `ocd-organization/<uuid>`). IDs here are
   deterministic UUID5 values; see
   [Stable ids](../how_to_use_this_package.md#stable-ids-the-same-record-gets-the-same-id). Jurisdiction and
-  Division OCD IDs are the same in both.
+  Division OCD IDs are the same in both. A record's `ocdid` here has the
+  same `ocd-<type>/<uuid>` form (`ocd-organization/<uuid>`,
+  `ocd-person/<uuid>`), but its UUID is the deterministic `id`, so it
+  differs from Open States' id. Keep the Open States id in `identifiers` with
+  authority `openstates` and its type (`organization`, `person`), and link
+  records here by their own `ocdid`; see
+  [Record OCD IDs](../ocd_ids.md#record-ocd-ids).
 - **Dates differ.** Open States dates are partial-date strings (`2021`,
   `2021-01`, `2021-01-04`). Here they are `valid_from` / `valid_to`
   datetimes.

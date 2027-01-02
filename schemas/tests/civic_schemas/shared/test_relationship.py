@@ -195,13 +195,47 @@ def test_target_model_rejects_an_unknown_name() -> None:
         Relationship(relationship_type="funder", target_model="Bill", target_id=uuid4())
 
 
-def test_target_id_must_be_a_uuid() -> None:
+def test_target_id_may_be_the_targets_ocdid() -> None:
+    dc = "ocd-jurisdiction/country:us/district:dc/government"
+    relationship = Relationship(
+        relationship_type="funder", target_model="Jurisdiction", target_id=dc
+    )
+    assert relationship.target_id == dc
+    council = f"ocd-organization/{uuid4()}"
+    assert (
+        Relationship(
+            relationship_type="funder", target_model="Organization", target_id=council
+        ).target_id
+        == council
+    )
+
+
+def test_target_id_ocdid_must_match_the_target_model() -> None:
+    with pytest.raises(ValidationError, match="target_id"):
+        Relationship(
+            relationship_type="funder",
+            target_model="Organization",
+            target_id="ocd-jurisdiction/country:us/district:dc/government",
+        )
     with pytest.raises(ValidationError, match="target_id"):
         Relationship(
             relationship_type="funder",
             target_model="Jurisdiction",
-            target_id="ocd-jurisdiction/country:us/district:dc/government",
+            target_id=f"ocd-post/{uuid4()}",
         )
+
+
+def test_target_id_is_an_ocdid_or_a_uuid() -> None:
+    with pytest.raises(ValidationError, match="target_id"):
+        Relationship(relationship_type="funder", target_model="Organization", target_id="council")
+
+
+def test_a_target_by_ocdid_or_id_gives_the_same_relationship_id() -> None:
+    dc = "ocd-jurisdiction/country:us/district:dc/government"
+    holder = uuid4()
+    assert relationship_id(holder, "funder", dc) == relationship_id(
+        holder, "funder", generate_id(dc)
+    )
 
 
 @pytest.mark.parametrize("missing", ["target_model", "target_id"])
