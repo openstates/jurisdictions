@@ -71,8 +71,8 @@ These are already granted to GitHub Actions workflows by default, but are explic
 
 **Changes**:
 ```
-divisions/wa/local/seattle_12345_uuid.yaml  ← SAFE ✅
-divisions/wa/local/tacoma_67890_uuid.yaml   ← SAFE ✅
+divisions/wa/place/seattle_uuid.yaml  ← SAFE ✅
+divisions/wa/place/tacoma_uuid.yaml   ← SAFE ✅
 ```
 
 **Workflow outcome**:
@@ -89,7 +89,7 @@ divisions/wa/local/tacoma_67890_uuid.yaml   ← SAFE ✅
 **Changes**:
 ```
 src/utils/place_name.py                     ← NOT SAFE ❌
-divisions/tx/local/austin_99999_uuid.yaml   ← SAFE ✅
+divisions/tx/place/austin_uuid.yaml   ← SAFE ✅
 ```
 
 **Workflow outcome**:

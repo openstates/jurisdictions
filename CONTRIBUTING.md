@@ -2,9 +2,9 @@
 
 Thanks for contributing.
 
-This repository stores and generates **[Division and Jurisdiction](MODELS.md)** YAML data for US local governments.
+This repository stores and generates **[Division and Jurisdiction](SCHEMAS.md)** YAML data for US local governments.
 
-**Don't know the difference between Divisions and Jurisdictions?** Start with [FAQ.md](FAQ.md#what-is-the-difference-between-a-jurisdiction-and-a-division) for conceptual explanation, then [MODELS.md](MODELS.md#quick-reference) for technical details.
+**Don't know the difference between Divisions and Jurisdictions?** Start with [FAQ.md](FAQ.md#what-is-the-difference-between-a-jurisdiction-and-a-division) for conceptual explanation, then [SCHEMAS.md](SCHEMAS.md#quick-reference) for technical details.
 
 ## Why Your Contribution Matters
 
@@ -32,9 +32,9 @@ If you know that a division or jurisdiction file contains incorrect or outdated 
 5. Follow the [Pull Request Guidelines](#pull-request-guidelines)
 6. Click "Create pull request"
 
-**Need to understand the file structure?** See [MODELS.md](MODELS.md) for field definitions and examples.
+**Need to understand the file structure?** See [SCHEMAS.md](SCHEMAS.md) for field definitions and examples.
 
-**Keep the keys in order.** YAML files list their keys in the order the model declares them, not alphabetically. If you add a field by hand, put it where the model puts it — see [YAML Field Order](MODELS.md#yaml-field-order).
+**Keep the keys in order.** YAML files list their keys in the order the model declares them, not alphabetically. If you add a field by hand, put it where the model puts it — see [YAML Field Order](SCHEMAS.md#yaml-field-order).
 
 **Don't edit `divisions/examples/` or `jurisdictions/examples/`.** Those are generated copies of `tests/sample_output/` and are re-synced automatically, so hand edits are overwritten. Change the fixtures under `tests/fixtures/` instead.
 
@@ -49,7 +49,7 @@ Browse the [issues tracker](https://github.com/openstates/jurisdictions/issues) 
 1. Check for an existing issue related to your change.
 2. If no issue exists, open one describing the problem and proposed approach.
 3. Create a feature branch for your work.
-4. **Understand the basics:** Start with [FAQ.md](FAQ.md) for conceptual questions about divisions and jurisdictions, then [MODELS.md](MODELS.md) for technical details.
+4. **Understand the basics:** Start with [FAQ.md](FAQ.md) for conceptual questions about divisions and jurisdictions, then [SCHEMAS.md](SCHEMAS.md) for technical details.
 
 ## Local Setup
 See `README.md` for full setup instructions. Quick commands:
@@ -63,8 +63,10 @@ uv sync --all-extras
 ## Making Changes
 1. Keep changes focused and small.
 2. Add or update tests for code changes.
-3. Keep model contract changes in `src/models/` explicit and discussed with maintainers.
-4. Use `src` package-root imports (for example `from src.models.division import Division`).
+3. Keep model contract changes explicit and discussed with maintainers. Models live in two places:
+   - `schemas/src/civic_schemas/`: the published `civic_schemas` package. Model shape, field descriptions, and rules that hold for any user of the data go here, with tests in `schemas/tests/` mirroring the module paths. The package depends only on pydantic and never imports from `src`.
+   - `src/models/`: strict subclasses the pipeline writes with. Rules only the pipeline needs (unknown keys rejected, extra required fields, sourcing and citation checks, YAML load and dump) go here, with tests in `tests/src/models/`.
+4. Use `src` package-root imports (for example `from src.models.division import Division`). Import models that `src/models/` does not subclass from `civic_schemas` (for example `from civic_schemas.person import Person`).
 5. When modifying Division or Jurisdiction fields, ensure backward compatibility and update affected tests.
 6. For OCD ID changes, test against the full validation pipeline.
 
@@ -97,7 +99,7 @@ For the full checklist, see `ai_tools/system/pre-commit-checks.instruction.md`.
 ## Documentation Expectations
 When behavior or workflows change:
 1. Update `README.md` if setup/run guidance changed.
-2. Update `MODELS.md` if Division, Jurisdiction, or OCD ID structure changed.
+2. Update `SCHEMAS.md` if Division, Jurisdiction, or OCD ID structure changed.
 3. Update `FAQ.md` if conceptual definitions or understanding changed.
 4. Update this file (`CONTRIBUTING.md`) if contributor process changed.
 5. Update `AGENTS.md` and `ai_tools/` assets if agent workflow changed.
@@ -109,7 +111,7 @@ Include the following in your PR:
 2. Summary of what changed and why.
 3. Tests and validation commands run.
 4. Notes on data/output impact (for example `divisions/`, `jurisdictions/`).
-5. For model changes: Clear explanation of how the structure changed and backward compatibility considerations (see [MODELS.md](MODELS.md) for current structure).
+5. For model changes: Clear explanation of how the structure changed and backward compatibility considerations (see [SCHEMAS.md](SCHEMAS.md) for current structure).
 
 ## YAML-Only Changes & Auto-Merge
 
@@ -134,8 +136,8 @@ For contributions that change **only YAML files** in safe paths:
 ## Documentation Structure
 - **[README.md](README.md)** - Project overview and quick start
 - **[FAQ.md](FAQ.md)** - Conceptual questions (What's a division? What's a jurisdiction? Why both?)
-- **[MODELS.md](MODELS.md)** - Technical data model definitions with field-level details
-- **[docs/data_model_relationships.md](docs/data_model_relationships.md)** - Visual overview of how models connect
+- **[SCHEMAS.md](SCHEMAS.md)** - Technical data model definitions with field-level details
+- **[schemas/docs/model_relationships.md](schemas/docs/model_relationships.md)** - Visual overview of how models connect
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - This file: how to contribute (code, data, improvements)
 - **`docs/`** - Technical deep dives (OCD ID format, YAML structure, pipeline details)
 

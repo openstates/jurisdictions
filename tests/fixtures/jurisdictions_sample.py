@@ -43,8 +43,29 @@ SAUSALITO_JURISDICTION = _BY_OCDID[
     "ocd-jurisdiction/country:us/state:ca/place:sausalito/government"
 ]
 MARIN_CITY_CSD_JURISDICTION = _BY_OCDID[
-    "ocd-jurisdiction/country:us/state:ca/county:marin/cdp:marin_city"
+    "ocd-jurisdiction/country:us/state:ca/cdp:marin_city"
     "/special_district:marin_city_community_services_district/special_purpose_district"
+]
+TEXAS_JURISDICTION = _BY_OCDID["ocd-jurisdiction/country:us/state:tx/government"]
+TRAVIS_COUNTY_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:tx/county:travis/government"
+]
+AUSTIN_ISD_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:tx/county:travis/school_district:austin_isd/school_system"
+]
+DC_JURISDICTION = _BY_OCDID["ocd-jurisdiction/country:us/district:dc/government"]
+MARIN_COUNTY_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:ca/county:marin/government"
+]
+SAUSALITO_MARIN_CITY_SCHOOL_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:ca/county:marin"
+    "/school_district:sausalito_marin_city/school_system"
+]
+AUSTIN_MN_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:mn/place:austin/government"
+]
+AUSTIN_TOWNSHIP_MN_JURISDICTION = _BY_OCDID[
+    "ocd-jurisdiction/country:us/state:mn/county:mower/place:austin/government"
 ]
 
 jur_list = [
@@ -54,4 +75,12 @@ jur_list = [
     ANC_1A_JURISDICTION,
     SAUSALITO_JURISDICTION,
     MARIN_CITY_CSD_JURISDICTION,
+    TEXAS_JURISDICTION,
+    TRAVIS_COUNTY_JURISDICTION,
+    AUSTIN_ISD_JURISDICTION,
+    DC_JURISDICTION,
+    MARIN_COUNTY_JURISDICTION,
+    SAUSALITO_MARIN_CITY_SCHOOL_JURISDICTION,
+    AUSTIN_MN_JURISDICTION,
+    AUSTIN_TOWNSHIP_MN_JURISDICTION,
 ]

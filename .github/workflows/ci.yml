@@ -17,6 +17,19 @@ jobs:
       - run: uv sync --all-extras
       - run: uv run ruff check .
 
+  # Every record id is unique across the published files; a repeat fails
+  # with each file that carries it.
+  ids:
+    name: unique record ids
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --all-extras
+      - run: uv run python scripts/check_duplicate_ids.py
+
   # Offline unit tests. tests/conftest.py blocks outbound network access for
   # every test not marked 'live', and 'live' tests are skipped here (they run
   # in the scheduled "Live sources" workflow), so this job never depends on

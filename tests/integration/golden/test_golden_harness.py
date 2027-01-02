@@ -1,25 +1,26 @@
 """Tests for the harness helpers themselves.
 
 The pure comparison helpers run with the unit suite. The tests that run the
-generate stage or regenerate fixtures are marked ``integration``.
+canonical path or regenerate fixtures are marked ``integration``.
 """
 
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 import yaml
 
-from src.init_migration.pipeline_models import Status
 from src.normalize_government import GovernmentType
+from src.render_yaml import record_relative_paths
 from src.resolve_government import ResolutionStatus
 from tests.integration.golden.harness import (
     ABSENT,
     FILE_PATH_FIELD,
     GOLDEN_ROOT,
+    RECORD_KINDS,
     compare_records,
     compare_trees,
     diff_structures,
@@ -28,14 +29,18 @@ from tests.integration.golden.harness import (
     load_division_fixtures,
     load_jurisdiction_fixtures,
     load_normalized_government_fixtures,
-    load_roster,
+    load_organization_fixtures,
+    load_post_fixtures,
+    load_record_fixtures,
+    regenerate_from_fixtures,
+    render_canonical_golden_fixtures,
+    render_other_golden_fixtures,
+    render_texas_golden_fixtures,
     resolve_golden_government_fixtures,
     validate_golden_government_fixtures,
-    regenerate_from_fixtures,
-    run_pipeline,
 )
 
-ASOF = datetime(2025, 10, 27, 1, 29, 51, tzinfo=timezone.utc)
+ASOF = datetime(2025, 10, 27, 1, 29, 51, tzinfo=UTC)
 
 
 def _write(path: Path, data: dict) -> Path:
@@ -85,15 +90,15 @@ def test_diff_treats_type_change_as_difference():
 def test_compare_records_ignores_only_named_top_level_keys(tmp_path):
     exp = _write(
         tmp_path / "e.yaml",
-        {"ocdid": "x", "last_updated": "a", "m": {"last_updated": 1}},
+        {"ocdid": "x", "updated_at": "a", "m": {"updated_at": 1}},
     )
     act = _write(
         tmp_path / "a.yaml",
-        {"ocdid": "x", "last_updated": "b", "m": {"last_updated": 2}},
+        {"ocdid": "x", "updated_at": "b", "m": {"updated_at": 2}},
     )
-    diffs = compare_records(exp, act, label="e.yaml", ignore_fields=("last_updated",))
+    diffs = compare_records(exp, act, label="e.yaml", ignore_fields=("updated_at",))
     assert [(d.field_path, d.expected, d.actual) for d in diffs] == [
-        ("m.last_updated", 1, 2)
+        ("m.updated_at", 1, 2)
     ]
 
 
@@ -162,16 +167,41 @@ def test_golden_relative_path_reproduces_checked_in_layout():
 
     sausalito = by_ocdid["ocd-division/country:us/state:ca/place:sausalito"]
     assert golden_relative_path(sausalito) == Path(
-        f"divisions/test/ca/local/sausalito_{sausalito.id}.yaml"
+        f"divisions/test/ca/place/sausalito_{sausalito.id}.yaml"
     )
 
     anc = by_ocdid["ocd-division/country:us/district:dc/anc:1a/council_district:1"]
-    assert golden_relative_path(anc).parts[:4] == ("divisions", "test", "dc", "local")
+    assert golden_relative_path(anc).parent == Path("divisions/test/dc/council_district")
+
+    texas = by_ocdid["ocd-division/country:us/state:tx"]
+    assert golden_relative_path(texas).parent == Path("divisions/test/tx")
 
     austin = by_ocdid["ocd-jurisdiction/country:us/state:tx/place:austin/government"]
     assert golden_relative_path(austin) == Path(
-        f"jurisdictions/test/tx/local/city_of_austin_{austin.id}.yaml"
+        f"jurisdictions/test/tx/municipal/city_of_austin_{austin.id}.yaml"
     )
+
+
+def test_every_golden_record_sits_where_the_renderer_puts_it():
+    records = load_record_fixtures()
+
+    computed = {str(p) for p in record_relative_paths(records, namespace="test")}
+    checked_in = {
+        str(path.relative_to(GOLDEN_ROOT))
+        for kind in RECORD_KINDS
+        for path in (GOLDEN_ROOT / kind).rglob("*.yaml")
+    }
+
+    assert sorted(checked_in - computed) == []
+    assert sorted(computed - checked_in) == []
+
+
+def test_every_post_of_the_golden_output_is_its_own_file():
+    posts = load_post_fixtures()
+    organizations = {o.ocdid for o in load_organization_fixtures()}
+
+    assert posts
+    assert all(p.organization_id in organizations for p in posts)
 
 
 def test_dump_golden_record_refuses_sample_output_root(tmp_path):
@@ -195,11 +225,19 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
     names = sorted(j.name for j in load_jurisdiction_fixtures())
     assert names == [
         "ANC 1A Government",
+        "Austin Independent School District",
         "City of Austin",
-        "Marin City Community Services District Governing Board",
-        "Sausalito City Government",
-        "Seattle City Government",
-        "Tacoma City Government",
+        "City of Austin",
+        "City of Sausalito",
+        "City of Seattle",
+        "City of Tacoma",
+        "District of Columbia",
+        "Marin City Community Services District",
+        "Marin County",
+        "Sausalito Marin City",
+        "State of Texas",
+        "Township of Austin",
+        "Travis County",
     ]
 
 
@@ -207,50 +245,42 @@ def test_jurisdiction_fixtures_recover_every_constructible_object():
 
 
 @pytest.mark.integration
-def test_regenerate_from_fixtures_writes_twelve_files_and_nothing_under_golden(
+def test_regenerate_from_fixtures_writes_every_golden_file_and_nothing_under_golden(
     tmp_path,
 ):
     before = _tree_digest(GOLDEN_ROOT)
+    golden_files = [
+        path
+        for kind in RECORD_KINDS
+        for path in (GOLDEN_ROOT / kind).rglob("*.yaml")
+    ]
 
     written = regenerate_from_fixtures(tmp_path)
 
-    assert len(written) == 12
+    assert golden_files
+    assert len(written) == len(golden_files)
     assert all(tmp_path in p.parents for p in written)
     assert _tree_digest(GOLDEN_ROOT) == before
 
 
 @pytest.mark.integration
-def test_run_pipeline_over_roster_writes_only_under_given_root(tmp_path):
+def test_canonical_path_renders_only_under_the_given_root(tmp_path):
     before = _tree_digest(GOLDEN_ROOT)
 
-    runs = run_pipeline(load_roster(), tmp_path, ASOF)
+    written = render_canonical_golden_fixtures(tmp_path)[3]
+    written += render_texas_golden_fixtures(tmp_path)[2]
+    written += render_other_golden_fixtures(tmp_path)[1]
 
+    assert written, "the canonical path wrote nothing"
+    assert all(tmp_path in path.parents for path in written)
     assert _tree_digest(GOLDEN_ROOT) == before
-    assert list(tmp_path.rglob("*.yaml")), "pipeline wrote nothing"
-    for run in runs:
-        for path in (run.response.division_path, run.response.jurisdiction_path):
-            if path:
-                assert tmp_path in Path(path).parents, path
-
-
-@pytest.mark.integration
-def test_run_pipeline_roster_statuses(tmp_path):
-    runs = {r.ocdid: r for r in run_pipeline(load_roster(), tmp_path, ASOF)}
-
-    quarantined = {
-        "ocd-division/country:us/state:ca/county:marin/cdp:marin_city",
-        "ocd-division/country:us/district:dc/anc:1a/council_district:1",
-    }
-    for ocdid, run in runs.items():
-        if ocdid in quarantined:
-            assert run.response.status.status == Status.PARTIAL, ocdid
-            assert run.quarantine == [
-                {"ocdid": ocdid, "reason": "no_validation_match", "matched_records": []}
-            ]
-        else:
-            assert run.response.status.status == Status.SUCCESS, ocdid
-            assert run.quarantine == []
-            assert run.response.jurisdiction_path is not None
+    for render in (
+        render_canonical_golden_fixtures,
+        render_texas_golden_fixtures,
+        render_other_golden_fixtures,
+    ):
+        with pytest.raises(ValueError, match="refusing to write"):
+            render(GOLDEN_ROOT)
 
 
 @pytest.mark.integration
@@ -259,17 +289,18 @@ def test_normalized_government_layer_reaches_golden_cities():
 
     assert result.source_errors == []
 
-    by_name = {record.name: record for record in result.records}
+    by_census_id = {record.census_government_id: record for record in result.records}
     expected = {
-        "CITY OF SAUSALITO": ("161205", "city of sausalito"),
-        "CITY OF AUSTIN": ("176394", "city of austin"),
-        "CITY OF SEATTLE": ("184255", "city of seattle"),
-        "CITY OF TACOMA": ("176868", "city of tacoma"),
+        "161205": ("CITY OF SAUSALITO", "city of sausalito"),
+        "176394": ("CITY OF AUSTIN", "city of austin"),
+        "184255": ("CITY OF SEATTLE", "city of seattle"),
+        "176868": ("CITY OF TACOMA", "city of tacoma"),
+        "193555": ("CITY OF AUSTIN", "city of austin"),
     }
 
-    for name, (census_id, normalized_name) in expected.items():
-        record = by_name[name]
-        assert record.census_government_id == census_id
+    for census_id, (name, normalized_name) in expected.items():
+        record = by_census_id[census_id]
+        assert record.name == name
         assert record.normalized_name == normalized_name
         assert record.government_type is GovernmentType.MUNICIPAL
         assert record.source.source_name == "U.S. Census Bureau"
@@ -285,6 +316,7 @@ def test_resolver_layer_reaches_golden_cities():
         "176394": "4805000",
         "184255": "5363000",
         "176868": "5370000",
+        "193555": "2702908",
     }
 
     assert set(results) == {*expected, "124214"}
@@ -299,41 +331,73 @@ def test_resolver_layer_reaches_golden_cities():
         assert result.division.geometry_url.endswith("f=geojson")
 
     dc = results["124214"]
-    assert dc.status is ResolutionStatus.DIVISION_NOT_FOUND
-    assert dc.division is None
+    assert dc.status is ResolutionStatus.RESOLVED
+    assert dc.division is not None
+    assert dc.division.geoid == "11001"
+    assert dc.division.geography_type == "county"
+
+
+def _golden_county_identifiers(geoid: str) -> tuple[list[str], list[str]]:
+    division = next(
+        division
+        for division in load_division_fixtures()
+        if any(
+            identifier.id_type == "geoid" and identifier.value == geoid
+            for identifier in division.identifiers or []
+        )
+    )
+    values = [
+        (identifier.id_type, identifier.value)
+        for identifier in division.identifiers or []
+        if identifier.authority == "census"
+    ]
+    return (
+        [value for id_type, value in values if id_type == "countyfp"],
+        [value for id_type, value in values if id_type == "county_names"],
+    )
 
 
 @pytest.mark.integration
-def test_ocdid_validation_quarantines_unknown_golden_candidates():
+@pytest.mark.parametrize("census_id, geoid", [
+    ("161205", "0670364"),
+    ("176394", "4805000"),
+    ("184255", "5363000"),
+    ("176868", "5370000"),
+])
+def test_resolver_lists_the_golden_counties_of_each_city(census_id, geoid):
+    division = resolve_golden_government_fixtures()[census_id].division
+
+    assert division is not None
+    assert division.counties is not None
+    assert (
+        division.counties.countyfp,
+        division.counties.names,
+    ) == _golden_county_identifiers(geoid)
+
+
+@pytest.mark.integration
+def test_ocdid_validation_verifies_every_golden_candidate():
     results, quarantines = validate_golden_government_fixtures()
 
     assert results["161205"].status.value == "VERIFIED"
     assert results["176868"].status.value == "VERIFIED"
 
-    assert results["176394"].status.value == "QUARANTINED"
-    assert results["184255"].status.value == "QUARANTINED"
+    dc = results["124214"]
+    assert dc.status.value == "VERIFIED"
+    assert dc.canonical_ocdid == "ocd-division/country:us/district:dc"
+    assert dc.aliases == ("ocd-division/country:us/state:dc",)
 
-    assert results["176394"].canonical_ocdid is None
-    assert results["184255"].canonical_ocdid is None
+    austin = results["176394"]
+    assert austin.status.value == "VERIFIED"
+    assert austin.canonical_ocdid == "ocd-division/country:us/state:tx/place:austin"
 
-    by_census_id = {
-        record.government.census_government_id: record
-        for record in quarantines
-    }
+    seattle = results["184255"]
+    assert seattle.status.value == "VERIFIED"
+    assert seattle.canonical_ocdid == "ocd-division/country:us/state:wa/place:seattle"
 
-    assert set(by_census_id) == {"176394", "184255"}
+    austin_mn = results["193555"]
+    assert austin_mn.status.value == "VERIFIED"
+    assert austin_mn.canonical_ocdid == "ocd-division/country:us/state:mn/place:austin"
 
-    austin = by_census_id["176394"]
-    assert austin.candidate.value == (
-        "ocd-division/country:us/state:tx/place:austin"
-    )
-    assert austin.reason == "not_in_canonical_corpus"
-    assert austin.review.status.value == "pending"
-    assert austin.review.canonical_ocdid is None
-
-    seattle = by_census_id["184255"]
-    assert seattle.candidate.value == (
-        "ocd-division/country:us/state:wa/place:seattle"
-    )
-    assert seattle.reason == "not_in_canonical_corpus"
-    assert seattle.review.canonical_ocdid is None
+    assert set(results) == {"124214", "161205", "176394", "176868", "184255", "193555"}
+    assert quarantines == []

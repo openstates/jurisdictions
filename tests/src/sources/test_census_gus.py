@@ -4,15 +4,14 @@ import csv
 import io
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import openpyxl
 import pytest
 
-from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from civic_schemas.shared.source import SourceType
 from src.sources.census_gus import (
     EXPORT_COLUMNS,
     LAYOUT,
@@ -27,12 +26,13 @@ from src.sources.census_gus import (
     pension_systems,
     records_to_csv,
 )
-from src.sources.government_units import GovernmentKind, ParseResult
+from src.sources.downloader import AsyncDownloader
+from src.sources.government_units import GovernmentKind, ParseResult, listing_slug
 from src.sources.snapshot import (
     SnapshotStore,
     load_snapshot,
     read_metadata,
-    source_obj_from_snapshot,
+    source_from_snapshot,
 )
 
 FIXTURES = Path("tests/fixtures/census_gus")
@@ -41,7 +41,7 @@ SPECIAL = FIXTURES / "gov_units_2026_special_district.csv"
 SCHOOL = FIXTURES / "gov_units_2026_school_district.csv"
 DEPENDENT = FIXTURES / "gov_units_2026_dependent_school_system.csv"
 PENSION = FIXTURES / "gov_units_2026_public_pension_system.csv"
-RETRIEVED_AT = datetime(2026, 9, 23, tzinfo=timezone.utc)
+RETRIEVED_AT = datetime(2026, 9, 23, tzinfo=UTC)
 
 
 def by_id(result):
@@ -73,7 +73,7 @@ class TestSpec:
             spec.url
             == "https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip"
         )
-        assert spec.dataset.startswith("Governments Master Address File")
+        assert spec.dataset.startswith("Government Units Survey")
 
     @pytest.mark.parametrize("year", [2022, 2027, 2023])
     def test_non_annual_years_rejected(self, year):
@@ -104,10 +104,12 @@ class TestFixtures:
             "100630",
             "124214",
             "161205",
+            "168165",
             "176394",
             "176868",
             "184255",
             "191593",
+            "193555",
             "209716",
             "209717",
         ]
@@ -161,7 +163,7 @@ class TestFixtures:
             load_snapshot(PENSION), GovernmentKind.PUBLIC_PENSION_SYSTEM
         )
         assert result.errors == []
-        assert len(result.records) == 10
+        assert len(result.records) == 11
         marin = by_id(result)["119303"]
         assert marin.kind is GovernmentKind.PUBLIC_PENSION_SYSTEM
         assert marin.function_name == "X1 - PUBLIC EMPLOYEES RETIREMENT SYSTEMS"
@@ -169,22 +171,26 @@ class TestFixtures:
         assert (marin.parent_census_id, marin.parent_name) == ("100630", "MARIN")
         assert "ACTIVITY_NAME" not in marin.attributes
         parents = {r.parent_census_id for r in result.records}
-        assert parents == {"100630", "124214", "176394", "184255", "176868"}
+        assert parents == {"100630", "124214", "176394", "184255", "176868", "227541"}
 
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT, PENSION])
     def test_provenance(self, path):
-        source = source_obj_from_snapshot(load_snapshot(path).metadata, field=["name"])
+        metadata = load_snapshot(path).metadata
+        source = source_from_snapshot(metadata, slug=listing_slug(metadata))
+        assert source.slug == "census_gus_2026"
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2026"
         assert str(source.source_url) == government_units_url(2026)
         assert source.publication_date == datetime(
-            2026, 9, 15, 14, 8, 55, tzinfo=timezone.utc
+            2026, 9, 15, 14, 8, 55, tzinfo=UTC
         )
-        assert source.retrieval_date == datetime(
-            2026, 9, 23, 17, 17, 58, tzinfo=timezone.utc
+        assert source.retrieval_date == (
+            datetime(2026, 12, 27, 2, 18, 17, tzinfo=UTC)
+            if path == PENSION
+            else datetime(2026, 9, 23, 17, 17, 58, tzinfo=UTC)
         )
-        assert source.dataset.startswith("Governments Master Address File")
+        assert source.dataset.startswith("Government Units Survey")
 
 
 class TestPensionExport:
@@ -200,9 +206,9 @@ class TestPensionExport:
 
     def test_governments_excludes_pensions(self):
         result = self._result()
-        assert len(result.records) == 19
-        assert len(governments(result)) == 9
-        assert len(pension_systems(result)) == 10
+        assert len(result.records) == 22
+        assert len(governments(result)) == 11
+        assert len(pension_systems(result)) == 11
         assert all(
             r.kind is not GovernmentKind.PUBLIC_PENSION_SYSTEM
             for r in governments(result)
@@ -218,7 +224,7 @@ class TestPensionExport:
         )
         rows = list(csv.DictReader(io.StringIO(snapshot.path.read_text())))
         assert [r["census_id"] for r in rows] == sorted(r["census_id"] for r in rows)
-        assert len(rows) == 10
+        assert len(rows) == 11
         assert set(rows[0]) == set(EXPORT_COLUMNS)
         marin = next(r for r in rows if r["census_id"] == "119303")
         assert marin["kind"] == "public_pension_system"

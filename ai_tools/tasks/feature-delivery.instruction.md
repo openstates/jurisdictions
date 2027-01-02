@@ -26,6 +26,6 @@ Use this instruction when implementing non-trivial repository changes.
 6. Document outcomes and follow-ups.
 
 ## Required Checks
-- Use model contracts from `src/models/` as stable interfaces.
+- Use model contracts from `civic_schemas` (`schemas/src/civic_schemas/`) and the strict pipeline subclasses in `src/models/` as stable interfaces.
 - Validate output shape and path conventions for YAML artifacts.
 - Ensure test file paths mirror source module paths.

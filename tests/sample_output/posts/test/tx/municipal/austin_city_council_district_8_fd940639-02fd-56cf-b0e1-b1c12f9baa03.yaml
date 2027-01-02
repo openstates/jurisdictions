@@ -1,0 +1,75 @@
+id: fd940639-02fd-56cf-b0e1-b1c12f9baa03
+ocdid: ocd-post/fd940639-02fd-56cf-b0e1-b1c12f9baa03
+organization_id: ocd-organization/e05a33aa-93ca-5fe8-8873-176975f0491b
+label: District 8
+other_labels: []
+role: Council Member
+classification: district
+division_id: ocd-division/country:us/state:tx/place:austin/council_district:8
+contact_details: []
+links: []
+is_partisan: null
+selection: elected
+maximum_memberships: 1
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    austin_city_charter:
+      slug: austin_city_charter
+      source_name: Austin City Charter
+      source_type: human_researched
+      source_url: https://services.austintexas.gov/edims/document.cfm?id=426975
+      source_description: City of Austin charter review document that reproduces the
+        City Charter (Supp. No. 162); Art. II §§1, 5 and Art. III §2.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: public-domain
+      license_url: null
+      credit: null
+    austin_city_council:
+      slug: austin_city_council
+      source_name: Austin City Council
+      source_type: human_researched
+      source_url: https://www.austintexas.gov/council
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - austin_city_charter
+    - austin_city_council
+    label:
+    - austin_city_charter
+    - austin_city_council
+    role:
+    - austin_city_charter
+    - austin_city_council
+    classification:
+    - austin_city_charter
+    - austin_city_council
+    division_id:
+    - austin_city_charter
+    - austin_city_council
+    maximum_memberships:
+    - austin_city_charter
+    - austin_city_council
+    selection:
+    - austin_city_charter
+    - austin_city_council
+reviews: []
+metadata: null

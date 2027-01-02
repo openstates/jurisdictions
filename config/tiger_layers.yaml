@@ -6,8 +6,13 @@
 # tigerweb: the live GeoJSON service and the layer id inside it. Layer ids
 #   are the current-vintage layers of each MapServer (the ones listed before
 #   the vintage-specific "BAS", "ACS" and "Census" groups).
-# geoid_length: digits in the layer's GEOID; the pipeline validates GEOIDs
+# geoid_length: characters in the layer's GEOID; the pipeline validates GEOIDs
 #   against it before building a URL.
+# geoid_characters: "digits" (the default) or "district_code" for layers whose
+#   codes may carry capital letters and hyphens after the 2-digit state code,
+#   as Maryland's House subdistrict 34A has GEOID 2434A and Vermont's
+#   Orleans-3 House district has GEOID 50O-3. GEOIDs are strings either way,
+#   so leading zeros are kept.
 
 tiger_line_base_url: "https://www2.census.gov/geo/tiger/TIGER{year}"
 tigerweb_base_url: "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb"
@@ -59,6 +64,20 @@ layers:
       service: Places_CouSub_ConCity_SubMCD
       layer: 5
 
+  # A consolidated city: an incorporated place whose government is
+  # consolidated with its county's, published only for the states that
+  # have one. Its code (CONCTYFP) is a FIPS place code.
+  consolidated_city:
+    geography: consolidated_city
+    geoid_length: 7
+    tiger_line:
+      directory: CONCITY
+      filename: "tl_{year}_{state}_concity.zip"
+      scope: state
+    tigerweb:
+      service: Places_CouSub_ConCity_SubMCD
+      layer: 3
+
   county_subdivision:
     geography: county_subdivision
     geoid_length: 10
@@ -101,4 +120,31 @@ layers:
       scope: state
     tigerweb:
       service: School
+      layer: 2
+
+  # State legislative districts. The attribute tables carry NAMELSAD and
+  # LSAD but no NAME; the district name is read from NAMELSAD by its LSAD
+  # form (LEGISLATIVE_DISTRICT_NAME_FORMS in src/sources/census_tiger.py).
+  state_legislative_district_upper:
+    geography: state_legislative_district
+    geoid_length: 5
+    geoid_characters: district_code
+    tiger_line:
+      directory: SLDU
+      filename: "tl_{year}_{state}_sldu.zip"
+      scope: state
+    tigerweb:
+      service: Legislative
+      layer: 1
+
+  state_legislative_district_lower:
+    geography: state_legislative_district
+    geoid_length: 5
+    geoid_characters: district_code
+    tiger_line:
+      directory: SLDL
+      filename: "tl_{year}_{state}_sldl.zip"
+      scope: state
+    tigerweb:
+      service: Legislative
       layer: 2

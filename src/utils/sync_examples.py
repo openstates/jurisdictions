@@ -6,8 +6,8 @@ set, so they cannot drift from what the models actually emit.
 
 The mirror is exact: files missing from the source are removed from the
 destination. The ``test/`` path segment the fixtures write under is dropped,
-so ``tests/sample_output/divisions/test/wa/local/x.yaml`` lands at
-``divisions/examples/wa/local/x.yaml``.
+so ``tests/sample_output/divisions/test/wa/place/x.yaml`` lands at
+``divisions/examples/wa/place/x.yaml``.
 
 Run with ``uv run python -m src.utils.sync_examples``; ``--check`` reports
 drift without writing, which is what CI uses.

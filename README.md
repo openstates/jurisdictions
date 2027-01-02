@@ -21,9 +21,9 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 | Purpose | Start Here |
 |---------|-----------|
 | 🚀 **Getting Started** | [Quickstart](#quickstart-new-contributor) • [Requirements](#requirements) • [Installation](#installation) |
-| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Data Models](MODELS.md) • [Model Relationships](docs/data_model_relationships.md) |
+| 📚 **Understanding the Project** | [Core Concepts](#core-concepts) • [FAQ](FAQ.md) • [Schemas](SCHEMAS.md) • [Model Relationships](schemas/docs/model_relationships.md) |
 | 🤝 **Contributing** | [CONTRIBUTING.md](CONTRIBUTING.md) • [Ways to Contribute](#ways-to-contribute) • [Making Code Changes](#making-code-changes) |
-| 🔧 **Advanced Topics** | [Using DuckDB](#using-duckdb) • [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
+| 🔧 **Advanced Topics** | [Running Tests](#running-tests) • [Common Commands](#common-commands) • [Reviewing PRs](#pulling--reviewing-external-prs) |
 
 ## Core Concepts
 
@@ -33,14 +33,17 @@ Become a contributor! Join [Civic Data](https://unified.me/organization/27721/po
 
 For complete conceptual explanations and FAQ, see **[FAQ.md](FAQ.md)**.
 
-For technical details on data models and fields, see **[MODELS.md](MODELS.md)** and **[docs/data_model_relationships.md](docs/data_model_relationships.md)** for a visual overview.
+For technical details on data models and fields, see **[SCHEMAS.md](SCHEMAS.md)** and **[schemas/docs/model_relationships.md](schemas/docs/model_relationships.md)** for a visual overview.
 
 ## What This Repo Contains
-- Source models and pipeline code under `src/`
-- Output YAML under:
-  - `divisions/<state>/local/`
-  - `jurisdictions/<state>/local/`
-- Tests under `tests/`
+- The data models as a standalone package, `civic_schemas`, under `schemas/` (see [schemas/README.md](schemas/README.md))
+- Pipeline code under `src/`, including the stricter pipeline versions of the models in `src/models/`
+- Output YAML under `divisions/`, `jurisdictions/`, `organizations/` and `posts/`, one file per record:
+  - a state's, the District of Columbia's or the country's own records at the area root, e.g. `divisions/tx/texas_<uuid>.yaml` (`us/` for federal records)
+  - a Division in its TIGER/Line layer's folder, e.g. `divisions/tx/place/`, `divisions/tx/school_district/`
+  - a Jurisdiction in its Government Units Survey type's folder, e.g. `jurisdictions/tx/municipal/`, `jurisdictions/mn/township/`
+  - an Organization in its Jurisdiction's folder, and a Post in its Organization's (see `src/render_yaml.py`)
+- Tests under `tests/` (pipeline) and `schemas/tests/` (models)
 - Human-facing docs under `docs/`
 
 ## Requirements
@@ -54,7 +57,6 @@ For technical details on data models and fields, see **[MODELS.md](MODELS.md)** 
 
 ### Optional Dependencies
 
-- **DuckDB** - Automatically instantiated in pipeline; can be used manually for data exploration
 - **macOS** - `brew` for system package management
 
 ## Installation
@@ -167,6 +169,7 @@ uv venv .venv
 source .venv/bin/activate
 uv sync --all-extras
 ```
+The repository is a uv workspace: `uv sync` also installs the `civic-schemas` package from `schemas/` in editable mode, so model changes take effect without reinstalling.
 
 4. Verify local setup.
 ```sh
@@ -227,75 +230,6 @@ uv run pytest -k "test_division" -v
 uv run pytest --cov=src --cov-report=html
 ```
 
-## Using DuckDB
-
-DuckDB is used in the pipeline for data exploration and validation. It's automatically instantiated when the pipeline runs, but you can also use it manually.
-
-### Automatic Instantiation
-
-When you run the Stage 1 pipeline, DuckDB database is automatically created:
-
-```sh
-uv run python src/init_migration/main.py
-```
-
-This creates `data/ocdid_pipeline.duckdb` with OCD ID data.
-
-### Manual Usage
-
-**Explore the database:**
-
-```python
-import duckdb
-
-# Connect to existing database
-conn = duckdb.connect('data/ocdid_pipeline.duckdb')
-
-# List all tables
-print(conn.execute("SELECT * FROM information_schema.tables").fetchall())
-
-# Query OCD ID data
-result = conn.execute("""
-    SELECT * FROM ocdid_data 
-    WHERE state = 'ca' 
-    LIMIT 5
-""").fetchall()
-
-for row in result:
-    print(row)
-
-conn.close()
-```
-
-**Create a new database for analysis:**
-
-```python
-import duckdb
-
-# Create in-memory database for testing
-conn = duckdb.connect(':memory:')
-
-# Create a table
-conn.execute("""
-    CREATE TABLE jurisdictions AS
-    SELECT 'ca' as state, 'Los Angeles' as name
-    UNION ALL
-    SELECT 'wa' as state, 'Seattle' as name
-""")
-
-# Query it
-result = conn.execute("SELECT * FROM jurisdictions").fetchall()
-print(result)
-
-conn.close()
-```
-
-### DuckDB Resources
-
-- [DuckDB Documentation](https://duckdb.org/docs/)
-- [Python API Reference](https://duckdb.org/docs/api/python/overview)
-- See `data/` directory for available databases
-
 ## Common Commands
 
 ### Development Workflow
@@ -317,19 +251,63 @@ uv run pytest -m "not integration and not slow"
 
 ### Data Pipeline
 
+#### Government Units Survey run
+
+`src.survey_run` runs the canonical path over every record of the Census
+Government Units Survey, reading only snapshots already in the snapshot store
+(`data/raw/<source>/<release>/<filename>`, see
+[docs/init_research_pipeline.md](docs/init_research_pipeline.md#government-units-survey-run)):
+
 ```sh
-# Run full Stage 1 pipeline
-uv run python src/init_migration/main.py
+# One state
+uv run python -m src.survey_run --state TX --out build/survey
 
-# Run pipeline for specific states
-uv run python src/init_migration/main.py --state ca,wa,tx
+# Several states, with a recorded website check run for Jurisdiction urls
+uv run python -m src.survey_run --state TX,CA --out build/survey \
+  --website-checks path/to/website_checks.csv
 
-# Force re-run (bypass cache)
-uv run python src/init_migration/main.py --force
-
-# Run with verbose output
-uv run python src/init_migration/main.py --state ca --verbose
+# Every state
+uv run python -m src.survey_run --out build/survey
 ```
+
+It writes Division and Jurisdiction YAML, quarantine and unresolved records,
+`survey_run_summary.yaml` (counts per government type, and of Jurisdictions
+without a `url` by state and classification), `survey_run_outcomes.csv` (one
+row per survey record) and `missing_urls.csv` under `--out`. It exits with
+status 2, listing the files, when a required snapshot is missing.
+
+`missing_urls.csv` lists each written Jurisdiction whose `url` is empty, with
+its state, classification, name, the website the survey lists for it and why
+that was not written (no website listed, not checked, a failed request, or a
+server default page). When the CISA `.gov` registry snapshot is on disk, it
+also lists `.gov` domains whose registered organization name matches the
+Jurisdiction's name in the same state: name-based candidates to review, never
+written to a record.
+
+Website checks and the USA.gov state government directory are recorded
+before a run:
+
+```sh
+# Check listed websites (or --recheck a recorded run) and record them as CSV
+uv run python -m src.sources.website_checks --out path/to/website_checks.csv URL ...
+
+# Snapshot the USA.gov state government directory into the snapshot store
+uv run python -m src.sources.usagov_state_governments --snapshot-root data/raw
+```
+
+### Docker
+
+The pipeline can run in a container. Pass the states as arguments and mount the output folders to keep the results:
+
+```sh
+docker build -t jurisdictions .
+docker run --rm \
+  -v "$PWD/divisions:/app/divisions" -v "$PWD/jurisdictions:/app/jurisdictions" \
+  -v "$PWD/data:/app/data" -v "$PWD/logs:/app/logs" \
+  jurisdictions --state wa,tx
+```
+
+The **Populate states** GitHub Action (`.github/workflows/populate-states.yml`) runs the same image for a comma-separated list of states and opens a PR with the generated YAML. Tick `include_data` to also commit `data/`.
 
 ### Maintenance & Troubleshooting
 
@@ -357,8 +335,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 ## Contributing Guidance
 - **Getting started:** See [`CONTRIBUTING.md`](CONTRIBUTING.md) for how to contribute code, data, and improvements
 - **Conceptual Q&A:** [`FAQ.md`](FAQ.md) - Understanding [divisions](FAQ.md#what-is-a-division), [jurisdictions](FAQ.md#what-is-a-jurisdiction), [places](FAQ.md#what-is-a-place), and governance
-- **Model definitions:** [`MODELS.md`](MODELS.md) - Technical details on [Division](MODELS.md#division-model), [Jurisdiction](MODELS.md#jurisdiction-model), [OCDID](MODELS.md#ocdidparsed-model), and data structures
-- **Model relationships:** [`docs/data_model_relationships.md`](docs/data_model_relationships.md) - Visual map and detailed connections
+- **Schemas:** [`SCHEMAS.md`](SCHEMAS.md) - Technical details on [Division](SCHEMAS.md#division-model), [Jurisdiction](SCHEMAS.md#jurisdiction-model), [OCDID](schemas/docs/ocd_ids.md), and data structures
+- **Model relationships:** [`schemas/docs/model_relationships.md`](schemas/docs/model_relationships.md) - Visual map and detailed connections
 - Agent and semi-autonomous workflow rules: `AGENTS.md`
 - Pre-commit checklist: `ai_tools/system/pre-commit-checks.instruction.md`
 - UV setup details and migration notes: `docs/setup_uv.md`
@@ -366,7 +344,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md#pick-up-an-existing-issue---coding-require
 ## Questions?
 
 - **"How do I...?"** Check the [FAQ](FAQ.md) for common questions
-- **"What's the data model?"** See [MODELS.md](MODELS.md) for technical details
+- **"What's the data model?"** See [SCHEMAS.md](SCHEMAS.md) for technical details
 - **"How do I contribute?"** Read [CONTRIBUTING.md](CONTRIBUTING.md)
 - **"Something's broken"** Check `docs/setup_uv.md` for troubleshooting, or open an [issue](https://github.com/openstates/jurisdictions/issues)
 
@@ -391,8 +369,8 @@ For pull requests containing **only YAML file changes** in `divisions/` or `juri
 ---
 
 ## Notes
-- Use `src` package-root imports in code and tests (e.g., `from src.models.division import Division`)
-- Do not modify core model contracts in `src/models/` without maintainer approval
+- Use `src` package-root imports in code and tests (e.g., `from src.models.division import Division`); import models the pipeline does not tighten from `civic_schemas` (e.g., `from civic_schemas.person import Person`)
+- Do not modify core model contracts in `schemas/src/civic_schemas/` or `src/models/` without maintainer approval
 - See [CONTRIBUTING.md](CONTRIBUTING.md#documentation-expectations) for documentation expectations when making changes
 
 ## Pulling & Reviewing External PRs

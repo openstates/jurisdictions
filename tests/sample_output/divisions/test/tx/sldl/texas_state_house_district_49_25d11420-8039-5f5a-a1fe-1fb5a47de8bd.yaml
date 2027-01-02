@@ -1,0 +1,100 @@
+id: 25d11420-8039-5f5a-a1fe-1fb5a47de8bd
+ocdid: ocd-division/country:us/state:tx/sldl:49
+country: us
+display_name: Texas State House district 49
+other_names:
+- '49'
+- State House District 49
+classification: sldl
+geometries:
+- boundary:
+    centroid: null
+    extent: null
+  land_area_m2: 92144762
+  water_area_m2: 252516
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Legislative/MapServer/2/query?where=GEOID%3D%2748049%27&outFields=*&outSR=4326&f=geojson
+  valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/government
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T02:18:18Z'
+created_at: '2026-12-27T02:18:18Z'
+updated_at: '2026-12-27T02:18:18Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: geoid
+  value: '48049'
+- authority: census
+  id_type: geoidfq
+  value: 620L900US48049
+- authority: census
+  id_type: statefp
+  value: '48'
+- authority: census
+  id_type: lsad
+  value: LL
+- authority: census
+  id_type: mtfcc
+  value: G5220
+- authority: census
+  id_type: funcstat
+  value: N
+- authority: census
+  id_type: namelsad
+  value: State House District 49
+sourcing:
+  sources:
+    census_tiger_sldl_2025:
+      slug: census_tiger_sldl_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/SLDL/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, SLDL (attribute table excerpt of tl_2025_48_sldl)
+      release: '2025'
+      publication_date: '2025-09-22T23:49:41Z'
+      retrieval_date: '2026-12-27T02:18:18Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    openstates_metadata:
+      slug: openstates_metadata
+      source_name: Open States
+      source_type: programmatically_generated
+      source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
+      source_description: null
+      dataset: openstates-metadata
+      release: 2026.12.22
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: MIT
+      license_url: https://opensource.org/license/mit
+      credit: null
+  fields:
+    display_name:
+    - census_tiger_sldl_2025
+    identifiers.census.geoid:
+    - census_tiger_sldl_2025
+    identifiers.census.geoidfq:
+    - census_tiger_sldl_2025
+    identifiers.census.statefp:
+    - census_tiger_sldl_2025
+    identifiers.census.lsad:
+    - census_tiger_sldl_2025
+    identifiers.census.mtfcc:
+    - census_tiger_sldl_2025
+    identifiers.census.funcstat:
+    - census_tiger_sldl_2025
+    identifiers.census.namelsad:
+    - census_tiger_sldl_2025
+    geometries:
+    - census_tiger_sldl_2025
+    other_names:
+    - census_tiger_sldl_2025
+    jurisdiction_id:
+    - openstates_metadata
+reviews: []
+metadata: null

@@ -17,14 +17,14 @@ import re
 import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from logging import getLogger
 from pathlib import Path
 
 import yaml
 
-from src.init_migration.downloader import AsyncDownloader
 from src.sources.dbf import read_dbf
+from src.sources.downloader import AsyncDownloader
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
@@ -47,9 +47,51 @@ _STATEFP = re.compile(r"^\d{2}$")
 _COUNTYFP = re.compile(r"^\d{3}$")
 _FIVE_DIGITS = re.compile(r"^\d{5}$")
 _DIGITS = re.compile(r"^\d+$")
+_GEOID_CHARACTERS = {
+    "digits": _DIGITS,
+    "district_code": re.compile(r"^\d{2}[0-9A-Z-]+$"),
+}
+_GEOID_CHARACTER_DESCRIPTIONS = {
+    "digits": "digits",
+    "district_code": "characters: a 2-digit state code, then digits, capital letters or hyphens",
+}
+LEGISLATIVE_DISTRICT = "state_legislative_district"
+# How NAMELSAD wraps a state legislative district's name, by LSAD code: the
+# text before the name and the text after it.
+LEGISLATIVE_DISTRICT_NAME_FORMS: dict[str, tuple[str, str]] = {
+    "07": ("", " District"),
+    "09": ("State Representative District ", ""),
+    "11": ("Delegate District ", ""),
+    "L1": ("Ward ", ""),
+    "L2": ("", " Senatorial District"),
+    "L3": ("Assembly District ", ""),
+    "L5": ("State Legislative District ", ""),
+    "L6": ("State Legislative Subdistrict ", ""),
+    "L9": ("", " State House District"),
+    "LH": ("Legislative (House) District ", ""),
+    "LL": ("State House District ", ""),
+    "LS": ("Legislative (Senate) District ", ""),
+    "LU": ("State Senate District ", ""),
+}
+# The district code Census gives area where no district is defined.
+UNDEFINED_DISTRICT_CODE = "ZZZ"
 LEA_COLUMNS = ("UNSDLEA", "SCSDLEA", "ELSDLEA")
+NS_COLUMNS = ("STATENS", "COUNTYNS", "COUSUBNS", "PLACENS", "CONCTYNS")
+_GNIS = re.compile(r"^\d{1,8}$")
+GNIS_ID_LENGTH = 8
 CDP_CLASS_CODES = frozenset({"U1", "U2"})
 CDP_LSAD = "57"
+# A county whose government functions are part of a municipal government.
+CONSOLIDATED_COUNTY_CLASS_CODE = "H6"
+# An incorporated place that is independent of any county and is its own
+# county equivalent.
+INDEPENDENT_CITY_CLASS_CODE = "C7"
+# The part of a consolidated city outside the semi-independent places in it.
+CONSOLIDATED_CITY_BALANCE_CLASS_CODE = "C8"
+# County equivalents that a city's government governs.
+CITY_GOVERNED_COUNTY_CLASS_CODES = frozenset(
+    {CONSOLIDATED_COUNTY_CLASS_CODE, INDEPENDENT_CITY_CLASS_CODE}
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +118,23 @@ class LayerConfig:
     geoid_length: int
     tiger_line: TigerLineFile
     tigerweb: TigerWebLayer
+    geoid_characters: str = "digits"
+
+    def __post_init__(self) -> None:
+        if self.geoid_characters not in _GEOID_CHARACTERS:
+            raise ValueError(
+                "geoid_characters must be digits or district_code, "
+                f"got {self.geoid_characters!r}"
+            )
+
+    def accepts_geoid(self, geoid: str) -> bool:
+        """Whether ``geoid`` has this layer's length and characters."""
+        pattern = _GEOID_CHARACTERS[self.geoid_characters]
+        return bool(pattern.match(geoid)) and len(geoid) == self.geoid_length
+
+    def geoid_description(self) -> str:
+        """The layer's GEOID form, for error messages."""
+        return f"{self.geoid_length} {_GEOID_CHARACTER_DESCRIPTIONS[self.geoid_characters]}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +164,7 @@ def parse_tiger_config(text: str) -> TigerConfig:
             key=key,
             geography=entry["geography"],
             geoid_length=int(entry["geoid_length"]),
+            geoid_characters=entry.get("geoid_characters", "digits"),
             tiger_line=TigerLineFile(**entry["tiger_line"]),
             tigerweb=TigerWebLayer(
                 service=entry["tigerweb"]["service"],
@@ -122,9 +182,9 @@ def load_tiger_config(path: Path = DEFAULT_CONFIG_PATH) -> TigerConfig:
     return parse_tiger_config(Path(path).read_text(encoding="utf-8"))
 
 
-def series_as_of(year: int | str) -> datetime:
+def series_asof(year: int | str) -> datetime:
     """The date a TIGER/Line release describes: January 1 of the release year."""
-    return datetime(int(year), 1, 1, tzinfo=timezone.utc)
+    return datetime(int(year), 1, 1, tzinfo=UTC)
 
 
 def tiger_line_filename(
@@ -183,6 +243,16 @@ async def fetch_tiger_line(
     )
 
 
+def tiger_slug(config: TigerConfig, layer_key: str, year: int | str) -> str:
+    """The slug of a layer's TIGER/Line source, e.g. ``census_tiger_place_2025``.
+
+    Layers read from one TIGER/Line file (places and census designated
+    places) share it.
+    """
+    directory = config.layer(layer_key).tiger_line.directory.lower()
+    return f"census_tiger_{directory}_{int(year)}"
+
+
 def tigerweb_service_url(config: TigerConfig, layer_key: str) -> str:
     """The MapServer a layer is served from; the URL cited as a geometry's source."""
     layer = config.layer(layer_key)
@@ -192,9 +262,9 @@ def tigerweb_service_url(config: TigerConfig, layer_key: str) -> str:
 def tigerweb_query_url(config: TigerConfig, layer_key: str, geoid: str) -> str:
     """The GeoJSON query for one GEOID in one layer. No request is made."""
     layer = config.layer(layer_key)
-    if not _DIGITS.match(geoid) or len(geoid) != layer.geoid_length:
+    if not layer.accepts_geoid(geoid):
         raise ValueError(
-            f"GEOID {geoid!r} is not {layer.geoid_length} digits as layer {layer_key!r} requires"
+            f"GEOID {geoid!r} is not {layer.geoid_description()} as layer {layer_key!r} requires"
         )
     return (
         f"{tigerweb_service_url(config, layer_key)}/{layer.tigerweb.layer}/"
@@ -220,11 +290,15 @@ class TigerRecord:
     countyfp: str | None = None
     placefp: str | None = None
     cousubfp: str | None = None
+    concityfp: str | None = None
     lea: str | None = None
     lsad: str | None = None
     classfp: str | None = None
     funcstat: str | None = None
     mtfcc: str | None = None
+    aland: int | None = None
+    awater: int | None = None
+    gnis: str | None = None
     attributes: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -253,11 +327,15 @@ NAMED_COLUMNS = frozenset(
         "COUNTYFP",
         "PLACEFP",
         "COUSUBFP",
+        "CONCTYFP",
         "LSAD",
         "CLASSFP",
         "FUNCSTAT",
         "MTFCC",
+        "ALAND",
+        "AWATER",
         *LEA_COLUMNS,
+        *NS_COLUMNS,
     }
 )
 
@@ -273,17 +351,66 @@ def _code(
     return value
 
 
+def _area(cells: Mapping[str, str], column: str, problems: list[str]) -> int | None:
+    """A whole number of square meters (ALAND, AWATER), or None when blank."""
+    value = _code(cells.get(column, ""), _DIGITS, column, problems)
+    return int(value) if value is not None else None
+
+
+def _gnis(cells: Mapping[str, str], problems: list[str]) -> str | None:
+    """The row's GNIS id from its NS column, as 8-digit text with leading zeros.
+
+    TIGER/Line publishes it padded; a value that lost its leading zeros is
+    padded back. None when the file has no NS column.
+    """
+    for column in NS_COLUMNS:
+        if cells.get(column):
+            value = _code(cells[column], _GNIS, column, problems)
+            return value.zfill(GNIS_ID_LENGTH) if value is not None else None
+    return None
+
+
+def _legislative_district_name(
+    cells: Mapping[str, str], geoid: str, problems: list[str]
+) -> str:
+    """A legislative district's name, read from NAMELSAD by its LSAD form.
+
+    ``State House District 47`` (LSAD ``LL``) is district ``47`` and
+    ``19th Suffolk District`` (LSAD ``07``) is ``19th Suffolk``. The name is
+    the text exactly as published.
+    """
+    if geoid.endswith(UNDEFINED_DISTRICT_CODE):
+        problems.append("district not defined: Census code ZZZ")
+        return ""
+    namelsad = cells.get("NAMELSAD", "")
+    lsad = cells.get("LSAD", "")
+    form = LEGISLATIVE_DISTRICT_NAME_FORMS.get(lsad)
+    if form is None:
+        problems.append(f"LSAD {lsad!r} has no district name form")
+        return ""
+    before, after = form
+    name = namelsad[len(before) : len(namelsad) - len(after)]
+    fits = namelsad.startswith(before) and namelsad.endswith(after)
+    if not fits or len(namelsad) <= len(before) + len(after) or not name.strip():
+        problems.append(f"NAMELSAD {namelsad!r} does not fit LSAD {lsad!r}")
+        return ""
+    return name
+
+
 def parse_row(
     row: Mapping[str, str], layer: LayerConfig, file: str, line: int
 ) -> TigerRecord | TigerRowError:
     cells = {str(key): (value or "").strip() for key, value in row.items() if key}
     problems: list[str] = []
     geoid = cells.get("GEOID", "")
-    if not _DIGITS.match(geoid) or len(geoid) != layer.geoid_length:
-        problems.append(f"GEOID is not {layer.geoid_length} digits: {geoid!r}")
-    name = cells.get("NAME", "")
-    if not name:
-        problems.append("NAME is empty")
+    if not layer.accepts_geoid(geoid):
+        problems.append(f"GEOID is not {layer.geoid_description()}: {geoid!r}")
+    if layer.geography == LEGISLATIVE_DISTRICT:
+        name = _legislative_district_name(cells, geoid, problems)
+    else:
+        name = cells.get("NAME", "")
+        if not name:
+            problems.append("NAME is empty")
     statefp = cells.get("STATEFP", "")
     if not _STATEFP.match(statefp):
         problems.append(f"STATEFP is malformed: {statefp!r}")
@@ -292,10 +419,14 @@ def parse_row(
     countyfp = _code(cells.get("COUNTYFP", ""), _COUNTYFP, "COUNTYFP", problems)
     placefp = _code(cells.get("PLACEFP", ""), _FIVE_DIGITS, "PLACEFP", problems)
     cousubfp = _code(cells.get("COUSUBFP", ""), _FIVE_DIGITS, "COUSUBFP", problems)
+    concityfp = _code(cells.get("CONCTYFP", ""), _FIVE_DIGITS, "CONCTYFP", problems)
     lea = None
     for column in LEA_COLUMNS:
         if cells.get(column):
             lea = _code(cells[column], _FIVE_DIGITS, column, problems)
+    aland = _area(cells, "ALAND", problems)
+    awater = _area(cells, "AWATER", problems)
+    gnis = _gnis(cells, problems)
     if problems:
         return TigerRowError(
             file=file, line=line, geoid=geoid, reason="; ".join(problems)
@@ -311,11 +442,15 @@ def parse_row(
         countyfp=countyfp,
         placefp=placefp,
         cousubfp=cousubfp,
+        concityfp=concityfp,
         lea=lea,
         lsad=cells.get("LSAD") or None,
         classfp=cells.get("CLASSFP") or None,
         funcstat=cells.get("FUNCSTAT") or None,
         mtfcc=cells.get("MTFCC") or None,
+        aland=aland,
+        awater=awater,
+        gnis=gnis,
         attributes={k: v for k, v in cells.items() if k not in NAMED_COLUMNS},
     )
 

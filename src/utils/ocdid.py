@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 # Copyright 2023 Unified for Progress. All Rights Reserved.
 
 """
@@ -7,38 +6,17 @@ Generate OCDids
 ====================
 """
 
-from typing import Any
-import i18naddress
 import logging
-from src.errors import OCDIdParsingError
+from typing import Any
+
+import i18naddress
+
+from civic_schemas.shared.ocdid import ocdid_parser
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 BASE_OCDID = "ocd-division/country:us"
-
-
-def ocdid_parser(ocdid_str):
-    """
-    Parses OCDid's and returns each part as a key, value pair in a dictionary.
-    Used to retrieve just the division (i.e. the "state" or "place", etc.)
-    from a given OCDid.
-
-    params:
-        ocdid_str (str): The OCDid string to be parsed.
-
-    returns:
-        parsed_ocdid (dict): The parsed OCDid with each division returned as a key, value pair.
-    """
-    try:
-        parsed = ocdid_str.split("/")
-        parsed_ocdid = {"base": parsed[0]}
-        for part in parsed[1:]:
-            parsed_ocdid[part.split(":")[0]] = part.split(":")[1]
-    except Exception as error:
-        message = f"Error parsing OCDid: {ocdid_str} Error: {error}"
-        raise OCDIdParsingError(message) from error
-    return parsed_ocdid
 
 
 def generate_ocdids(base_ocdid=BASE_OCDID) -> list[dict[str, Any]]:

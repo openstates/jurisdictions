@@ -1,0 +1,225 @@
+id: d7043b5c-3c85-5ca8-8cea-79d50e0b357f
+ocdid: ocd-division/country:us/state:wa/place:seattle
+country: us
+display_name: Seattle
+other_names:
+- Seattle city
+classification: place
+geometries:
+- boundary:
+    centroid: null
+    extent: null
+  land_area_m2: 217623548
+  water_area_m2: 150342251
+  url: https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query?where=GEOID%3D%275363000%27&outFields=*&outSR=4326&f=geojson
+  valid_from: '2025-01-01T00:00:00Z'
+  valid_to: null
+jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-19T17:12:09Z'
+created_at: '2026-09-19T17:12:09Z'
+updated_at: '2026-09-19T17:12:09Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: geoid
+  value: '5363000'
+- authority: census
+  id_type: geoidfq
+  value: 1600000US5363000
+- authority: census
+  id_type: statefp
+  value: '53'
+- authority: census
+  id_type: countyfp
+  value: '033'
+- authority: census
+  id_type: county_names
+  value: King
+- authority: census
+  id_type: placefp
+  value: '63000'
+- authority: usgs
+  id_type: gnis
+  value: 02411856
+- authority: census
+  id_type: lsad
+  value: '25'
+- authority: census
+  id_type: classfp
+  value: C1
+- authority: census
+  id_type: mtfcc
+  value: G4110
+- authority: census
+  id_type: funcstat
+  value: A
+- authority: census
+  id_type: namelsad
+  value: Seattle city
+- authority: census
+  id_type: sldust
+  value: '032'
+- authority: census
+  id_type: sldust
+  value: '034'
+- authority: census
+  id_type: sldust
+  value: '036'
+- authority: census
+  id_type: sldust
+  value: '037'
+- authority: census
+  id_type: sldust
+  value: '043'
+- authority: census
+  id_type: sldust
+  value: '046'
+- authority: census
+  id_type: sldlst
+  value: '032'
+- authority: census
+  id_type: sldlst
+  value: '034'
+- authority: census
+  id_type: sldlst
+  value: '036'
+- authority: census
+  id_type: sldlst
+  value: '037'
+- authority: census
+  id_type: sldlst
+  value: '043'
+- authority: census
+  id_type: sldlst
+  value: '046'
+sourcing:
+  sources:
+    census_tiger_place_2025:
+      slug: census_tiger_place_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/PLACE/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, PLACE (attribute table excerpt of tl_2025_06_place,
+        tl_2025_48_place, tl_2025_53_place, tl_2025_11_place)
+      release: '2025'
+      publication_date: '2025-09-22T23:49:10Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_sldu_place_2024:
+      slug: census_sldu_place_2024
+      source_name: Census Bureau Relationship Files
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_sldu202420_place20_st53.txt
+      source_description: State legislative districts each Census place lies in
+      dataset: 2020 Census State Legislative District (2024) to Place Relationship
+        File, upper chamber
+      release: '2024'
+      publication_date: '2024-10-24T15:02:33Z'
+      retrieval_date: '2026-12-27T16:45:00Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_sldl_place_2024:
+      slug: census_sldl_place_2024
+      source_name: Census Bureau Relationship Files
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_sldl202420_place20_st53.txt
+      source_description: State legislative districts each Census place lies in
+      dataset: 2020 Census State Legislative District (2024) to Place Relationship
+        File, lower chamber
+      release: '2024'
+      publication_date: '2024-10-24T14:41:53Z'
+      retrieval_date: '2026-12-27T16:45:00Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_fips_place_by_county_2020:
+      slug: census_fips_place_by_county_2020
+      source_name: Census Bureau FIPS Codes
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt
+      source_description: Counties each Census place lies in
+      dataset: '2020 FIPS Codes, National Place by County (excerpt: Marin City, Sausalito,
+        Washington, Austin, Seattle, Tacoma)'
+      release: '2020'
+      publication_date: '2023-02-13T00:00:00Z'
+      retrieval_date: '2026-12-13T00:00:00Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_county_2025:
+      slug: census_tiger_county_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/COUNTY/tl_2025_us_county.zip
+      source_description: TIGER county names
+      dataset: TIGER/Line Shapefiles, COUNTY (attribute table excerpt of tl_2025_us_county)
+      release: '2025'
+      publication_date: '2025-09-23T02:15:55Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+  fields:
+    display_name:
+    - census_tiger_place_2025
+    identifiers.census.geoid:
+    - census_tiger_place_2025
+    identifiers.census.geoidfq:
+    - census_tiger_place_2025
+    identifiers.census.statefp:
+    - census_tiger_place_2025
+    identifiers.census.placefp:
+    - census_tiger_place_2025
+    identifiers.usgs.gnis:
+    - census_tiger_place_2025
+    identifiers.census.lsad:
+    - census_tiger_place_2025
+    identifiers.census.classfp:
+    - census_tiger_place_2025
+    identifiers.census.mtfcc:
+    - census_tiger_place_2025
+    identifiers.census.funcstat:
+    - census_tiger_place_2025
+    identifiers.census.namelsad:
+    - census_tiger_place_2025
+    geometries:
+    - census_tiger_place_2025
+    identifiers.census.sldust:
+    - census_sldu_place_2024
+    identifiers.census.sldlst:
+    - census_sldl_place_2024
+    identifiers.census.countyfp:
+    - census_fips_place_by_county_2020
+    identifiers.census.county_names:
+    - census_tiger_county_2025
+    other_names:
+    - census_tiger_place_2025
+    metadata.population:
+    - census_gus_2026_general_purpose
+    jurisdiction_id:
+    - census_gus_2026_general_purpose
+reviews: []
+metadata:
+  population:
+    value: 780995
+    asof: '2024-01-01T00:00:00Z'

@@ -1,24 +1,28 @@
 import pytest
 from pydantic import ValidationError
 
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
+from src.models.shared.source import Source
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.ocdid_rule_engine import (
     ExceptionCategory,
     OCDIDCandidate,
     derive_jurisdiction_candidate,
     generate_candidate,
+    generate_governed_county_candidate,
     slug_segment,
 )
 from src.resolve_government import CensusDivisionRecord
+from src.sources.census_tiger import TigerRecord
 
 
-def _source() -> SourceObj:
-    return SourceObj(
-        field=["government"],
+def _source() -> Source:
+    return Source(
+        slug="census_test_2026",
         source_name="U.S. Census Bureau",
         source_type=SourceType.SCRAPED,
+        license="public-domain",
         source_url="https://www.census.gov/",
         source_description="Controlled test source",
         dataset="test",
@@ -151,6 +155,160 @@ def test_county_candidate():
     )
 
 
+def _county_division(geoid: str, name: str, namelsad: str, classfp: str) -> CensusDivisionRecord:
+    return _division(
+        layer="county",
+        geography_type="county",
+        geoid=geoid,
+        geoidfq=f"0500000US{geoid}",
+        name=name,
+        namelsad=namelsad,
+        state_fips=geoid[:2],
+        place_fips=None,
+        classfp=classfp,
+    )
+
+
+def _county_record(geoid: str, name: str, classfp: str) -> TigerRecord:
+    return TigerRecord(
+        layer="county",
+        geography="county",
+        geoid=geoid,
+        name=name,
+        statefp=geoid[:2],
+        countyfp=geoid[2:],
+        classfp=classfp,
+    )
+
+
+def _baltimore() -> GovernmentRecord:
+    return _government(
+        census_government_id="208246",
+        name="CITY OF BALTIMORE",
+        normalized_name="city of baltimore",
+        state_fips="24",
+        state="MD",
+        county_fips="510",
+        place_fips="04000",
+        county_name="BALTIMORE CITY",
+    )
+
+
+def test_an_independent_city_named_like_a_county_is_county_name_city():
+    candidate = generate_governed_county_candidate(
+        _baltimore(),
+        _county_division("24510", "Baltimore", "Baltimore city", "C7"),
+        state_counties=[
+            _county_record("24005", "Baltimore", "H1"),
+            _county_record("24510", "Baltimore", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:md/county:baltimore_city"
+    assert candidate.rule == "county.independent_city"
+    assert candidate.exception is not None
+    assert candidate.exception.category is ExceptionCategory.SLUG_NAME_OVERRIDE
+
+
+def test_an_independent_city_with_its_own_name_is_county_name():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="208291",
+            name="CITY OF ALEXANDRIA",
+            normalized_name="city of alexandria",
+            state_fips="51",
+            state="VA",
+            county_fips="510",
+            place_fips="01000",
+        ),
+        _county_division("51510", "Alexandria", "Alexandria city", "C7"),
+        state_counties=[
+            _county_record("51013", "Arlington", "H1"),
+            _county_record("51510", "Alexandria", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:va/county:alexandria"
+    assert candidate.rule == "county.default"
+    assert candidate.exception is None
+
+
+def test_a_same_named_county_in_another_state_does_not_rename_an_independent_city():
+    candidate = generate_governed_county_candidate(
+        _baltimore(),
+        _county_division("24510", "Baltimore", "Baltimore city", "C7"),
+        state_counties=[
+            _county_record("99005", "Baltimore", "H1"),
+            _county_record("24510", "Baltimore", "C7"),
+        ],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:md/county:baltimore"
+
+
+def test_a_consolidated_county_keeps_its_county_name():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="161258",
+            name="CITY AND COUNTY OF SAN FRANCISCO",
+            normalized_name="city and county of san francisco",
+            county_fips="075",
+            place_fips="67000",
+        ),
+        _county_division("06075", "San Francisco", "San Francisco County", "H6"),
+        state_counties=[_county_record("06075", "San Francisco", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:ca/county:san_francisco"
+    assert candidate.rule == "county.default"
+
+
+def test_a_consolidated_government_held_on_its_county_takes_the_county_id():
+    candidate = generate_candidate(
+        _government(
+            census_government_id="175728",
+            name="METROPOLITAN GOVERNMENT OF NASHVILLE-DAVIDSON COUNTY",
+            normalized_name="metropolitan government of nashville-davidson county",
+            state_fips="47",
+            state="TN",
+            county_fips="037",
+            place_fips="52004",
+        ),
+        _county_division("47037", "Davidson", "Davidson County", "H6"),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:tn/county:davidson"
+    assert candidate.rule == "municipality.consolidated_county"
+
+
+def test_a_government_held_on_its_consolidated_city_takes_a_place_id():
+    candidate = generate_candidate(
+        _government(
+            census_government_id="207957",
+            name="CITY OF INDIANAPOLIS",
+            normalized_name="city of indianapolis",
+            state_fips="18",
+            state="IN",
+            county_fips="097",
+            place_fips="36003",
+        ),
+        _division(
+            layer="consolidated_city",
+            geography_type="consolidated_city",
+            geoid="1836000",
+            geoidfq="1700000US1836000",
+            name="Indianapolis",
+            namelsad="Indianapolis city",
+            state_fips="18",
+            place_fips=None,
+            concity_fips="36000",
+        ),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:in/place:indianapolis"
+    assert candidate.rule == "municipality.default"
+
+
 def test_municipal_candidate_uses_resolved_division_name():
     government = _government(
         name="CITY OF SAUSALITO",
@@ -210,44 +368,218 @@ def test_mcd_candidate_uses_civic_place_segment_not_census_geography_name():
     )
 
 
-def test_school_candidate_is_state_scoped_and_uses_school_district_segment():
+def _austin_isd_government(**overrides) -> GovernmentRecord:
+    values = {
+        "census_government_id": "213227",
+        "name": "AUSTIN IND SCH DIST 901",
+        "normalized_name": "austin ind sch dist 901",
+        "government_type": GovernmentType.SCHOOL_DISTRICT,
+        "government_subtype": "03 - ELEMENTARY AND SECONDARY",
+        "state": "TX",
+        "state_fips": "48",
+        "county_fips": "453",
+        "place_fips": None,
+        "county_name": "TRAVIS",
+    }
+    values.update(overrides)
+    return _government(**values)
+
+
+def _austin_isd_division() -> CensusDivisionRecord:
+    return _division(
+        layer="school_district_unified",
+        geography_type="school_district",
+        geoid="4808940",
+        geoidfq="9700000US4808940",
+        name="Austin Independent School District",
+        namelsad=None,
+        state_fips="48",
+        county_fips=None,
+        place_fips=None,
+        lea="08940",
+    )
+
+
+def test_school_candidate_is_nested_under_its_county():
+    candidate = generate_candidate(_austin_isd_government(), _austin_isd_division())
+
+    assert candidate.value == (
+        "ocd-division/country:us/state:tx/county:travis/"
+        "school_district:austin_independent_school_district"
+    )
+    assert candidate.rule == "school.county"
+    assert candidate.hierarchy == (
+        "country:us",
+        "state:tx",
+        "county:travis",
+        "school_district:austin_independent_school_district",
+    )
+    assert candidate.transformations == (
+        "state_code.lower",
+        "county_name.slug",
+        "division_name.slug",
+    )
+
+
+def test_school_candidate_carries_its_census_geoid():
+    candidate = generate_candidate(_austin_isd_government(), _austin_isd_division())
+
+    assert candidate.census_geoid == "4808940"
+
+
+def test_a_municipal_candidate_carries_no_census_geoid():
+    candidate = generate_candidate(_government(), _division(name="Sausalito"))
+
+    assert candidate.census_geoid is None
+
+
+def _terrebonne_parish() -> CensusDivisionRecord:
+    return _county_division("22109", "Terrebonne", "Terrebonne Parish", "H6")
+
+
+def _terrebonne_government(**overrides) -> GovernmentRecord:
+    values = {
+        "census_government_id": "127857",
+        "name": "CONSOLIDATED GOVERNMENT OF TERREBONNE",
+        "normalized_name": "consolidated government of terrebonne",
+        "state": "LA",
+        "state_fips": "22",
+        "county_fips": "109",
+        "place_fips": "36255",
+        "county_name": "TERREBONNE",
+    }
+    values.update(overrides)
+    return _government(**values)
+
+
+def test_a_louisiana_county_government_takes_a_parish_id():
+    candidate = generate_candidate(
+        _terrebonne_government(
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            place_fips=None,
+        ),
+        _terrebonne_parish(),
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:terrebonne"
+    assert candidate.rule == "county.default"
+    assert "county_segment.to_parish" in candidate.transformations
+    assert candidate.exception is not None
+    assert candidate.exception.name == "louisiana.parish_segment"
+    assert candidate.exception.category is ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE
+
+
+@pytest.mark.parametrize(
+    ("geoid", "name", "namelsad", "lsad", "expected"),
+    [
+        (
+            "02090", "Fairbanks North Star", "Fairbanks North Star Borough", "04",
+            "ocd-division/country:us/state:ak/borough:fairbanks_north_star",
+        ),
+        (
+            "02110", "Juneau", "Juneau City and Borough", "03",
+            "ocd-division/country:us/state:ak/borough:juneau",
+        ),
+        (
+            "02020", "Anchorage", "Anchorage Municipality", "12",
+            "ocd-division/country:us/state:ak/borough:anchorage",
+        ),
+        (
+            "02050", "Bethel", "Bethel Census Area", "05",
+            "ocd-division/country:us/state:ak/census_area:bethel",
+        ),
+    ],
+)
+def test_an_alaska_county_equivalent_takes_its_borough_or_census_area_id(
+    geoid, name, namelsad, lsad, expected
+):
     candidate = generate_candidate(
         _government(
-            census_government_id="213227",
-            name="AUSTIN IND SCH DIST 901",
-            normalized_name="austin ind sch dist 901",
-            government_type=GovernmentType.SCHOOL_DISTRICT,
-            government_subtype="03 - ELEMENTARY AND SECONDARY",
-            state="TX",
-            state_fips="48",
-            county_fips="453",
+            census_government_id="102345",
+            name=namelsad.upper(),
+            normalized_name=namelsad.lower(),
+            government_type=GovernmentType.COUNTY,
+            government_subtype="1 - COUNTY",
+            state="AK",
+            state_fips="02",
+            county_fips=geoid[2:],
             place_fips=None,
-            county_name="TRAVIS",
+            county_name=name.upper(),
+        ),
+        _county_division(geoid, name, namelsad, "H1").model_copy(update={"lsad": lsad}),
+    )
+
+    assert candidate.value == expected
+    assert candidate.rule == "county.default"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "alaska.county_equivalent_segment"
+    assert candidate.exception.category is ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE
+
+
+def test_a_louisiana_consolidated_government_held_on_its_parish_takes_the_parish_id():
+    candidate = generate_candidate(_terrebonne_government(), _terrebonne_parish())
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:terrebonne"
+    assert candidate.rule == "municipality.consolidated_county"
+
+
+def test_a_louisiana_parish_a_city_governs_takes_a_parish_id():
+    candidate = generate_governed_county_candidate(
+        _government(
+            census_government_id="166094",
+            name="CITY OF NEW ORLEANS",
+            normalized_name="city of new orleans",
+            state="LA",
+            state_fips="22",
+            county_fips="071",
+            place_fips="55000",
+            county_name="ORLEANS",
+        ),
+        _county_division("22071", "Orleans", "Orleans Parish", "H6"),
+        state_counties=[_county_record("22071", "Orleans", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/state:la/parish:orleans"
+
+
+def test_a_louisiana_school_district_is_nested_under_its_parish():
+    candidate = generate_candidate(
+        _austin_isd_government(
+            census_government_id="219005",
+            name="TERREBONNE PARISH SCHOOL BOARD",
+            normalized_name="terrebonne parish school board",
+            state="LA",
+            state_fips="22",
+            county_fips="109",
+            county_name="TERREBONNE",
         ),
         _division(
             layer="school_district_unified",
             geography_type="school_district",
-            geoid="4808940",
-            geoidfq="9700000US4808940",
-            name="Austin Independent School District",
+            geoid="2201740",
+            geoidfq="9700000US2201740",
+            name="Terrebonne Parish",
             namelsad=None,
-            state_fips="48",
+            state_fips="22",
             county_fips=None,
             place_fips=None,
-            lea="08940",
+            lea="01740",
         ),
     )
 
     assert candidate.value == (
-        "ocd-division/country:us/state:tx/"
-        "school_district:austin_independent_school_district"
+        "ocd-division/country:us/state:la/parish:terrebonne/"
+        "school_district:terrebonne_parish"
     )
-    assert candidate.rule == "school.state"
-    assert candidate.hierarchy == (
-        "country:us",
-        "state:tx",
-        "school_district:austin_independent_school_district",
-    )
+    assert candidate.rule == "school.county"
+
+
+def test_school_candidate_requires_a_county_name():
+    with pytest.raises(ValueError, match="county name is required"):
+        generate_candidate(
+            _austin_isd_government(county_name=None), _austin_isd_division()
+        )
 
 
 @pytest.mark.parametrize(
@@ -375,6 +707,48 @@ def test_dc_state_exception_beats_general_state_rule():
     assert candidate.exception is not None
     assert candidate.exception.name == "dc.district_segment"
     assert candidate.exception.category is ExceptionCategory.HIERARCHY_OVERRIDE
+
+
+def _washington_dc() -> GovernmentRecord:
+    return _government(
+        census_government_id="124214",
+        name="CITY OF WASHINGTON DC",
+        normalized_name="city of washington dc",
+        state="DC",
+        state_fips="11",
+        county_fips="001",
+        place_fips="50000",
+        county_name="WASHINGTON DC",
+    )
+
+
+def _dc_county() -> CensusDivisionRecord:
+    return _county_division(
+        "11001", "District of Columbia", "District of Columbia", "H6"
+    )
+
+
+def test_dc_government_held_on_its_county_equivalent_takes_the_district_id():
+    candidate = generate_candidate(_washington_dc(), _dc_county())
+
+    assert candidate.value == "ocd-division/country:us/district:dc"
+    assert candidate.rule == "municipality.dc"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "dc.district_segment"
+    assert candidate.exception.category is ExceptionCategory.HIERARCHY_OVERRIDE
+
+
+def test_dc_county_equivalent_a_city_governs_takes_the_district_id():
+    candidate = generate_governed_county_candidate(
+        _washington_dc(),
+        _dc_county(),
+        state_counties=[_county_record("11001", "District of Columbia", "H6")],
+    )
+
+    assert candidate.value == "ocd-division/country:us/district:dc"
+    assert candidate.rule == "county.dc"
+    assert candidate.exception is not None
+    assert candidate.exception.name == "dc.district_segment"
 
 
 def test_normal_state_does_not_receive_dc_exception():

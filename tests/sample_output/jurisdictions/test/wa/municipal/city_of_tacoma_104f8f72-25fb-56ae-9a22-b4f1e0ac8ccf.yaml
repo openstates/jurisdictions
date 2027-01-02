@@ -1,0 +1,89 @@
+id: 104f8f72-25fb-56ae-9a22-b4f1e0ac8ccf
+ocdid: ocd-jurisdiction/country:us/state:wa/place:tacoma/government
+administrative_levels:
+- locality
+name: City of Tacoma
+display_name: null
+other_names: []
+contact_details: []
+url: https://tacoma.gov/
+classification: government
+feature_flags:
+- identifiers
+- sourcing
+- url
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-09-23T17:17:58Z'
+created_at: '2026-09-23T17:17:58Z'
+updated_at: '2026-09-23T17:17:58Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '176868'
+- authority: census
+  id_type: gus_unit_type
+  value: '2'
+sourcing:
+  sources:
+    census_gus_2026_general_purpose:
+      slug: census_gus_2026_general_purpose
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-09-23T17:17:58Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    census_tiger_place_2025:
+      slug: census_tiger_place_2025
+      source_name: Census TIGER/Line
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/geo/tiger/TIGER2025/PLACE/
+      source_description: TIGER geography resolver input
+      dataset: TIGER/Line Shapefiles, PLACE (attribute table excerpt of tl_2025_06_place,
+        tl_2025_48_place, tl_2025_53_place, tl_2025_11_place)
+      release: '2025'
+      publication_date: '2025-09-22T23:49:10Z'
+      retrieval_date: '2026-09-19T17:12:09Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    tacoma_gov:
+      slug: tacoma_gov
+      source_name: tacoma.gov
+      source_type: programmatically_generated
+      source_url: https://tacoma.gov/
+      source_description: Requested http://www.cityoftacoma.org/; it loaded at this
+        address.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T17:30:01Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    administrative_levels:
+    - census_gus_2026_general_purpose
+    classification:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_pid:
+    - census_gus_2026_general_purpose
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_general_purpose
+    name:
+    - census_gus_2026_general_purpose
+    - census_tiger_place_2025
+    url:
+    - census_gus_2026_general_purpose
+    - tacoma_gov
+reviews: []
+metadata: null

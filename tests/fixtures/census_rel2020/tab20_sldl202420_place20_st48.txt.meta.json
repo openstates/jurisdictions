@@ -1,0 +1,12 @@
+{
+  "dataset": "2020 Census State Legislative District (2024) to Place Relationship File, lower chamber",
+  "filename": "tab20_sldl202420_place20_st48.txt",
+  "publication_date": "2024-10-24T14:41:48+00:00",
+  "release": "2024",
+  "retrieved_at": "2026-12-27T16:45:00+00:00",
+  "sha256": "38a4714608f830d40957c27139b2e8e79c3ef08c4e86cc6ad6f5f37ac7fdd62e",
+  "size_bytes": 1982,
+  "source": "census_rel2020",
+  "source_name": "Census Bureau Relationship Files",
+  "url": "https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_sldl202420_place20_st48.txt"
+}

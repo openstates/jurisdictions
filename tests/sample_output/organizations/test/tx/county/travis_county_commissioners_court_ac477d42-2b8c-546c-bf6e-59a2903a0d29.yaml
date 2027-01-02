@@ -1,0 +1,109 @@
+id: ac477d42-2b8c-546c-bf6e-59a2903a0d29
+ocdid: ocd-organization/ac477d42-2b8c-546c-bf6e-59a2903a0d29
+jurisdiction_id: ocd-jurisdiction/country:us/state:tx/county:travis/government
+parent_id: null
+name: Travis County Commissioners Court
+classification: legislature
+other_names: []
+description: null
+image: null
+term_rules: The commissioners court is composed of the county judge, elected by the
+  qualified voters of the county, and four county commissioners, one elected by the
+  qualified voters of each of the four commissioners precincts. The county judge and
+  each commissioner hold office for four years (Texas Constitution Art. V §§15, 18;
+  Local Government Code §81.001).
+url: null
+contact_details: []
+total_seats: 5
+number_of_employees: null
+legislative_sessions: []
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    texas_constitution_article_5:
+      slug: texas_constitution_article_5
+      source_name: Texas Constitution, Article 5
+      source_type: human_researched
+      source_url: https://statutes.capitol.texas.gov/Docs/CN/htm/CN.5.htm
+      source_description: Art. V §15 (county judge) and §18 (commissioners court).
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    texas_local_government_code_chapter_81:
+      slug: texas_local_government_code_chapter_81
+      source_name: Texas Local Government Code, Chapter 81
+      source_type: human_researched
+      source_url: https://statutes.capitol.texas.gov/Docs/LG/htm/LG.81.htm
+      source_description: §81.001, members of the commissioners court.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    travis_county_commissioners_court:
+      slug: travis_county_commissioners_court
+      source_name: Travis County Commissioners Court
+      source_type: human_researched
+      source_url: https://www.traviscountytx.gov/commissioners-court
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    travis_county_commissioners_court_meetings:
+      slug: travis_county_commissioners_court_meetings
+      source_name: Travis County Clerk Commissioners Court
+      source_type: human_researched
+      source_url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    name:
+    - texas_constitution_article_5
+    - texas_local_government_code_chapter_81
+    classification:
+    - texas_constitution_article_5
+    - texas_local_government_code_chapter_81
+    jurisdiction_id:
+    - texas_constitution_article_5
+    - texas_local_government_code_chapter_81
+    total_seats:
+    - texas_constitution_article_5
+    - texas_local_government_code_chapter_81
+    term_rules:
+    - texas_constitution_article_5
+    - texas_local_government_code_chapter_81
+    metadata.urls:
+    - travis_county_commissioners_court
+    - travis_county_commissioners_court_meetings
+reviews: []
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://www.traviscountytx.gov/commissioners-court
+  - url_type: meetings
+    description: null
+    url: https://countyclerk.traviscountytx.gov/departments/commissioners-court/

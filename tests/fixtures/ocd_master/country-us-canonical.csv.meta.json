@@ -1,0 +1,12 @@
+{
+  "dataset": "ocd-division-ids/identifiers/country-us.csv (excerpt: the golden roster, the District of Columbia, and the Texas golden set)",
+  "filename": "country-us-canonical.csv",
+  "publication_date": null,
+  "release": "master",
+  "retrieved_at": "2026-12-27T01:05:55+00:00",
+  "sha256": "9878f8555db3fc1d16f68bb144d2fc442ca5c85835abe2cbebfb1c5fd20e9238",
+  "size_bytes": 2032,
+  "source": "ocd_master",
+  "source_name": "Open Civic Data",
+  "url": "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers/country-us.csv"
+}

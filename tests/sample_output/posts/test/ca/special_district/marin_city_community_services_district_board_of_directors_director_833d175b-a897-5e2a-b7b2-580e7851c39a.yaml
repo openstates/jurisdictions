@@ -1,0 +1,90 @@
+id: 833d175b-a897-5e2a-b7b2-580e7851c39a
+ocdid: ocd-post/833d175b-a897-5e2a-b7b2-580e7851c39a
+organization_id: ocd-organization/c780a0d3-9342-5153-b3d3-b380d659f154
+label: Director
+other_labels: []
+role: Director
+classification: at_large
+division_id: null
+contact_details: []
+links: []
+is_partisan: null
+selection: elected
+maximum_memberships: 5
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    marin_lafco_marin_city_csd:
+      slug: marin_lafco_marin_city_csd
+      source_name: Marin LAFCO
+      source_type: human_researched
+      source_url: https://www.marinlafco.org/marin-city-community-services-district
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    california_government_code_61040:
+      slug: california_government_code_61040
+      source_name: California Government Code §61040
+      source_type: human_researched
+      source_url: https://www.leginfo.ca.gov/pub/13-14/bill/asm/ab_2451-2500/ab_2455_bill_20140920_chaptered.htm
+      source_description: AB 2455 (Stats. 2014, ch. 505), chaptered text of §61040.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    california_government_code_61042:
+      slug: california_government_code_61042
+      source_name: California Government Code §61042
+      source_type: human_researched
+      source_url: https://www.leginfo.ca.gov/pub/05-06/bill/sen/sb_0101-0150/sb_135_bill_20050922_chaptered.html
+      source_description: SB 135 (Stats. 2005, ch. 249), chaptered text of §61042.
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+    label:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+    role:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+    classification:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+    maximum_memberships:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+    selection:
+    - marin_lafco_marin_city_csd
+    - california_government_code_61040
+    - california_government_code_61042
+reviews: []
+metadata: null

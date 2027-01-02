@@ -82,7 +82,7 @@ ISO 8601 timestamps:
 
 | Field | Meaning |
 | --- | --- |
-| `source` | Cache directory key: `census_governments`, `census_gus`, `tiger`, `ocd_master`. |
+| `source` | Cache directory key: `census_governments`, `census_gus`, `tiger`, `ocd_master`, `census_codes`, `nces_edge`. |
 | `source_name` | Provider name as it appears in `SourceObj.source_name`. |
 | `dataset` | Product within the provider (`SourceObj.dataset`). |
 | `release` | Provider release, vintage, or version (`SourceObj.release`). |
@@ -306,7 +306,7 @@ That string, with `%3D` and literal apostrophes, is what the golden
 Sausalito geometry cites. `geometry_url(config, record)` picks the CDP
 layer for PLACE rows that are census designated places. A geometry's
 `Source` cites the MapServer URL (`tigerweb_service_url`), release = the
-TIGER/Line year, and `valid_from` = `series_as_of(year)`, January 1 of the
+TIGER/Line year, and `valid_from` = `series_asof(year)`, January 1 of the
 release year.
 
 Fixtures under `tests/fixtures/tiger/` are attribute-table excerpts, one
@@ -314,15 +314,33 @@ CSV per layer, with no geometry. National layers cite the exact zip; the
 per-state layers cite the layer directory and name the state files the
 rows came from in `dataset`.
 
-### 7.3 2020 decennial place populations (`src/sources/census_2020_population.py`)
+### 7.3 County links (`src/sources/county_links.py`)
+
+TIGER/Line place and school district rows carry no county, and either can
+lie in several counties. Two reference files list every county each one
+lies in:
+
+| Geography | File | Snapshot key | Format |
+| --- | --- | --- | --- |
+| Place, CDPs included | `https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt` | `census_codes` | Pipe-delimited; one row per place per county; `STATEFP` + `PLACEFP` is the place GEOID |
+| School district | `https://nces.ed.gov/programs/edge/data/GRF25.zip` (`grf25_lea_county.xlsx` inside) | `nces_edge` | Workbook; one row per district per county; `LEAID` is the district GEOID, `STCOUNTY` the county GEOID |
+
+County subdivisions take their county from their own TIGER/Line row. County
+names come from the TIGER/Line county layer's `NAME`. The place file is the
+2020 vintage, the newest the Census Bureau publishes; a place incorporated
+since then has no county link and lists no county. Fixtures:
+`tests/fixtures/census_codes/` holds a place-by-county excerpt; the NCES zip
+is built in the test.
+
+### 7.4 2020 decennial place populations (`src/sources/census_2020_population.py`)
 
 A Census place with no government-units record, such as a statistical
 CDP, takes its Division population from the 2020 decennial count: the
 `POP100` attribute of the TIGERweb `tigerWMS_Census2020` place layers
 (26 Incorporated Places, 28 Census Designated Places). The count describes
-Census Day, so `metadata.population.as_of` is `2020-04-01`.
+Census Day, so `metadata.population.asof` is `2020-04-01`.
 `parse_csv_snapshot(snapshot)` reads a `GEOID,NAME,LSADC,POP100` excerpt
-into a `DecennialPopulationTable` keyed by GEOID, with a `SourceObj` from
+into a `DecennialPopulationTable` keyed by GEOID, with a `Source` from
 the snapshot sidecar; a non-numeric GEOID or `POP100`, or a duplicate
 GEOID, raises. The fixture is
 `tests/fixtures/census_2020/census2020_place_pop100.csv`.

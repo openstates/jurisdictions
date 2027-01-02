@@ -1,0 +1,71 @@
+id: 6f905bc9-ebe8-5b22-9f5a-a100d633b4a6
+ocdid: ocd-post/6f905bc9-ebe8-5b22-9f5a-a100d633b4a6
+organization_id: ocd-organization/9dd7d850-c1ac-5d4c-952d-0a577ef6e348
+label: At-Large Position 9
+other_labels: []
+role: Trustee
+classification: at_large
+division_id: null
+contact_details: []
+links: []
+is_partisan: null
+selection: elected
+maximum_memberships: 1
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    austin_isd_policy_bbb_local:
+      slug: austin_isd_policy_bbb_local
+      source_name: Austin ISD Board Policy BBB(LOCAL)
+      source_type: human_researched
+      source_url: https://pol.tasb.org/PolicyOnline/PolicyDetails?key=1146&code=BBB
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    austin_isd_board:
+      slug: austin_isd_board
+      source_name: Austin ISD Board of Trustees
+      source_type: human_researched
+      source_url: https://www.austinisd.org/board
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+    label:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+    role:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+    classification:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+    maximum_memberships:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+    selection:
+    - austin_isd_policy_bbb_local
+    - austin_isd_board
+reviews: []
+metadata: null

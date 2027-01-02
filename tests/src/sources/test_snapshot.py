@@ -1,14 +1,16 @@
 """Tests for the source snapshot layer: fetch, verify, cache, provenance."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
-from src.errors import SnapshotIntegrityError, SnapshotMetadataError
-from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from civic_schemas.shared.source import SourceType
+from src.errors import SnapshotIntegrityError, SnapshotMetadataError, SourceLicenseError
+from src.sources.downloader import AsyncDownloader
+from src.sources.licenses import CC0, FEDERAL_WORK
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
@@ -19,44 +21,45 @@ from src.sources.snapshot import (
     sha256_of_bytes,
     sha256_of_file,
     sidecar_path,
-    source_obj_from_snapshot,
+    source_from_snapshot,
     verify_snapshot,
     write_metadata,
 )
 
 URL = "https://example.com/data/units.csv"
 CONTENT = b"id,name\n1,alpha\n2,beta\n"
-RETRIEVED_AT = datetime(2026, 9, 18, 12, 0, tzinfo=timezone.utc)
-PUBLISHED_AT = datetime(2025, 3, 1, tzinfo=timezone.utc)
+RETRIEVED_AT = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
+PUBLISHED_AT = datetime(2025, 3, 1, tzinfo=UTC)
+SLUG = "example_units_2025"
 
 
 def make_spec(**overrides) -> SnapshotSpec:
-    fields = dict(
-        source="example",
-        source_name="Example Provider",
-        dataset="Example Units",
-        release="2025",
-        filename="units.csv",
-        url=URL,
-        publication_date=PUBLISHED_AT,
-    )
+    fields = {
+        "source": "example",
+        "source_name": "Example Provider",
+        "dataset": "Example Units",
+        "release": "2025",
+        "filename": "units.csv",
+        "url": URL,
+        "publication_date": PUBLISHED_AT,
+    }
     fields.update(overrides)
     return SnapshotSpec(**fields)
 
 
 def make_metadata(**overrides) -> SnapshotMetadata:
-    fields = dict(
-        source="example",
-        source_name="Example Provider",
-        dataset="Example Units",
-        release="2025",
-        filename="units.csv",
-        url=URL,
-        sha256=sha256_of_bytes(CONTENT),
-        size_bytes=len(CONTENT),
-        retrieved_at=RETRIEVED_AT,
-        publication_date=PUBLISHED_AT,
-    )
+    fields = {
+        "source": "example",
+        "source_name": "Example Provider",
+        "dataset": "Example Units",
+        "release": "2025",
+        "filename": "units.csv",
+        "url": URL,
+        "sha256": sha256_of_bytes(CONTENT),
+        "size_bytes": len(CONTENT),
+        "retrieved_at": RETRIEVED_AT,
+        "publication_date": PUBLISHED_AT,
+    }
     fields.update(overrides)
     return SnapshotMetadata(**fields)
 
@@ -173,12 +176,33 @@ class TestLoadAndVerify:
             )
 
 
-class TestSourceObj:
-    def test_fields_map_onto_source_obj(self):
-        source = source_obj_from_snapshot(
-            make_metadata(), field=["government_identifiers"]
-        )
-        assert source.field == ["government_identifiers"]
+class TestSource:
+    def test_the_source_carries_the_snapshot_sources_license(self):
+        source = source_from_snapshot(make_metadata(source="tiger"), slug=SLUG)
+
+        assert source.license == FEDERAL_WORK.license
+        assert source.license_url == FEDERAL_WORK.license_url
+
+    def test_a_given_license_is_used_instead(self):
+        source = source_from_snapshot(make_metadata(source="tiger"), slug=SLUG, license=CC0)
+
+        assert source.license == "CC0-1.0"
+
+    def test_a_snapshot_source_without_a_license_is_an_error(self):
+        with pytest.raises(SourceLicenseError, match="no license recorded"):
+            source_from_snapshot(make_metadata(source="unlisted_source"), slug=SLUG)
+
+    def test_the_source_takes_the_given_slug(self):
+        source = source_from_snapshot(make_metadata(), slug=SLUG, license=CC0)
+
+        assert source.slug == SLUG
+
+    def test_a_malformed_slug_is_rejected(self):
+        with pytest.raises(ValidationError, match="slug"):
+            source_from_snapshot(make_metadata(), slug="Example Units", license=CC0)
+
+    def test_fields_map_onto_source(self):
+        source = source_from_snapshot(make_metadata(), slug=SLUG, license=CC0)
         assert source.source_name == "Example Provider"
         assert source.source_type == SourceType.SCRAPED
         assert str(source.source_url) == URL
@@ -189,11 +213,12 @@ class TestSourceObj:
         assert source.retrieval_date == RETRIEVED_AT
 
     def test_unknown_publication_date_stays_none(self):
-        source = source_obj_from_snapshot(
+        source = source_from_snapshot(
             make_metadata(publication_date=None),
-            field=["geometries"],
+            slug=SLUG,
             source_type=SourceType.HUMAN,
             source_description="curated",
+            license=CC0,
         )
         assert source.publication_date is None
         assert source.source_type == SourceType.HUMAN
@@ -267,7 +292,7 @@ class TestFetch:
             return_value=httpx.Response(200, content=CONTENT)
         )
         store = SnapshotStore(tmp_path)
-        later = datetime(2026, 9, 19, tzinfo=timezone.utc)
+        later = datetime(2026, 9, 19, tzinfo=UTC)
         async with AsyncDownloader() as downloader:
             first = await store.fetch(
                 make_spec(), downloader, retrieved_at=RETRIEVED_AT
@@ -284,7 +309,7 @@ class TestFetch:
             return_value=httpx.Response(200, content=CONTENT)
         )
         store = SnapshotStore(tmp_path)
-        later = datetime(2026, 9, 19, tzinfo=timezone.utc)
+        later = datetime(2026, 9, 19, tzinfo=UTC)
         async with AsyncDownloader() as downloader:
             await store.fetch(make_spec(), downloader, retrieved_at=RETRIEVED_AT)
             refreshed = await store.fetch(
@@ -302,7 +327,7 @@ class TestFetch:
         store = SnapshotStore(tmp_path)
         cached = store.put(make_spec(), CONTENT, retrieved_at=RETRIEVED_AT)
         cached.path.write_bytes(b"corrupted")
-        later = datetime(2026, 9, 19, tzinfo=timezone.utc)
+        later = datetime(2026, 9, 19, tzinfo=UTC)
 
         async with AsyncDownloader() as downloader:
             snapshot = await store.fetch(make_spec(), downloader, retrieved_at=later)

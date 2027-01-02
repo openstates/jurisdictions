@@ -1,0 +1,12 @@
+{
+  "dataset": "2020 FIPS Codes, National Place by County (excerpt: Marin City, Sausalito, Washington, Austin, Seattle, Tacoma)",
+  "filename": "national_place_by_county2020.txt",
+  "publication_date": "2023-02-13T00:00:00+00:00",
+  "release": "2020",
+  "retrieved_at": "2026-12-13T00:00:00+00:00",
+  "sha256": "cd81a643cc6a5ca3ae7ae4f096b1a552fd329ee9054ba8ed2d92f27d44250ba2",
+  "size_bytes": 853,
+  "source": "census_codes",
+  "source_name": "Census Bureau FIPS Codes",
+  "url": "https://www2.census.gov/geo/docs/reference/codes2020/national_place_by_county2020.txt"
+}

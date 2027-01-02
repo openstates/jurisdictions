@@ -8,14 +8,15 @@ Phase 8.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from enum import Enum
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.ocdid import OCDIdParsed
+from civic_schemas.shared.ocdid import OCDIdParsed
 from src.normalize_government import GovernmentRecord, GovernmentType
 from src.resolve_government import CensusDivisionRecord
-
+from src.sources.census_tiger import INDEPENDENT_CITY_CLASS_CODE, TigerRecord
 
 RULE_VERSION = "1"
 
@@ -40,7 +41,12 @@ class OCDIDException(BaseModel):
 
 
 class OCDIDCandidate(BaseModel):
-    """One proposed OCD ID plus the rule and transformations that produced it."""
+    """One proposed OCD ID plus the rule and transformations that produced it.
+
+    ``census_geoid`` is the Census GEOID that Open Civic Data records, in its
+    ``census_geoid`` column, for the division the candidate names. When it is
+    set, validation looks the division up by that identifier first.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -50,6 +56,7 @@ class OCDIDCandidate(BaseModel):
     transformations: tuple[str, ...]
     hierarchy: tuple[str, ...]
     exception: OCDIDException | None = None
+    census_geoid: str | None = None
 
 
 def slug_segment(value: str) -> str:
@@ -70,6 +77,7 @@ def _division_candidate(
     rule: str,
     transformations: tuple[str, ...],
     exception: OCDIDException | None = None,
+    census_geoid: str | None = None,
 ) -> OCDIDCandidate:
     value = "ocd-division/" + "/".join(hierarchy)
 
@@ -83,6 +91,7 @@ def _division_candidate(
         transformations=transformations,
         hierarchy=hierarchy,
         exception=exception,
+        census_geoid=census_geoid,
     )
 
 
@@ -107,31 +116,39 @@ def _jurisdiction_candidate(
     )
 
 
+def _is_dc(government: GovernmentRecord) -> bool:
+    return government.state.strip().upper() == "DC"
+
+
+def _dc_candidate(rule: str, transformation: str) -> OCDIDCandidate:
+    # Washington, DC is represented canonically with a district segment.
+    # Its Census state equivalent and county equivalent cover the same area,
+    # and Open Civic Data lists no state, county or place id for either.
+    return _division_candidate(
+        hierarchy=(
+            "country:us",
+            "district:dc",
+        ),
+        rule=rule,
+        transformations=(
+            "state_code.lower",
+            transformation,
+        ),
+        exception=OCDIDException(
+            name="dc.district_segment",
+            category=ExceptionCategory.HIERARCHY_OVERRIDE,
+        ),
+    )
+
+
 def _state_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
     del division
 
-    # Washington, DC is represented canonically with a district segment,
-    # not the general state segment that its Census state-equivalent record
-    # would otherwise produce.
-    if government.state.strip().upper() == "DC":
-        return _division_candidate(
-            hierarchy=(
-                "country:us",
-                "district:dc",
-            ),
-            rule="state.dc",
-            transformations=(
-                "state_code.lower",
-                "state_segment.to_district",
-            ),
-            exception=OCDIDException(
-                name="dc.district_segment",
-                category=ExceptionCategory.HIERARCHY_OVERRIDE,
-            ),
-        )
+    if _is_dc(government):
+        return _dc_candidate("state.dc", "state_segment.to_district")
 
     hierarchy = (
         "country:us",
@@ -144,18 +161,70 @@ def _state_candidate(
     )
 
 
+class _CountySegment(BaseModel):
+    """The county segment of a candidate and how it departs from ``county:``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    segment: str
+    transformations: tuple[str, ...] = ()
+    exception: OCDIDException | None = None
+
+
+# Census LSAD codes of Alaska's county equivalents, and the segment type Open
+# Civic Data names each with: a borough (04), city and borough (03) or
+# municipality (12) is ``borough:<name>``, a census area (05) ``census_area:<name>``.
+_ALASKA_SEGMENT_TYPES = {
+    "03": "borough",
+    "04": "borough",
+    "12": "borough",
+    "05": "census_area",
+}
+
+
+def _county_segment(
+    government: GovernmentRecord, county: str, lsad: str | None = None
+) -> _CountySegment:
+    state = government.state.strip().upper()
+    if state == "AK" and lsad in _ALASKA_SEGMENT_TYPES:
+        segment_type = _ALASKA_SEGMENT_TYPES[lsad]
+        return _CountySegment(
+            segment=f"{segment_type}:{county}",
+            transformations=(f"county_segment.to_{segment_type}",),
+            exception=OCDIDException(
+                name="alaska.county_equivalent_segment",
+                category=ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE,
+            ),
+        )
+    # Open Civic Data names every Louisiana county equivalent ``parish:<name>``.
+    if state == "LA":
+        return _CountySegment(
+            segment=f"parish:{county}",
+            transformations=("county_segment.to_parish",),
+            exception=OCDIDException(
+                name="louisiana.parish_segment",
+                category=ExceptionCategory.GEOGRAPHY_MAPPING_OVERRIDE,
+            ),
+        )
+    return _CountySegment(segment=f"county:{county}")
+
+
 def _county_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
+    if _is_dc(government):
+        return _dc_candidate("county.dc", "county_segment.to_district")
+
     county = slug_segment(division.name)
     if not county:
         raise ValueError("resolved county name is required for OCDID generation")
 
+    segment = _county_segment(government, county, division.lsad)
     hierarchy = (
         "country:us",
         _state_segment(government),
-        f"county:{county}",
+        segment.segment,
     )
     return _division_candidate(
         hierarchy=hierarchy,
@@ -163,8 +232,66 @@ def _county_candidate(
         transformations=(
             "state_code.lower",
             "division_name.slug",
+            *segment.transformations,
+        ),
+        exception=segment.exception,
+    )
+
+
+def generate_governed_county_candidate(
+    government: GovernmentRecord,
+    county: CensusDivisionRecord,
+    *,
+    state_counties: Iterable[TigerRecord],
+) -> OCDIDCandidate:
+    """Generate the OCD Division ID candidate for a county a city governs.
+
+    ``state_counties`` holds the TIGER county records to compare names with.
+    Open Civic Data names an independent city ``county:<name>_city`` when
+    another county in its state has the same name (``county:baltimore_city``
+    beside ``county:baltimore``), and ``county:<name>`` otherwise.
+    """
+    shares_name = county.classfp == INDEPENDENT_CITY_CLASS_CODE and any(
+        record.geography == "county"
+        and record.statefp == county.state_fips
+        and record.geoid != county.geoid
+        and record.name == county.name
+        for record in state_counties
+    )
+    if not shares_name:
+        return _county_candidate(government, county)
+
+    hierarchy = (
+        "country:us",
+        _state_segment(government),
+        f"county:{slug_segment(county.name)}_city",
+    )
+    return _division_candidate(
+        hierarchy=hierarchy,
+        rule="county.independent_city",
+        transformations=(
+            "state_code.lower",
+            "division_name.slug",
+            "independent_city.suffix",
+        ),
+        exception=OCDIDException(
+            name="independent_city.shared_county_name",
+            category=ExceptionCategory.SLUG_NAME_OVERRIDE,
         ),
     )
+
+
+def _consolidated_county_candidate(
+    government: GovernmentRecord,
+    division: CensusDivisionRecord,
+) -> OCDIDCandidate:
+    # A consolidated government with no Census place of its own is held on
+    # the county it governs, as Open Civic Data advises for Nashville,
+    # Louisville, Athens, Augusta and Butte.
+    if _is_dc(government):
+        return _dc_candidate("municipality.dc", "county_segment.to_district")
+    county = _county_candidate(government, division)
+    return county.model_copy(update={"rule": "municipality.consolidated_county"})
 
 
 def _municipal_candidate(
@@ -205,10 +332,11 @@ def _mcd_candidate(
 
     # Census geography is a county subdivision, but existing U.S. civic OCD
     # identifiers represent functioning towns/townships as place segments.
+    segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
         _state_segment(government),
-        f"county:{county}",
+        segment.segment,
         f"place:{place}",
     )
     return _division_candidate(
@@ -218,7 +346,9 @@ def _mcd_candidate(
             "state_code.lower",
             "county_name.slug",
             "division_name.slug",
+            *segment.transformations,
         ),
+        exception=segment.exception,
     )
 
 
@@ -226,24 +356,37 @@ def _school_candidate(
     government: GovernmentRecord,
     division: CensusDivisionRecord,
 ) -> OCDIDCandidate:
+    if not government.county_name:
+        raise ValueError("county name is required for school district OCDID generation")
+
+    county = slug_segment(government.county_name)
     school = slug_segment(division.name)
-    if not school:
+    if not county or not school:
         raise ValueError(
-            "resolved school district name is required for OCDID generation"
+            "county and resolved school district names are required for OCDID generation"
         )
 
+    # Open Civic Data files a school district under the county of its government
+    # and names it after NCES, so the roster row is found by the district's
+    # GEOID, which Open Civic Data records without a type prefix.
+    segment = _county_segment(government, county)
     hierarchy = (
         "country:us",
         _state_segment(government),
+        segment.segment,
         f"school_district:{school}",
     )
     return _division_candidate(
         hierarchy=hierarchy,
-        rule="school.state",
+        rule="school.county",
         transformations=(
             "state_code.lower",
+            "county_name.slug",
             "division_name.slug",
+            *segment.transformations,
         ),
+        exception=segment.exception,
+        census_geoid=division.geoid,
     )
 
 
@@ -263,6 +406,8 @@ def generate_candidate(
         return _county_candidate(government, division)
 
     if government.government_type is GovernmentType.MUNICIPAL:
+        if division.geography_type == "county":
+            return _consolidated_county_candidate(government, division)
         return _municipal_candidate(government, division)
 
     if government.government_type is GovernmentType.TOWNSHIP_MCD:

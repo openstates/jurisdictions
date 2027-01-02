@@ -1,0 +1,52 @@
+id: 838ef418-58d9-5a70-85d5-7f63302d57c0
+ocdid: ocd-post/838ef418-58d9-5a70-85d5-7f63302d57c0
+organization_id: ocd-organization/7204a297-468e-556d-8a67-dbf70f0a2e95
+label: '49'
+other_labels: []
+role: Representative
+classification: district
+division_id: ocd-division/country:us/state:tx/sldl:49
+contact_details: []
+links: []
+is_partisan: null
+selection: null
+maximum_memberships: 1
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    openstates_metadata:
+      slug: openstates_metadata
+      source_name: Open States
+      source_type: programmatically_generated
+      source_url: https://pypi.org/project/openstates-metadata/2026.12.22/
+      source_description: null
+      dataset: openstates-metadata
+      release: 2026.12.22
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: MIT
+      license_url: https://opensource.org/license/mit
+      credit: null
+  fields:
+    organization_id:
+    - openstates_metadata
+    label:
+    - openstates_metadata
+    role:
+    - openstates_metadata
+    classification:
+    - openstates_metadata
+    division_id:
+    - openstates_metadata
+    maximum_memberships:
+    - openstates_metadata
+reviews: []
+metadata: null

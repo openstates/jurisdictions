@@ -3,7 +3,7 @@ id: sample-output-migration
 type: rework-migration-log
 owner: rework
 status: active
-last_updated: 2026-09-14
+last_updated: 2026-12-12
 tags: [rework, phase-2, models, sample-output, migration]
 scope: "Structural changes to Pydantic models that will require regeneration of tests/sample_output/** in Phase 11 (#142)."
 ---
@@ -18,6 +18,123 @@ tasks — a maintainer regenerates it in Phase 11 (issue #142) with the
 explicit fixture-regeneration command from Task 3.5.
 
 This document is the audit trail that Phase 11 works from.
+
+## Golden files migrated to the current models (2026-12-12, #142)
+
+Maintainer-approved conversion of the twelve Division and Jurisdiction
+files under `tests/sample_output/divisions` and `.../jurisdictions` to the
+current `civic_schemas` / `src/models` shape. `quarantine/` and
+`updated_output_for_review/` were not touched. Each file was converted from
+the checked-in YAML, validated through `src.models`, written with
+`src/render_yaml.write_yaml_record`, and read back to identical bytes. All
+twelve now construct, including the Marin City Jurisdiction.
+
+### Mapping (`STRUCTURAL`, `IDENTIFIER_MIGRATION`)
+
+| Old | New |
+| --- | --- |
+| `id` | UUID5 from the current derivation; filenames change with it (they match `updated_output_for_review/`) |
+| `last_updated` | `created_at` and `updated_at` (same value) |
+| `sourcing: [ {field: [...], ...} ]` | `sourcing: {sources: {key: Source}, fields: {path: [key]}}`; `source_url: {url: …}` → scalar |
+| Division `government_identifiers[]` (each with `source`) | `identifiers[]` of `{authority, id_type, value}`; each identifier's source cited under `identifiers.<authority>.<id_type>` |
+| Division `geometries[].identifiers`, `geometries[].source` | removed; identifiers not already listed join `identifiers` (ANC `dcgis/anc_id`); the geometry is cited under `geometries` |
+| Division `children` | removed |
+| Division `valid_asof`, `valid_thru` | `valid_from`, `valid_to` (only ANC 1A has a value: `valid_from` 2023-01-01) |
+| Division `metadata.population.population` | `metadata.population.value` |
+| Division `classification` (new) | derived from the ocdid (`cdp`, `place`, `council_district`) |
+| Jurisdiction `term` | one Organization: `number_of_positions` → `total_seats`, `term_description` → `term_rules`; `term` citations move to the Organization's sourcing (`total_seats`, `term_rules`) |
+| Jurisdiction `legislative_sessions: {}` | removed |
+
+Geometry windows and DCGIS source provenance follow the decisions logged in
+§"TIGER 2025 geometry validity window and release" below (`BUG_FIX`,
+`EXPECTED_NEW_FIELD`).
+
+### Values added or corrected (maintainer-approved)
+
+- **Organizations** (`EXPECTED_NEW_FIELD`): Seattle, Tacoma, Austin, and
+  Sausalito City Council (`legislature`); Advisory Neighborhood Commission
+  1A (`commission`); Marin City Community Services District Board of
+  Directors (`board`).
+- **Austin term limit:** "Term limit: 2 consecutive terms." appended to
+  `term_rules`. Marin's `term_limits: unknown` and the null limits are
+  dropped.
+- **Marin term end date:** `last_known_term_end_date` 2026-12-31 dropped;
+  an Organization has no such field and the value was rejected in review
+  (D05).
+- **ANC 1A:** `metadata.mailing_address` → the Organization's `address`
+  contact; `metadata.official_website` (anc1a.org) → the Organization's
+  `url`. Marin's `metadata.special_district_type` and ANC's Division
+  `metadata.source` stay in `metadata`.
+- **Population:** `as_of: 2020-04-01` (2020 Census Day) added to Marin
+  City's population.
+- **`SOURCE_CORRECTION`:** source name "Census 2020 Decceennial Census" →
+  "Census 2020 Decennial Census".
+- **D01 (`SOURCE_CORRECTION`):** Marin City `placefp` `46420` → `45820`
+  (GEOID 0645820; matches `tests/fixtures/tiger/tl_2025_place.csv`).
+- **D02 (`BUG_FIX`):** Marin City Division `jurisdiction_id`
+  `…/governing_board` → `…/special_purpose_district`, the Jurisdiction's
+  ocdid. `tests/sample_data/testing_ocd_sample.csv` still carries a
+  `governing_board` variant; not changed.
+
+### Follow-up value fixes from the sample-output review (2026-12-12)
+
+Maintainer-approved, from `ai_tools/planning/rework-sample-output-review.md`:
+
+- **Sausalito Division (`EXPECTED_NEW_FIELD`):** `census/placefp` `70364`
+  added (review PASS; matches `tests/fixtures/sources/civicdata_divisions.csv`),
+  cited to civicdata.tech.
+- **Tacoma Division (`EXPECTED_NEW_FIELD`):** `census/placefp` `70000`
+  added (review PASS; matches the same fixture), covered by the existing
+  `identifiers` citation.
+- **Austin Council District 8 Division, D10 (`SOURCE_CORRECTION`):** the
+  Austin CCD codes `census/geoid` `4845390165`, `census/lsad` `22`, and
+  `census/namelsad` `Austin city: council district 8` removed; the
+  district's own id `city_of_austin/council_district` `8` added, cited to
+  the City of Austin ArcGIS Hub. Identifier citations are now per
+  identifier. The parent city's codes (GEOID `4805000`, PLACEFP `05000`,
+  LSAD `25`) are not added: `identifiers` describes the Division itself,
+  and the parent city is named by the ocdid's `place:austin` segment. The
+  remaining state, county, and legislative identifiers are unchanged (D12
+  is still open).
+- **Tacoma City Council, D16:** "Term limit: no more than ten consecutive
+  years on the council, as councilmember, mayor, or both (City Charter
+  §2.3.5)." appended to `term_rules`, which already cites the Tacoma City
+  Charter.
+
+### Golden Divisions added for disambiguation (2026-12-12)
+
+Eight maintainer-approved Divisions, added to `div_list` in
+`tests/fixtures/divisions_sample.py`. Census values were checked against
+TIGERweb, DC values against DCGIS, on 2026-12-12.
+
+- Parents of existing golden children: Austin city TX (`place:austin`,
+  4805000), Seattle city (`place:seattle`, 5363000), ANC 1A
+  (`district:dc/anc:1a`, DCGIS 2023 ANC layer), Marin County
+  (`county:marin`, 06041).
+- Name collisions: Austin city MN (`state:mn/place:austin`, 2702908) and
+  Austin township, Mower County MN (`state:mn/county:mower/place:austin`,
+  cousub 2709902926, LSAD 44).
+- Overlap: Sausalito Marin City School District
+  (`county:marin/school_district:sausalito_marin_city`, TIGER "Sausalito
+  Elementary School District", 0636000, CDS 2165474), with `contains`
+  relationships to Sausalito and Marin City; both lie wholly inside its
+  TIGER boundary.
+- Retired id: ANC 1A district 11 (`anc:1a/council_district:11`, DCGIS 2013
+  SMD 1A11), `valid_from` 2013-01-01, `valid_to` 2022-12-31. The end date
+  matches the retire entry's `valid_through` in
+  `config/ocd_master_overrides.yaml` (#223), OCD's last-valid-day
+  convention, which the pipeline copies from `validThrough` into `valid_to`.
+
+The harness test that expected 12 regenerated files now compares the count
+with the golden tree (maintainer-approved).
+
+### Not addressed
+
+Review findings D03–D25 other than those above remain open, including the
+Seattle district identifiers that describe the parent city (D11), ANC 1A's
+commission-wide geometry layer and district id (D08, D09), Austin's term
+limit wording (D15), and the Austin validation fixture's parent-city codes
+in `tests/fixtures/sources/civicdata_divisions.csv` (D21).
 
 ## Task 2.4 — External identifiers (2026-08-15)
 
@@ -148,10 +265,10 @@ need to reconcile:
    Division whose boundary came from Census TIGER in one period and from
    a municipal portal in another attributes each version correctly.
 
-6. **New helper `sort_geometries(geometries)`** orders versions
-   oldest-first by `valid_from`, with `None` (unbounded start) first and
-   a stable sort for ties, so multi-version serialization stays
-   deterministic (rework §32).
+6. **Removed: `sort_geometries(geometries)`.** A Division holds geometry
+   from one series only; all its geometries share one validity window, and
+   boundary history is kept by versioning files across runs. Geometry
+   provenance is cited once, under `geometries`, in the Division's sourcing.
 
 ### Changes deferred to Phase 11 (#142)
 
@@ -331,7 +448,7 @@ reason this pass contributes zero drift.
 ### Caller changes
 
 - `src/init_migration/generate_jurisdiction.py` — no change needed. The
-  fabricated fallback `https://opencivicdata.org/division/{division.ocdid}`
+  fabricated fallback `<external-domain>/division/{division.ocdid}`
   passes `HttpUrl` unchanged despite the colons in the embedded OCDID.
   (Whether that fabrication should exist at all is still a Task 2.6
   question — rework §23 argues it should not.)
@@ -343,7 +460,7 @@ reason this pass contributes zero drift.
   knowing if a new dump path is ever added.
 - `tests/src/init_migration/test_generate_jurisdiction.py` —
   `test_generated_jurisdiction_fallback_url` used
-  `"opencivicdata.org" in jurisdiction.url`. `HttpUrl` is not a `str`
+  a substring check against `jurisdiction.url`. `HttpUrl` is not a `str`
   subclass in Pydantic v2, so both assertions now compare against
   `str(jurisdiction.url)`. This is the only production-code-adjacent
   breakage the change caused.
@@ -407,7 +524,7 @@ Jurisdictions. Website resolution is a separate enrichment concern."
 
    | Site | Was | Now |
    | --- | --- | --- |
-   | `generate_jurisdiction.py:141` | `fallback_url = f"https://opencivicdata.org/division/{division.ocdid}"`, used whenever `_ai_lookup` returned `None` | `url = (ai or {}).get("url")` — `None` when unresolved |
+   | `generate_jurisdiction.py:141` | `fallback_url = f"<external-domain>/division/{division.ocdid}"`, used whenever `_ai_lookup` returned `None` | `url = (ai or {}).get("url")` — `None` when unresolved |
    | `generate_recursive.py:191` | same synthetic address on every ancestor stub Jurisdiction | `url=None` |
 
    The second site was not listed in `model_inventory.md` §6.2 and is easy

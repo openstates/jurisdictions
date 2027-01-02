@@ -9,6 +9,23 @@ so a caller can see which local ids the master lacks.
 Membership is an exact string match on the id. Fuzzy suggestions exist for
 human review only and are returned by a separate call that never feeds
 membership.
+
+Some master ids are aliases: their ``sameAs`` column names the canonical id
+for the same division, as ``place:san_francisco`` names
+``county:san_francisco``. Upstream keeps these in
+``identifiers/country-us/aliases.csv`` and compiles them into the master.
+Local alias entries (``src/sources/ocd_aliases.py``) mark further aliases
+the same way.
+
+A ``sameAs`` between a state House district and a state Senate district, as
+``state:az/sldl:1`` names ``state:az/sldu:1``, is not an alias: the two are
+districts of different chambers with the same boundaries, and each is its
+own division. They are coterminous (``OCDMasterIndex.coterminous_of``).
+
+Upstream's ``corrections/country-us.csv`` maps ids that were never valid,
+such as ``place:st._helens``, to the id they should have been. A correction
+lets a lookup by the invalid id find the roster entry; the invalid id is not
+an alias and is never written to a Division.
 """
 
 from __future__ import annotations
@@ -16,35 +33,58 @@ from __future__ import annotations
 import csv
 import io
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from logging import getLogger
 
+from pydantic import BaseModel, ConfigDict
 from rapidfuzz import fuzz
 
+from civic_schemas.shared.ocdid import OCDIdParsed
+from civic_schemas.shared.source import SourceType
 from src.errors import OCDIdParsingError
-from src.init_migration.download_manager import LOCAL_TEMPLATE, MASTER_PATH, RAW_BASE
-from src.init_migration.downloader import AsyncDownloader
-from src.models.ocdid import OCDIdParsed
-from src.models.source import SourceObj, SourceType
+from src.models.shared.source import Source
+from src.sources.downloader import AsyncDownloader
+from src.sources.ocd_aliases import OCDAlias
+from src.sources.ocd_master_overrides import (
+    CENSUS_GEOID,
+    VALID_FROM,
+    VALID_THROUGH,
+    OCDMasterOverride,
+    OverrideAction,
+    redundancy,
+)
 from src.sources.snapshot import (
     Snapshot,
     SnapshotMetadata,
     SnapshotSpec,
     SnapshotStore,
-    source_obj_from_snapshot,
+    source_from_snapshot,
 )
 
 logger = getLogger(__name__)
 
 SOURCE = "ocd_master"
 SOURCE_NAME = "Open Civic Data"
+SLUG = "ocd_division_ids"
 DATASET_MASTER = "ocd-division-ids/identifiers/country-us.csv"
 DATASET_LOCAL = "ocd-division-ids/identifiers/country-us/state-{state}-local_gov.csv"
 DEFAULT_RELEASE = "master"
+RAW_BASE = "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids/master/identifiers"
+MASTER_PATH = "country-us.csv"
+LOCAL_TEMPLATE = "country-us/state-{state}-local_gov.csv"
 MASTER_FILENAME = MASTER_PATH
 LOCAL_FILENAME = "state-{state}-local_gov.csv"
 LOCAL_COLUMNS = ("id", "name")
+# The canonical id an alias names. Upstream compiles it into the master from
+# identifiers/country-us/aliases.csv.
+SAME_AS = "sameAs"
+DATASET_CORRECTIONS = "ocd-division-ids/corrections/country-us.csv"
+CORRECTIONS_FILENAME = "corrections-country-us.csv"
+CORRECTIONS_URL = (
+    "https://raw.githubusercontent.com/opencivicdata/ocd-division-ids"
+    "/master/corrections/country-us.csv"
+)
 
 
 def master_url() -> str:
@@ -77,6 +117,31 @@ def local_spec(state: str, release: str = DEFAULT_RELEASE) -> SnapshotSpec:
         release=release,
         filename=LOCAL_FILENAME.format(state=state),
         url=local_url(state),
+    )
+
+
+def corrections_spec(release: str = DEFAULT_RELEASE) -> SnapshotSpec:
+    """Snapshot spec for the national corrections CSV."""
+    return SnapshotSpec(
+        source=SOURCE,
+        source_name=SOURCE_NAME,
+        dataset=DATASET_CORRECTIONS,
+        release=release,
+        filename=CORRECTIONS_FILENAME,
+        url=CORRECTIONS_URL,
+    )
+
+
+async def fetch_corrections(
+    store: SnapshotStore,
+    downloader: AsyncDownloader,
+    *,
+    retrieved_at: datetime,
+    release: str = DEFAULT_RELEASE,
+    refresh: bool = False,
+) -> Snapshot:
+    return await store.fetch(
+        corrections_spec(release), downloader, retrieved_at=retrieved_at, refresh=refresh
     )
 
 
@@ -137,6 +202,16 @@ class Suggestion:
     ocdid: str
     name: str
     score: float
+
+
+class OCDCorrection(BaseModel):
+    """An id that was never valid, the id it should have been, and why."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incorrect: str
+    correct: str
+    note: str = ""
 
 
 def _parse(
@@ -208,6 +283,100 @@ def parse_local_csv(
     return rows, errors
 
 
+def _chamber(parsed: OCDIdParsed) -> str | None:
+    """``sldl`` for a state House district, ``sldu`` for a Senate district."""
+    segments = parsed.model_extra or {}
+    for chamber in ("sldl", "sldu"):
+        if segments.get(chamber) is not None:
+            return chamber
+    return None
+
+
+def _chamber_pair(first: OCDIdParsed, second: OCDIdParsed) -> bool:
+    """Whether one id is a state House district and the other a Senate district."""
+    return {_chamber(first), _chamber(second)} == {"sldl", "sldu"}
+
+
+def parse_corrections_csv(
+    text: str, file: str = CORRECTIONS_FILENAME
+) -> tuple[list[OCDCorrection], list[OCDRowError]]:
+    """Parse the corrections CSV (``incorrectId,id,note``).
+
+    Only the correct id is parsed: the incorrect one was never a valid id.
+    """
+    corrections: list[OCDCorrection] = []
+    errors: list[OCDRowError] = []
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    for row in reader:
+        line = reader.line_num
+        incorrect = (row.get("incorrectId") or "").strip()
+        correct = (row.get("id") or "").strip()
+        if not incorrect:
+            errors.append(
+                OCDRowError(file=file, line=line, raw_id="", reason="empty incorrectId")
+            )
+            continue
+        if _parse(correct, file, line, errors) is None:
+            continue
+        corrections.append(
+            OCDCorrection(
+                incorrect=incorrect,
+                correct=correct,
+                note=(row.get("note") or "").strip(),
+            )
+        )
+    return corrections, errors
+
+
+def apply_overrides(
+    entries: Iterable[OCDMasterEntry], overrides: Iterable[OCDMasterOverride]
+) -> list[OCDMasterEntry]:
+    """Apply local roster corrections to parsed master entries.
+
+    A retire sets the entry's ``validThrough``; an add appends a new entry.
+    An override upstream no longer needs is skipped with a warning.
+    """
+    by_id = {entry.ocdid: entry for entry in entries}
+    for override in overrides:
+        current = by_id.get(override.ocdid)
+        reason = redundancy(override, current.attributes if current else None)
+        if reason is not None:
+            logger.warning(
+                "ocd master override redundant",
+                extra={
+                    "ocdid": override.ocdid,
+                    "redundancy": reason,
+                    "tracking_issue": str(override.tracking_issue),
+                },
+            )
+            continue
+        if override.action is OverrideAction.RETIRE and current is not None:
+            by_id[override.ocdid] = replace(
+                current,
+                attributes={
+                    **current.attributes,
+                    VALID_THROUGH: override.valid_through.isoformat(),
+                },
+            )
+        elif override.action is OverrideAction.ADD:
+            by_id[override.ocdid] = OCDMasterEntry(
+                ocdid=override.ocdid,
+                name=override.name or "",
+                parsed=OCDIdParsed.parse_ocdid(override.ocdid),
+                attributes={
+                    CENSUS_GEOID: override.census_geoid or "",
+                    VALID_FROM: (
+                        override.valid_from.isoformat() if override.valid_from else ""
+                    ),
+                },
+            )
+        logger.info(
+            "ocd master override applied",
+            extra={"ocdid": override.ocdid, "action": override.action.value},
+        )
+    return list(by_id.values())
+
+
 class OCDMasterIndex:
     """Exact membership over the master roster, with optional local files."""
 
@@ -218,24 +387,95 @@ class OCDMasterIndex:
         metadata: SnapshotMetadata,
         errors: Iterable[OCDRowError] = (),
         local: Mapping[str, Iterable[str]] | None = None,
+        aliases: Iterable[OCDAlias] = (),
+        corrections: Iterable[OCDCorrection] = (),
     ) -> None:
         self._entries: dict[str, OCDMasterEntry] = {}
         for entry in entries:
             self._entries.setdefault(entry.ocdid, entry)
+        self._by_census_geoid: dict[str, list[OCDMasterEntry]] = {}
+        for entry in self._entries.values():
+            geoid = (entry.attributes.get(CENSUS_GEOID) or "").strip()
+            if geoid:
+                self._by_census_geoid.setdefault(geoid, []).append(entry)
         self.metadata = metadata
         self.errors: list[OCDRowError] = list(errors)
         self._local: dict[str, frozenset[str]] = {
             state.lower(): frozenset(ids) for state, ids in (local or {}).items()
         }
+        self._local_aliases: dict[str, OCDAlias] = {}
+        for alias in aliases:
+            reason = None
+            if alias.alias not in self._entries or alias.canonical not in self._entries:
+                reason = "not_in_roster"
+            elif self._upstream_same_as(alias.alias) is not None:
+                reason = "upstream_alias"
+            if reason is not None:
+                logger.warning(
+                    "ocd alias skipped",
+                    extra={
+                        "alias": alias.alias,
+                        "canonical": alias.canonical,
+                        "reason": reason,
+                    },
+                )
+                continue
+            self._local_aliases[alias.alias] = alias
+        self._coterminous: dict[str, list[str]] = {}
+        for entry in self._entries.values():
+            other = self._upstream_same_as(entry.ocdid)
+            if other is not None and self._is_chamber_pair(entry.ocdid):
+                self._coterminous.setdefault(entry.ocdid, []).append(other)
+                self._coterminous.setdefault(other, []).append(entry.ocdid)
+        for districts in self._coterminous.values():
+            districts.sort()
+        self._aliases: dict[str, list[str]] = {}
+        for entry in self._entries.values():
+            canonical = self.same_as(entry.ocdid)
+            if canonical is not None:
+                self._aliases.setdefault(canonical, []).append(entry.ocdid)
+        for names in self._aliases.values():
+            names.sort()
+        self._corrections: dict[str, str] = {}
+        for correction in corrections:
+            if correction.correct not in self._entries:
+                logger.warning(
+                    "ocd correction skipped",
+                    extra={
+                        "incorrect": correction.incorrect,
+                        "correct": correction.correct,
+                        "reason": "not_in_roster",
+                    },
+                )
+                continue
+            self._corrections[correction.incorrect] = correction.correct
 
     @classmethod
     def from_snapshots(
         cls,
         master: Snapshot,
         local: Mapping[str, Snapshot] | None = None,
+        overrides: Iterable[OCDMasterOverride] = (),
+        aliases: Iterable[OCDAlias] = (),
+        corrections: Snapshot | None = None,
     ) -> OCDMasterIndex:
-        """Build the index from a master snapshot and per-state local snapshots."""
+        """Build the index from a master snapshot and per-state local snapshots.
+
+        ``overrides`` are applied to the master entries; see
+        ``apply_overrides``. ``aliases`` are local alias entries; one whose
+        ids are not both in the roster, or whose alias upstream already
+        marks, is skipped with a warning. ``corrections`` is the corrections
+        snapshot; a correction to an id missing from the roster is skipped
+        with a warning.
+        """
         entries, errors = parse_master_csv(master.read_text(), master.path.name)
+        entries = apply_overrides(entries, overrides)
+        parsed_corrections: list[OCDCorrection] = []
+        if corrections is not None:
+            parsed_corrections, correction_errors = parse_corrections_csv(
+                corrections.read_text(), corrections.path.name
+            )
+            errors.extend(correction_errors)
         local_ids: dict[str, list[str]] = {}
         for state, snapshot in (local or {}).items():
             rows, local_errors = parse_local_csv(
@@ -252,7 +492,14 @@ class OCDMasterIndex:
                 "release": master.metadata.release,
             },
         )
-        return cls(entries, metadata=master.metadata, errors=errors, local=local_ids)
+        return cls(
+            entries,
+            metadata=master.metadata,
+            errors=errors,
+            local=local_ids,
+            aliases=aliases,
+            corrections=parsed_corrections,
+        )
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -269,6 +516,65 @@ class OCDMasterIndex:
 
     def get(self, ocdid: str) -> OCDMasterEntry | None:
         return self._entries.get(ocdid)
+
+    def by_census_geoid(self, geoid: str) -> list[OCDMasterEntry]:
+        """The entries whose ``census_geoid`` is ``geoid``, exactly as the roster writes it."""
+        return list(self._by_census_geoid.get(geoid, []))
+
+    def _upstream_same_as(self, ocdid: str) -> str | None:
+        entry = self._entries.get(ocdid)
+        if entry is None:
+            return None
+        return (entry.attributes.get(SAME_AS) or "").strip() or None
+
+    def _is_chamber_pair(self, ocdid: str) -> bool:
+        """Whether ``ocdid``'s ``sameAs`` pairs a House and a Senate district."""
+        entry = self._entries.get(ocdid)
+        other = self._upstream_same_as(ocdid)
+        if entry is None or other is None:
+            return False
+        try:
+            other_parsed = OCDIdParsed.parse_ocdid(other)
+        except OCDIdParsingError:
+            return False
+        return _chamber_pair(entry.parsed, other_parsed)
+
+    def same_as(self, ocdid: str) -> str | None:
+        """The canonical id an alias names; None for any other id.
+
+        An alias is marked by its ``sameAs``, or by a local alias entry. A
+        ``sameAs`` that pairs a House and a Senate district marks coterminous
+        districts, not an alias.
+        """
+        upstream = self._upstream_same_as(ocdid)
+        if upstream is not None:
+            return None if self._is_chamber_pair(ocdid) else upstream
+        local = self._local_aliases.get(ocdid)
+        return local.canonical if local is not None else None
+
+    def coterminous_of(self, ocdid: str) -> list[str]:
+        """The districts of the other chamber with the same boundaries, sorted."""
+        return list(self._coterminous.get(ocdid, []))
+
+    def corrected(self, ocdid: str) -> str | None:
+        """The roster id an invalid id was corrected to; None for any other id."""
+        return self._corrections.get(ocdid)
+
+    def aliases_of(self, ocdid: str) -> list[str]:
+        """The aliases that name ``ocdid``, sorted."""
+        return list(self._aliases.get(ocdid, []))
+
+    def alias_sources(self, ocdid: str) -> list[Source]:
+        """The sources for the aliases of ``ocdid``: the roster, then local entries."""
+        aliases = self.aliases_of(ocdid)
+        sources = [self.source()] if any(
+            self._upstream_same_as(alias) for alias in aliases
+        ) else []
+        for alias in aliases:
+            local = self._local_aliases.get(alias)
+            if local is not None and local.source not in sources:
+                sources.append(local.source)
+        return sources
 
     def local_states(self) -> list[str]:
         return sorted(self._local)
@@ -316,17 +622,16 @@ class OCDMasterIndex:
         scored.sort(key=lambda suggestion: (-suggestion.score, suggestion.ocdid))
         return scored[:limit]
 
-    def source_obj(
+    def source(
         self,
-        field: list[str],
         *,
         source_type: SourceType = SourceType.SCRAPED,
         source_description: str | None = None,
-    ) -> SourceObj:
+    ) -> Source:
         """Provenance for values taken from this roster."""
-        return source_obj_from_snapshot(
+        return source_from_snapshot(
             self.metadata,
-            field=field,
+            slug=SLUG,
             source_type=source_type,
             source_description=source_description,
         )

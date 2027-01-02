@@ -2,15 +2,14 @@
 
 import io
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import openpyxl
 import pytest
 
-from src.init_migration.downloader import AsyncDownloader
-from src.models.source import SourceType
+from civic_schemas.shared.source import SourceType
 from src.sources.census_governments import (
     LAYOUT,
     census_of_governments_spec,
@@ -20,15 +19,16 @@ from src.sources.census_governments import (
     parse_sheet_snapshot,
     parse_snapshot,
 )
-from src.sources.government_units import GovernmentKind
-from src.sources.snapshot import SnapshotStore, load_snapshot, source_obj_from_snapshot
+from src.sources.downloader import AsyncDownloader
+from src.sources.government_units import GovernmentKind, listing_slug
+from src.sources.snapshot import SnapshotStore, load_snapshot, source_from_snapshot
 
 FIXTURES = Path("tests/fixtures/census_governments")
 GENERAL = FIXTURES / "govt_units_2022_general_purpose.csv"
 SPECIAL = FIXTURES / "govt_units_2022_special_district.csv"
 SCHOOL = FIXTURES / "govt_units_2022_school_district.csv"
 DEPENDENT = FIXTURES / "govt_units_2022_dependent_school_system.csv"
-RETRIEVED_AT = datetime(2026, 9, 19, tzinfo=timezone.utc)
+RETRIEVED_AT = datetime(2026, 9, 19, tzinfo=UTC)
 
 
 def by_id(result):
@@ -47,16 +47,18 @@ class TestGeneralPurposeFixture:
             "100630",
             "124214",
             "161205",
+            "168165",
             "176394",
             "176868",
             "184255",
             "191593",
+            "193555",
             "209716",
             "209717",
         ]
         assert [(e.line, e.census_id) for e in result.errors] == [
-            (11, ""),
-            (12, "999999"),
+            (13, ""),
+            (14, "999999"),
         ]
         assert "CENSUS_ID_PID6 is malformed" in result.errors[0].reason
         assert "FIPS_STATE is malformed: '6'" in result.errors[1].reason
@@ -140,18 +142,21 @@ class TestOtherSheets:
 
 class TestFixtureProvenance:
     @pytest.mark.parametrize("path", [GENERAL, SPECIAL, SCHOOL, DEPENDENT])
-    def test_source_obj_from_fixture_snapshot(self, path):
+    def test_source_from_fixture_snapshot(self, path):
         snapshot = load_snapshot(path)
-        source = source_obj_from_snapshot(snapshot.metadata, field=["name"])
+        source = source_from_snapshot(
+            snapshot.metadata, slug=listing_slug(snapshot.metadata)
+        )
+        assert source.slug == "census_cog_2022"
         assert source.source_name == "U.S. Census Bureau"
         assert source.source_type == SourceType.SCRAPED
         assert source.release == "2022"
         assert str(source.source_url) == census_of_governments_url(2022)
         assert source.publication_date == datetime(
-            2023, 8, 24, 12, 44, 48, tzinfo=timezone.utc
+            2023, 8, 24, 12, 44, 48, tzinfo=UTC
         )
         assert source.retrieval_date == datetime(
-            2026, 9, 19, 16, 14, 20, tzinfo=timezone.utc
+            2026, 9, 19, 16, 14, 20, tzinfo=UTC
         )
         assert source.dataset.startswith("Census of Governments: Organization")
 
@@ -258,5 +263,5 @@ class TestFetch:
         assert result.records[0].legacy_id == "05402150200000"
         assert result.metadata.release == "2022"
         assert result.metadata.retrieved_at == RETRIEVED_AT
-        source = source_obj_from_snapshot(result.metadata, field=["name"])
+        source = source_from_snapshot(result.metadata, slug=listing_slug(result.metadata))
         assert str(source.source_url) == census_of_governments_url(2022)

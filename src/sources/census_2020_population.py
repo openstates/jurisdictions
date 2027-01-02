@@ -14,13 +14,14 @@ from logging import getLogger
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.source import SourceObj
-from src.sources.snapshot import Snapshot, source_obj_from_snapshot
+from src.models.shared.source import Source
+from src.sources.snapshot import Snapshot, source_from_snapshot
 
 logger = getLogger(__name__)
 
 CENSUS_DAY = "2020-04-01"
-POPULATION_FIELDS = ["metadata", "metadata.population"]
+POPULATION_FIELD = "metadata.population"
+SLUG = "census_2020_place_population"
 
 
 class DecennialPopulationTable(BaseModel):
@@ -29,7 +30,7 @@ class DecennialPopulationTable(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     counts: dict[str, int]
-    source: SourceObj
+    source: Source
 
     def pop100(self, geoid: str) -> int | None:
         return self.counts.get(geoid)
@@ -56,9 +57,9 @@ def parse_csv_snapshot(snapshot: Snapshot) -> DecennialPopulationTable:
     )
     return DecennialPopulationTable(
         counts=counts,
-        source=source_obj_from_snapshot(
+        source=source_from_snapshot(
             snapshot.metadata,
-            field=POPULATION_FIELDS,
+            slug=SLUG,
             source_description="2020 decennial census count (POP100), Census Day 2020-04-01",
         ),
     )

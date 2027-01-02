@@ -23,7 +23,7 @@ from datetime import datetime
 from logging import getLogger
 from pathlib import Path
 
-from src.init_migration.downloader import AsyncDownloader
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import (
     EXPORT_COLUMNS,
     CensusGovernmentRecord,
@@ -47,7 +47,7 @@ logger = getLogger(__name__)
 
 SOURCE = "census_gus"
 SOURCE_NAME = "U.S. Census Bureau"
-DATASET = "Governments Master Address File, Government Units listing"
+DATASET = "Government Units Survey"
 URL_TEMPLATE = (
     "https://www2.census.gov/programs-surveys/gus/datasets/{year}/gov_units_{year}.zip"
 )

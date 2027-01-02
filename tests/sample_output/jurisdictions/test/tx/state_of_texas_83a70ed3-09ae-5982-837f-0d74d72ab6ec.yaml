@@ -1,0 +1,86 @@
+id: 83a70ed3-09ae-5982-837f-0d74d72ab6ec
+ocdid: ocd-jurisdiction/country:us/state:tx/government
+administrative_levels:
+- administrativeArea1
+name: State of Texas
+display_name: null
+other_names: []
+contact_details: []
+url: https://www.texas.gov/
+classification: government
+feature_flags:
+- identifiers
+- sourcing
+- url
+governing_charter: null
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T02:18:17Z'
+created_at: '2026-12-27T02:18:17Z'
+updated_at: '2026-12-27T02:18:17Z'
+deleted_at: null
+identifiers:
+- authority: census
+  id_type: gus_pid
+  value: '227541'
+- authority: census
+  id_type: gus_unit_type
+  value: '0'
+sourcing:
+  sources:
+    census_gus_2026_public_pension_system:
+      slug: census_gus_2026_public_pension_system
+      source_name: U.S. Census Bureau
+      source_type: programmatically_generated
+      source_url: https://www2.census.gov/programs-surveys/gus/datasets/2026/gov_units_2026.zip
+      source_description: Census government normalization input
+      dataset: Government Units Survey (Public Pension Sys sheet)
+      release: '2026'
+      publication_date: '2026-09-15T14:08:55Z'
+      retrieval_date: '2026-12-27T02:18:17Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+    texas_gov:
+      slug: texas_gov
+      source_name: Texas.gov
+      source_type: human_researched
+      source_url: https://www.texas.gov/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-26T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    usagov_state_directory:
+      slug: usagov_state_directory
+      source_name: USA.gov
+      source_type: programmatically_generated
+      source_url: https://www.usa.gov/states/texas
+      source_description: USA.gov lists https://www.texas.gov/ as the state government
+        website of Texas.
+      dataset: 'State government websites (excerpt: District of Columbia and Texas)'
+      release: current
+      publication_date: null
+      retrieval_date: '2026-12-27T17:16:04Z'
+      license: public-domain
+      license_url: https://www.copyright.gov/title17/92chap1.html#105
+      credit: null
+  fields:
+    administrative_levels:
+    - census_gus_2026_public_pension_system
+    classification:
+    - census_gus_2026_public_pension_system
+    identifiers.census.gus_pid:
+    - census_gus_2026_public_pension_system
+    identifiers.census.gus_unit_type:
+    - census_gus_2026_public_pension_system
+    name:
+    - texas_gov
+    url:
+    - usagov_state_directory
+reviews: []
+metadata: null

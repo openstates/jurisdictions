@@ -1,0 +1,12 @@
+{
+  "dataset": "Local Education Agency (School District) Universe Survey, Directory (excerpt of ccd_lea_029_2425_w_1a_073025)",
+  "filename": "ccd_lea_029_2425_w_1a_073025.csv",
+  "publication_date": "2025-12-26T22:31:08+00:00",
+  "release": "2024-2025",
+  "retrieved_at": "2026-12-27T06:05:19+00:00",
+  "sha256": "9d851ff14363a502e3d91d0eab712b6375da05a417abe216f3789cd9865be7f9",
+  "size_bytes": 2275,
+  "source": "nces_ccd",
+  "source_name": "NCES Common Core of Data",
+  "url": "https://nces.ed.gov/ccd/Data/zip/ccd_lea_029_2425_w_1a_073025.zip"
+}

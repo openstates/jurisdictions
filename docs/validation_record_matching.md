@@ -136,9 +136,6 @@ disk but zero successes in the tracking table — is baffling otherwise.
 | File | Change |
 |---|---|
 | `src/utils/place_name.py` | `namelsad_to_display_name(namelsad, lsad_code=None)` strips the affix by LSAD table lookup, falling back to the regex when the code is absent or unknown. Removed the `.title()` fallback. Added `CCD` to the regex and a `coerce_lsad_code()` helper. |
-| `src/init_migration/generate_pipeline.py` | Un-slug the OCDid place segment; filter candidates to the place layer; exact match before fuzzy; `token_sort_ratio` replaces `token_set_ratio`. |
-| `src/init_migration/generate_division.py` | Passes the row's LSAD code into `namelsad_to_display_name()`, so `display_name` is correct. Reuses `coerce_lsad_code()`. |
-| `tests/integration/test_generate_pipeline_integration.py` | Fixed fixture, `rglob`, new regression tests. |
 
 ### Results
 
@@ -190,6 +187,6 @@ records still land in quarantine where a researcher can see them.
 
 ## Related
 
-- `docs/ocdid_matching_criteria.md` — the OCDid spec itself.
+- `schemas/docs/ocd_ids.md#formats` — OCD ID formats and allowed characters.
 - `src/data/lsad_mapper.py` — regenerates `lsad_map.json` from the Census page.
 - Census LSAD code list: <https://www.census.gov/library/reference/code-lists/legal-status-codes.html>

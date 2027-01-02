@@ -1,0 +1,333 @@
+# Kinds of location the pipeline handles differently from its general rule.
+# Each kind is one row of docs/special_cases.md; tests/src/test_special_case_taxonomy.py
+# keeps the two, and the code they name, in step.
+#
+# handling:
+#   census_code  Recognized from Census codes; a new location of the kind is
+#                handled with no change.
+#   upstream     Read from the Open Civic Data roster.
+#   config_list  Listed by hand in config/, each entry citing its source; a new
+#                location needs a cited entry.
+#   rule         A rule in code, keyed on a state, an id pattern or a name.
+#   report       Reported for review, not resolved.
+# recognized_by: what marks a location as this kind. Census code lists
+#   (tiger_county_class, tiger_place_class, lsad, political_code) must appear
+#   in the values of the constants named in handled_by.
+# handled_by: "path" or "path:symbol" of the rule or list.
+# rule_exceptions: names of the OCDIDException the rule engine records on a
+#   candidate of this kind.
+# new_instance: what a newly found location of this kind needs.
+
+kinds:
+  - id: ocd_alias
+    name: OCD ID alias
+    handling: upstream
+    recognized_by:
+      ocd_roster: sameAs
+      config: config/ocd_aliases.yaml
+    handled_by:
+      - src/sources/ocd_master.py
+      - src/sources/ocd_aliases.py
+    section: OCD ID aliases
+    examples:
+      - place:nashville is an alias of county:davidson
+    new_instance: >-
+      Nothing when the roster's sameAs lists it; otherwise a cited entry in
+      config/ocd_aliases.yaml.
+
+  - id: coterminous_legislative_districts
+    name: Coterminous legislative districts
+    handling: upstream
+    recognized_by:
+      ocd_roster: sameAs
+      condition: A sameAs between an sldl and an sldu id
+    handled_by:
+      - src/sources/ocd_master.py
+    section: State legislative districts
+    examples:
+      - state:az/sldl:1 and state:az/sldu:1
+    new_instance: Nothing; the roster's sameAs records it.
+
+  - id: legislative_district_name_variant
+    name: Legislative district name spelled differently
+    handling: rule
+    recognized_by:
+      condition: No exact name match within the chamber
+    handled_by:
+      - src/legislative_districts.py:district_name_key
+    section: State legislative districts
+    examples:
+      - Open States "Barnstable, Dukes and Nantucket" is Census "Barnstable-Dukes-Nantucket"
+      - Open States "Belknap 1" is Census "Belknap 01"
+    new_instance: >-
+      Extend district_name_key when a new spelling difference keeps two names
+      from pairing.
+
+  - id: unpublished_legislative_district
+    name: Legislative district Census does not publish
+    handling: report
+    recognized_by:
+      condition: An Open States district with no Census district
+    handled_by:
+      - src/legislative_districts.py:match_legislative_districts
+    section: State legislative districts
+    examples:
+      - New Hampshire's floterial districts
+      - Maine's tribal seats
+    new_instance: >-
+      Confirm that Census publishes no boundary for it; the district keeps its
+      seats in the chamber's total and has no Post.
+
+  - id: designated_seat_district
+    name: Legislative district with designated seats
+    handling: config_list
+    recognized_by:
+      config: config/legislative_seats.yaml
+    handled_by:
+      - src/sources/legislative_seats.py
+    section: State legislative districts
+    examples:
+      - Idaho House district 1 elects Position A and Position B (Open States 1A and 1B)
+    new_instance: >-
+      Add the chamber's seats to config/legislative_seats.yaml, citing the law
+      that designates them.
+
+  - id: unicameral_house_district_id
+    name: Unicameral legislature's House district id
+    handling: rule
+    recognized_by:
+      ocd_roster: sameAs
+      condition: A coterminous sldl id in a state with one chamber
+    handled_by:
+      - src/legislative_districts.py:build_legislative_district_divisions
+    section: State legislative districts
+    examples:
+      - state:ne/sldl:1 names Nebraska's sldu:1
+    new_instance: Nothing; the sldl id becomes an alias of the district.
+
+  - id: corrected_ocd_id
+    name: Corrected OCD ID
+    handling: upstream
+    recognized_by:
+      ocd_roster: corrections/country-us.csv
+    handled_by:
+      - src/sources/ocd_master.py
+    section: OCD ID aliases
+    examples:
+      - place:st._helens validates as place:st_helens
+    new_instance: Nothing; the roster's corrections file records it.
+
+  - id: roster_addition
+    name: Roster addition
+    handling: config_list
+    recognized_by:
+      config: config/ocd_master_overrides.yaml
+    handled_by:
+      - src/sources/ocd_master_overrides.py
+    section: Roster additions and Census-designated places
+    examples:
+      - Census-designated places upstream lacks, as state:<st>/cdp:<name>
+    new_instance: >-
+      Add a cited entry to config/ocd_master_overrides.yaml, and propose the id
+      to Open Civic Data.
+
+  - id: census_designated_place
+    name: Census-designated place
+    handling: census_code
+    recognized_by:
+      tiger_place_class: [U1, U2]
+      lsad: ["57"]
+    handled_by:
+      - src/sources/census_tiger.py:place_layer_key
+      - src/sources/census_tiger.py:CDP_CLASS_CODES
+      - src/sources/census_tiger.py:CDP_LSAD
+    section: Roster additions and Census-designated places
+    examples:
+      - Unincorporated communities the Census delineates
+    new_instance: >-
+      Handled from its codes; when the roster lacks its id, it is also a roster
+      addition.
+
+  - id: independent_city
+    name: Independent city
+    handling: census_code
+    recognized_by:
+      tiger_county_class: [C7]
+    handled_by:
+      - src/sources/census_tiger.py:CITY_GOVERNED_COUNTY_CLASS_CODES
+      - src/ocdid_rule_engine.py:generate_governed_county_candidate
+    rule_exceptions:
+      - independent_city.shared_county_name
+    section: Counties a city governs
+    examples:
+      - Baltimore
+      - St. Louis
+      - Carson City
+      - Virginia's cities
+    new_instance: Nothing; handled from its TIGER county class.
+
+  - id: city_governed_county
+    name: County governed by a city
+    handling: census_code
+    recognized_by:
+      tiger_county_class: [H6]
+    handled_by:
+      - src/sources/census_tiger.py:CITY_GOVERNED_COUNTY_CLASS_CODES
+    section: Counties a city governs
+    examples:
+      - San Francisco County
+      - Philadelphia County
+    new_instance: >-
+      Nothing when one city governs it; otherwise a listed consolidation names
+      the governing government.
+
+  - id: consolidated_government
+    name: Consolidated government
+    handling: census_code
+    recognized_by:
+      political_code:
+        - CITY AND BOROUGH
+        - CITY AND COUNTY
+        - CITY-PARISH
+        - CONSOLIDATED GOVERNMENT
+        - COUNTY
+        - METRO GOVERNMENT
+        - METROPOLITAN GOVERNMENT
+        - UNIFIED GOVERNMENT
+        - URBAN COUNTY GOVERNMENT
+    handled_by:
+      - src/sources/government_units.py:CONSOLIDATED_POLITICAL_CODES
+    section: Counties a city governs
+    examples:
+      - A city-county government
+    new_instance: >-
+      Nothing for a known political code; a new code is added to
+      CONSOLIDATED_POLITICAL_CODES.
+
+  - id: consolidated_city_balance
+    name: Consolidated city balance
+    handling: census_code
+    recognized_by:
+      tiger_place_class: [C8]
+    handled_by:
+      - src/sources/census_tiger.py:CONSOLIDATED_CITY_BALANCE_CLASS_CODE
+    section: Counties a city governs
+    examples:
+      - Nashville-Davidson metropolitan government (balance)
+    new_instance: Nothing; handled from its TIGER place class.
+
+  - id: listed_consolidation
+    name: Listed consolidation
+    handling: config_list
+    recognized_by:
+      config: config/consolidated_governments.yaml
+    handled_by:
+      - src/sources/consolidated_governments.py
+    section: Listed consolidations
+    examples:
+      - Duval County and Jacksonville
+      - Marion County and Indianapolis
+    new_instance: >-
+      Add an entry to config/consolidated_governments.yaml citing the
+      government source that records the consolidation.
+
+  - id: listed_division_relationship
+    name: Listed division relationship
+    handling: config_list
+    recognized_by:
+      config: config/division_relationships.yaml
+    handled_by:
+      - src/sources/division_relationships.py
+    section: Relationships between a city and its counties
+    examples:
+      - Philadelphia city equals Philadelphia County
+      - New York City's five counties lie within the city
+    new_instance: >-
+      Add an entry to config/division_relationships.yaml citing the government
+      source that links the two by identifier.
+
+  - id: louisiana_parish
+    name: Louisiana parish
+    handling: rule
+    recognized_by:
+      state: [LA]
+    handled_by:
+      - src/ocdid_rule_engine.py:_county_segment
+    rule_exceptions:
+      - louisiana.parish_segment
+    section: Louisiana parishes
+    examples:
+      - state:la/parish:terrebonne
+    new_instance: Nothing; handled from the government's state.
+
+  - id: alaska_county_equivalent
+    name: Alaska borough or census area
+    handling: rule
+    recognized_by:
+      state: [AK]
+      lsad: ["03", "04", "05", "12"]
+    handled_by:
+      - src/ocdid_rule_engine.py:_county_segment
+      - src/ocdid_rule_engine.py:_ALASKA_SEGMENT_TYPES
+    rule_exceptions:
+      - alaska.county_equivalent_segment
+    section: Alaska boroughs and census areas
+    examples:
+      - state:ak/borough:juneau
+      - state:ak/census_area:bethel
+    new_instance: >-
+      Nothing for a known LSAD code; a new code is added to
+      _ALASKA_SEGMENT_TYPES.
+
+  - id: district_of_columbia
+    name: District of Columbia
+    handling: rule
+    recognized_by:
+      state: [DC]
+    handled_by:
+      - src/ocdid_rule_engine.py:_dc_candidate
+    rule_exceptions:
+      - dc.district_segment
+    section: The District of Columbia
+    examples:
+      - Washington, DC
+    new_instance: Nothing; every DC government takes district:dc.
+
+  - id: council_district_jurisdiction
+    name: Council district's Jurisdiction
+    handling: rule
+    recognized_by:
+      condition: A council_district segment ends the Division's OCD ID
+    handled_by:
+      - src/ocdid_rule_engine.py:derive_jurisdiction_candidate
+    rule_exceptions:
+      - council_district.parent_jurisdiction
+    examples:
+      - place:seattle/council_district:1 is governed by Seattle's government
+    new_instance: Nothing; handled from the OCD ID.
+
+  - id: school_district_by_geoid
+    name: School district named by NCES
+    handling: upstream
+    recognized_by:
+      ocd_roster: census_geoid
+      condition: A school district candidate, which carries its TIGER GEOID
+    handled_by:
+      - src/ocdid_validation.py:validate_candidate
+      - src/sources/ocd_master.py:OCDMasterIndex
+    section: School districts
+    examples:
+      - TIGER "Austin Independent School District" (4808940) is state:tx/county:travis/school_district:austin_isd
+    new_instance: Nothing when the roster gives its census_geoid.
+
+  - id: quarantined_government
+    name: Quarantined government
+    handling: report
+    recognized_by:
+      condition: A generated OCD ID that is not in the roster
+    handled_by:
+      - src/ocdid_validation.py
+    section: Quarantined governments
+    new_instance: >-
+      Find why its id is missing: an alias, a correction or a roster addition
+      resolves it, or it is a new kind.

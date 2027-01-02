@@ -21,7 +21,15 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "ddgs>=9.14.4",
     "openpyxl>=3.1.5",
+    "civic-schemas",
+    "openstates-metadata==2026.12.22",
 ]
+
+[tool.uv.workspace]
+members = ["schemas"]
+
+[tool.uv.sources]
+civic-schemas = { workspace = true }
 
 [project.optional-dependencies]
 # Local model runtimes. Install with `uv sync --extra local` (or
@@ -42,10 +50,15 @@ dev = [
     "pytest-pythonpath>=0.7",
     "hypothesis>=6.151.11",
     "pytest-asyncio>=1.3.0",
+    "jsonschema>=4.26.0",
 ]
 
+[tool.ruff]
+# First-party source roots: the pipeline (repository root) and the schema package.
+src = [".", "schemas/src"]
+
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "schemas/tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
@@ -57,6 +70,8 @@ markers = [
     "live: contacts real upstream sources; skipped unless pytest runs with --run-live",
 ]
 addopts = [
+    # importlib mode lets tests/src/models and schemas/tests share test file names.
+    "--import-mode=importlib",
     "--strict-markers",
     "--verbose",
     "--color=yes",

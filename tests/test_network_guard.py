@@ -18,15 +18,19 @@ UNROUTABLE = ("192.0.2.1", 80)
 
 
 def test_outbound_connection_is_blocked():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        with pytest.raises(NetworkBlockedError, match="192.0.2.1"):
-            sock.connect(UNROUTABLE)
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock,
+        pytest.raises(NetworkBlockedError, match="192.0.2.1"),
+    ):
+        sock.connect(UNROUTABLE)
 
 
 def test_outbound_connect_ex_is_blocked():
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        with pytest.raises(NetworkBlockedError):
-            sock.connect_ex(UNROUTABLE)
+    with (
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock,
+        pytest.raises(NetworkBlockedError),
+    ):
+        sock.connect_ex(UNROUTABLE)
 
 
 def test_loopback_connection_is_allowed():

@@ -1,0 +1,52 @@
+id: 1ac2e638-2218-5ac0-8958-dde85ce44e8a
+ocdid: ocd-post/1ac2e638-2218-5ac0-8958-dde85ce44e8a
+organization_id: ocd-organization/371fd304-d888-5824-9898-d28dbc4e35b7
+label: Vice Mayor
+other_labels: []
+role: Vice Mayor
+classification: at_large
+division_id: null
+contact_details: []
+links: []
+is_partisan: null
+selection: null
+maximum_memberships: 1
+term: null
+concurrent: true
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    sausalito_city_council:
+      slug: sausalito_city_council
+      source_name: Sausalito City Council
+      source_type: human_researched
+      source_url: https://www.sausalito.gov/government/city_council/index.php
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - sausalito_city_council
+    label:
+    - sausalito_city_council
+    role:
+    - sausalito_city_council
+    classification:
+    - sausalito_city_council
+    maximum_memberships:
+    - sausalito_city_council
+    concurrent:
+    - sausalito_city_council
+reviews: []
+metadata: null

@@ -4,11 +4,10 @@ Three jobs, all offline:
 
 1. Regenerate the golden records from the hand-authored fixture objects in
    ``tests/fixtures/`` into a caller-supplied directory, using the same
-   serializer and the same ``<kind>/test/<state>/local/<slug>_<id>.yaml``
-   layout as the checked-in files.
-2. Run the real generate stage (``GeneratePipeline``) over the OCDid roster
-   in ``tests/fixtures/ocd_master/country-us.csv`` with the validation CSVs
-   in ``tests/fixtures/sources/`` into a caller-supplied directory.
+   serializer and the same ``<kind>/test/<area>/<folder>/<slug>_<id>.yaml``
+   layout as the checked-in files (see ``src.render_yaml``).
+2. Run the canonical path over the controlled source snapshot fixtures and
+   render what it writes into a caller-supplied directory.
 3. Diff two YAML trees structurally and report every difference as
    (file, dotted field path, expected, actual). A key present with ``null``
    is not the same as an absent key.
@@ -19,69 +18,57 @@ target inside it.
 
 from __future__ import annotations
 
-import asyncio
-import csv
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from src.build_canonical_models import CanonicalModels, build_canonical_models
-from src.init_migration.generate_pipeline import GeneratePipeline
-from src.init_migration.pipeline_models import (
-    GeneratorReq,
-    GeneratorResp,
-    OCDidIngestResp,
-)
+from src.build_canonical_models import CanonicalModels
 from src.models.division import Division
 from src.models.jurisdiction import Jurisdiction
-from src.models.ocdid import OCDIdParsed
-from src.ocdid_rule_engine import generate_candidate
-from src.ocdid_validation import (
-    OCDIDQuarantineRecord,
-    OCDIDValidationResult,
-    OCDIDValidationStatus,
-    build_quarantine_record,
-    validate_candidate,
-)
+from src.models.organization import Organization
+from src.models.post import Post
 from src.normalize_government import (
+    GovernmentRecord,
     GovernmentType,
     NormalizationResult,
     normalize_records,
+    state_governments,
+)
+from src.ocdid_validation import (
+    OCDIDQuarantineRecord,
+    OCDIDValidationResult,
 )
 from src.render_yaml import (
+    CanonicalRecord,
     record_relative_path,
+    write_yaml,
+    write_yaml_records,
+)
+from src.render_yaml import (
     slugify as render_slugify,
+)
+from src.render_yaml import (
     state_segment as render_state_segment,
-    write_yaml_record,
 )
-from src.resolve_government import (
-    ResolutionResult,
-    ResolutionStatus,
-    resolve_government,
-)
-from src.sources import census_gus, census_tiger
-from src.sources.census_tiger import load_tiger_config
-from src.sources.government_units import GovernmentKind
-from src.sources.ocd_master import OCDMasterIndex
-from src.sources.snapshot import load_snapshot, source_obj_from_snapshot
-from src.utils.deterministic_id import generate_id
+from src.resolve_government import ResolutionResult, ResolutionStatus
+from src.sources import census_gus
+from src.sources.government_units import GovernmentKind, listing_slug
+from src.sources.snapshot import load_snapshot, source_from_snapshot
+from src.survey_inputs import SurveyInputs, load_survey_inputs
+from src.survey_run import GovernmentBuild, TerminalState, build_government
+from tests.fixtures.survey_run import CONTROLLED_SURVEY_PATHS, OPENSTATES_RETRIEVED_AT
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GOLDEN_ROOT = REPO_ROOT / "tests" / "sample_output"
 FIXTURES_ROOT = REPO_ROOT / "tests" / "fixtures"
-ROSTER_CSV = FIXTURES_ROOT / "ocd_master" / "country-us.csv"
-VALIDATION_CSVS = (
-    FIXTURES_ROOT / "sources" / "civicdata_divisions.csv",
-    FIXTURES_ROOT / "sources" / "civicdata_states.csv",
-    FIXTURES_ROOT / "sources" / "civicdata_counties.csv",
-)
 
 DIVISIONS = "divisions"
 JURISDICTIONS = "jurisdictions"
-QUARANTINE = "quarantine"
+ORGANIZATIONS = "organizations"
+POSTS = "posts"
+RECORD_KINDS = (DIVISIONS, JURISDICTIONS, ORGANIZATIONS, POSTS)
 
 # Field path used for whole-file differences (missing, unexpected, renamed).
 FILE_PATH_FIELD = "<path>"
@@ -111,15 +98,6 @@ class Difference:
             f"{self.file}: {self.field_path}: expected {self.expected!r}, "
             f"got {self.actual!r}"
         )
-
-
-@dataclass
-class PipelineRun:
-    """What one ``GeneratePipeline.run()`` produced for one OCDid."""
-
-    ocdid: str
-    response: GeneratorResp
-    quarantine: list[dict] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- diff
@@ -182,18 +160,23 @@ def compare_records(
     ]
 
 
+def record_key(data: dict) -> str:
+    """A record's key: its OCD ID, or its id when it has none (a Post)."""
+    return data.get("ocdid") or str(data["id"])
+
+
 def load_yaml_tree(root: Path) -> dict[tuple[str, str], list[tuple[Path, dict]]]:
-    """Index every ``*.yaml`` under ``root`` by ``(kind, ocdid)``.
+    """Index every ``*.yaml`` under ``root`` by ``(kind, record_key)``.
 
     ``kind`` is the first path segment below ``root`` (``divisions``,
-    ``jurisdictions``, ...). More than one file for a key is preserved so the
-    caller can report it.
+    ``jurisdictions``, ``organizations``, ...). More than one file for a key
+    is preserved so the caller can report it.
     """
     tree: dict[tuple[str, str], list[tuple[Path, dict]]] = {}
     for path in sorted(root.rglob("*.yaml")):
         data = yaml.safe_load(path.read_text())
         relative = path.relative_to(root)
-        key = (relative.parts[0], data["ocdid"])
+        key = (relative.parts[0], record_key(data))
         tree.setdefault(key, []).append((relative, data))
     return tree
 
@@ -205,7 +188,7 @@ def compare_trees(
     ignore_fields: tuple[str, ...] = (),
     kinds: tuple[str, ...] | None = None,
 ) -> list[Difference]:
-    """Diff two output trees, pairing files by ``(kind, ocdid)``.
+    """Diff two output trees, pairing files by ``(kind, record_key)``.
 
     The relative path is compared as the field ``<path>`` so a record whose
     id (and therefore filename) changed is reported once for the rename and
@@ -296,15 +279,29 @@ def state_segment(ocdid: str) -> str:
     return render_state_segment(ocdid)
 
 
-def golden_relative_path(record: Division | Jurisdiction) -> Path:
-    """``<kind>/test/<state>/local/<slug>_<id>.yaml`` for a fixture object."""
-    return record_relative_path(record, namespace="test")
+def golden_relative_path(
+    record: CanonicalRecord, related: tuple[CanonicalRecord, ...] | list[CanonicalRecord] = ()
+) -> Path:
+    """``<kind>/test/<area>/<folder>/<slug>_<id>.yaml`` for a fixture object.
+
+    ``related`` holds the Jurisdiction an Organization needs, and the
+    Organization (and its Jurisdiction) a Post needs.
+    """
+    return record_relative_path(record, namespace="test", related=related)
 
 
-def dump_golden_record(record: Division | Jurisdiction, root: Path) -> Path:
-    """Write one fixture object through the Phase 10 deterministic renderer."""
+def dump_golden_record(
+    record: CanonicalRecord, root: Path, related: tuple[CanonicalRecord, ...] = ()
+) -> Path:
+    """Write one fixture object; ``related`` as in ``golden_relative_path``."""
     refuse_golden_root(root)
-    return write_yaml_record(record, root, namespace="test")
+    return write_yaml(root / golden_relative_path(record, related), record)
+
+
+def dump_golden_records(records: list[CanonicalRecord], root: Path) -> list[Path]:
+    """Write records through the deterministic renderer, placing each by the others."""
+    refuse_golden_root(root)
+    return write_yaml_records(records, root, namespace="test")
 
 
 # ------------------------------------------------------------------- fixtures
@@ -323,18 +320,33 @@ def load_jurisdiction_fixtures() -> list[Jurisdiction]:
     return list(jur_list)
 
 
+def load_organization_fixtures() -> list[Organization]:
+    """Return the organization fixtures loaded from golden sample output."""
+    from tests.fixtures.organizations_sample import org_list
+
+    return list(org_list)
+
+
+def load_post_fixtures() -> list[Post]:
+    """Return the post fixtures loaded from golden sample output."""
+    from tests.fixtures.posts_sample import post_list
+
+    return list(post_list)
+
+
+def load_record_fixtures() -> list[CanonicalRecord]:
+    """Every fixture record: Divisions, Jurisdictions, Organizations, then Posts."""
+    return [
+        *load_division_fixtures(),
+        *load_jurisdiction_fixtures(),
+        *load_organization_fixtures(),
+        *load_post_fixtures(),
+    ]
+
+
 def regenerate_from_fixtures(root: Path) -> list[Path]:
     """Dump every constructible fixture object into ``root``."""
-    refuse_golden_root(root)
-    written = [dump_golden_record(d, root) for d in load_division_fixtures()]
-    written += [dump_golden_record(j, root) for j in load_jurisdiction_fixtures()]
-    return written
-
-
-def load_roster() -> list[str]:
-    """Division OCDids from the OCD master fixture, in file order."""
-    with ROSTER_CSV.open(newline="") as handle:
-        return [row["id"] for row in csv.DictReader(handle)]
+    return dump_golden_records(load_record_fixtures(), root)
 
 
 def load_normalized_government_fixtures() -> NormalizationResult:
@@ -349,9 +361,9 @@ def load_normalized_government_fixtures() -> NormalizationResult:
     if parsed.metadata is None:
         raise ValueError("Census fixture did not carry snapshot metadata")
 
-    source = source_obj_from_snapshot(
+    source = source_from_snapshot(
         parsed.metadata,
-        field=["government"],
+        slug=listing_slug(parsed.metadata, GovernmentKind.GENERAL_PURPOSE),
         source_description="Census government normalization input",
     )
     return normalize_records(
@@ -361,41 +373,34 @@ def load_normalized_government_fixtures() -> NormalizationResult:
     )
 
 
-def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
-    """Run normalized municipal fixtures through the Phase 6 TIGER resolver."""
-    normalized = load_normalized_government_fixtures()
-
-    config = load_tiger_config()
-    snapshot = load_snapshot(
-        FIXTURES_ROOT / "tiger" / "tl_2025_place.csv"
-    )
-    parsed = census_tiger.parse_csv_snapshot(
-        snapshot,
-        config,
-        "place",
-    )
-    if parsed.metadata is None:
-        raise ValueError("TIGER fixture did not carry snapshot metadata")
-    if parsed.errors:
-        raise ValueError(f"TIGER fixture carried row errors: {parsed.errors}")
-
-    tiger_source = source_obj_from_snapshot(
-        parsed.metadata,
-        field=["geometry"],
-        source_description="TIGER geography resolver input",
+def load_survey_fixture_inputs() -> SurveyInputs:
+    """Every snapshot input of the canonical path over the controlled fixtures."""
+    return load_survey_inputs(
+        CONTROLLED_SURVEY_PATHS, openstates_retrieved_at=OPENSTATES_RETRIEVED_AT
     )
 
+
+def build_golden_government_fixtures() -> dict[str, GovernmentBuild]:
+    """Run each municipal fixture government through the canonical path."""
+    inputs = load_survey_fixture_inputs()
+    governments = load_normalized_government_fixtures().records
     return {
-        government.census_government_id: resolve_government(
-            government,
-            parsed.records,
-            config=config,
-            tiger_source=tiger_source,
+        government.census_government_id: build_government(
+            government, inputs, governments=governments
         )
-        for government in normalized.records
+        for government in governments
         if government.government_type is GovernmentType.MUNICIPAL
     }
 
+
+def resolve_golden_government_fixtures() -> dict[str, ResolutionResult]:
+    """Run normalized municipal fixtures through the Phase 6 TIGER resolver."""
+    resolutions: dict[str, ResolutionResult] = {}
+    for census_id, build in build_golden_government_fixtures().items():
+        if build.resolution is None:
+            raise ValueError(f"{census_id}: build carries no resolution")
+        resolutions[census_id] = build.resolution
+    return resolutions
 
 
 def validate_golden_government_fixtures() -> tuple[
@@ -403,37 +408,15 @@ def validate_golden_government_fixtures() -> tuple[
     list[OCDIDQuarantineRecord],
 ]:
     """Run resolved municipal fixtures through Phase 7 and Phase 8."""
-    normalized = load_normalized_government_fixtures()
-    resolutions = resolve_golden_government_fixtures()
-    canonical = OCDMasterIndex.from_snapshots(load_snapshot(ROSTER_CSV))
-
-    results: dict[str, OCDIDValidationResult] = {}
-    quarantines: list[OCDIDQuarantineRecord] = []
-
-    for government in normalized.records:
-        if government.government_type is not GovernmentType.MUNICIPAL:
-            continue
-
-        resolution = resolutions[government.census_government_id]
-        if (
-            resolution.status is not ResolutionStatus.RESOLVED
-            or resolution.division is None
-        ):
-            continue
-
-        candidate = generate_candidate(government, resolution.division)
-        validation = validate_candidate(candidate, canonical)
-        results[government.census_government_id] = validation
-
-        if validation.status is OCDIDValidationStatus.QUARANTINED:
-            quarantines.append(
-                build_quarantine_record(
-                    government=government,
-                    division=resolution.division,
-                    validation=validation,
-                )
-            )
-
+    builds = build_golden_government_fixtures()
+    results = {
+        census_id: build.validation
+        for census_id, build in builds.items()
+        if build.validation is not None
+    }
+    quarantines = [
+        build.quarantine for build in builds.values() if build.quarantine is not None
+    ]
     return results, quarantines
 
 
@@ -443,34 +426,23 @@ def canonicalize_golden_government_fixtures() -> tuple[
     list[str],
 ]:
     """Run the controlled fixture path through canonical model construction."""
-    normalized = load_normalized_government_fixtures()
-    governments = {
-        government.census_government_id: government
-        for government in normalized.records
-        if government.government_type is GovernmentType.MUNICIPAL
-    }
-    resolutions = resolve_golden_government_fixtures()
-    validations, quarantines = validate_golden_government_fixtures()
-
+    builds = build_golden_government_fixtures()
     models: dict[str, CanonicalModels] = {}
-    for census_id, validation in validations.items():
-        if validation.status is not OCDIDValidationStatus.VERIFIED:
-            continue
-
-        resolution = resolutions[census_id]
-        if resolution.division is None:
-            raise ValueError(f"{census_id}: verified OCDID without resolved division")
-
-        models[census_id] = build_canonical_models(
-            government=governments[census_id],
-            resolved_division=resolution.division,
-            validation=validation,
-        )
+    quarantines = [
+        build.quarantine for build in builds.values() if build.quarantine is not None
+    ]
+    for census_id, build in builds.items():
+        if build.terminal_state is TerminalState.WRITTEN and build.canonical is not None:
+            models[census_id] = build.canonical
+            quarantines.extend(build.county_quarantines)
+        elif build.terminal_state is TerminalState.UNRESOLVED and build.validation:
+            raise ValueError(f"{census_id}: {build.reason}: {build.detail}")
 
     unresolved = sorted(
         census_id
-        for census_id, resolution in resolutions.items()
-        if resolution.status is not ResolutionStatus.RESOLVED
+        for census_id, build in builds.items()
+        if build.resolution is not None
+        and build.resolution.status is not ResolutionStatus.RESOLVED
     )
     return models, quarantines, unresolved
 
@@ -490,90 +462,136 @@ def render_canonical_golden_fixtures(
     written: list[Path] = []
     for census_id in sorted(models):
         pair = models[census_id]
-        written.append(write_yaml_record(pair.division, root, namespace="test"))
-        written.append(write_yaml_record(pair.jurisdiction, root, namespace="test"))
+        written += dump_golden_records(
+            [
+                pair.division,
+                pair.jurisdiction,
+                *pair.organizations,
+                *pair.posts,
+                *pair.counties,
+            ],
+            root,
+        )
 
     return models, quarantines, unresolved, written
 
 
-# ------------------------------------------------------------------- pipeline
+# ---------------------------------------------------------------------- texas
+
+TEXAS_STATE = "TX"
+TEXAS_GOVERNMENT_FIXTURES = (
+    ("gov_units_2026_general_purpose.csv", GovernmentKind.GENERAL_PURPOSE),
+    ("gov_units_2026_school_district.csv", GovernmentKind.SCHOOL_DISTRICT),
+)
+TEXAS_STATE_GOVERNMENT_FIXTURE = "gov_units_2026_public_pension_system.csv"
 
 
-def build_request(
-    ocdid: str,
-    asof: datetime,
-    validation_csvs: tuple[Path, Path, Path] = VALIDATION_CSVS,
-) -> GeneratorReq:
-    """A ``GeneratorReq`` for one OCDid against the fixture validation CSVs."""
-    divisions, states, counties = validation_csvs
-    return GeneratorReq(
-        data=OCDidIngestResp(
-            uuid=generate_id(ocdid),
-            ocdid=OCDIdParsed.parse_ocdid(ocdid),
-            raw_record={},
-        ),
-        validation_data_division_filepath=str(divisions),
-        validation_data_states_filepath=str(states),
-        validation_data_counties_filepath=str(counties),
-        build_base_object=True,
-        jurisdiction_ai_url=False,
-        division_geo_req=False,
-        asof_datetime=asof,
+def _gus_sheet(filename: str, kind: GovernmentKind):
+    parsed = census_gus.parse_sheet_snapshot(
+        load_snapshot(FIXTURES_ROOT / "census_gus" / filename), kind
+    )
+    if parsed.metadata is None:
+        raise ValueError(f"Census fixture {filename} did not carry snapshot metadata")
+    return parsed, source_from_snapshot(
+        parsed.metadata,
+        slug=listing_slug(parsed.metadata, kind),
+        source_description="Census government normalization input",
     )
 
 
-def quarantine_record(run: PipelineRun) -> dict[str, Any]:
-    """The structured outcome of a quarantined run, as stored in the golden tree.
+def load_texas_government_fixtures() -> list[GovernmentRecord]:
+    """Every normalized government in the Census fixtures, the state governments included."""
+    governments: list[GovernmentRecord] = []
+    for filename, kind in TEXAS_GOVERNMENT_FIXTURES:
+        parsed, source = _gus_sheet(filename, kind)
+        governments += normalize_records(
+            parsed.records, source=source, source_errors=parsed.errors
+        ).records
+    parsed, source = _gus_sheet(
+        TEXAS_STATE_GOVERNMENT_FIXTURE, GovernmentKind.PUBLIC_PENSION_SYSTEM
+    )
+    governments += state_governments(parsed.records, source=source)
+    return governments
 
-    Combines the response status with the pipeline's own quarantine entry so
-    the record is independent of the wall clock.
+
+def _on_texas_path(government: GovernmentRecord) -> bool:
+    return government.state == TEXAS_STATE and government.government_type in (
+        GovernmentType.STATE,
+        GovernmentType.COUNTY,
+        GovernmentType.SCHOOL_DISTRICT,
+    )
+
+
+def canonicalize_texas_golden_fixtures() -> tuple[
+    dict[str, list[CanonicalRecord]],
+    list[OCDIDQuarantineRecord],
+]:
+    """Build the Texas state, county and school district records from the fixtures.
+
+    The city of Austin is built by the municipal path.
     """
-    if len(run.quarantine) != 1:
-        raise ValueError(
-            f"{run.ocdid}: expected one quarantine entry, got {run.quarantine}"
-        )
-    entry = run.quarantine[0]
-    return {
-        "ocdid": run.ocdid,
-        "status": run.response.status.status.value,
-        "error": run.response.status.error,
-        "reason": entry["reason"],
-        "matched_records": entry["matched_records"],
-    }
+    governments = load_texas_government_fixtures()
+    inputs = load_survey_fixture_inputs()
+
+    models: dict[str, list[CanonicalRecord]] = {}
+    quarantines: list[OCDIDQuarantineRecord] = []
+    for government in governments:
+        if not _on_texas_path(government):
+            continue
+        build = build_government(government, inputs, governments=governments)
+        if build.terminal_state is TerminalState.UNRESOLVED:
+            raise ValueError(f"{government.census_government_id}: {build.reason}")
+        if build.quarantine is not None:
+            quarantines.append(build.quarantine)
+            continue
+        models[government.census_government_id] = build.records
+    return models, quarantines
 
 
-def quarantine_relative_path(ocdid: str, slug: str) -> Path:
-    """``quarantine/test/<state>/local/<slug>.yaml``."""
-    return Path(QUARANTINE) / "test" / state_segment(ocdid) / "local" / f"{slug}.yaml"
-
-
-def run_pipeline(
-    ocdids: list[str],
+def render_texas_golden_fixtures(
     root: Path,
-    asof: datetime,
-    validation_csvs: tuple[Path, Path, Path] = VALIDATION_CSVS,
-) -> list[PipelineRun]:
-    """Run ``GeneratePipeline`` for each OCDid, writing under ``root`` only.
-
-    One pipeline instance per OCDid, as the CLI does. ``last_updated`` on the
-    written records is the wall clock; callers comparing two runs pass
-    ``ignore_fields=("last_updated",)`` to the comparison.
-    """
+) -> tuple[
+    dict[str, list[CanonicalRecord]],
+    list[OCDIDQuarantineRecord],
+    list[Path],
+]:
+    """Render the Texas state, county and school district records into ``root``."""
     refuse_golden_root(root)
-    root.mkdir(parents=True, exist_ok=True)
-    runs: list[PipelineRun] = []
-    for ocdid in ocdids:
-        pipeline = GeneratePipeline(
-            build_request(ocdid, asof, validation_csvs),
-            division_output_dir=root,
-            jurisdiction_output_dir=root,
-        )
-        response = asyncio.run(pipeline.run())
-        runs.append(
-            PipelineRun(
-                ocdid=ocdid,
-                response=response,
-                quarantine=list(pipeline.quarantine.ocdid_no_validation_div),
-            )
-        )
-    return runs
+    models, quarantines = canonicalize_texas_golden_fixtures()
+    written = [
+        path for census_id in sorted(models) for path in dump_golden_records(models[census_id], root)
+    ]
+    return models, quarantines, written
+
+
+def canonicalize_other_golden_fixtures() -> dict[str, list[CanonicalRecord]]:
+    """Build every written government outside the municipal and Texas paths.
+
+    These are the remaining counties, school districts and townships the
+    survey run writes from the fixtures.
+    """
+    governments = load_texas_government_fixtures()
+    inputs = load_survey_fixture_inputs()
+    models: dict[str, list[CanonicalRecord]] = {}
+    for government in governments:
+        if government.government_type is GovernmentType.MUNICIPAL or _on_texas_path(
+            government
+        ):
+            continue
+        build = build_government(government, inputs, governments=governments)
+        if build.terminal_state is TerminalState.WRITTEN:
+            models[government.census_government_id] = build.records
+    return models
+
+
+def render_other_golden_fixtures(
+    root: Path,
+) -> tuple[dict[str, list[CanonicalRecord]], list[Path]]:
+    """Render every written government outside the municipal and Texas paths."""
+    refuse_golden_root(root)
+    models = canonicalize_other_golden_fixtures()
+    written = [
+        path for census_id in sorted(models) for path in dump_golden_records(models[census_id], root)
+    ]
+    return models, written
+

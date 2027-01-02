@@ -19,14 +19,14 @@ from __future__ import annotations
 
 import asyncio
 import csv
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 
-from src.init_migration.downloader import AsyncDownloader
 from src.sources import census_governments, census_gus, census_tiger, ocd_master
+from src.sources.downloader import AsyncDownloader
 from src.sources.government_units import GovernmentKind
 from src.sources.snapshot import Snapshot, SnapshotSpec, SnapshotStore, load_snapshot
 
@@ -58,7 +58,7 @@ def fetch(store: SnapshotStore, spec: SnapshotSpec) -> Snapshot:
     async def _fetch() -> Snapshot:
         async with AsyncDownloader() as downloader:
             return await store.fetch(
-                spec, downloader, retrieved_at=datetime.now(timezone.utc)
+                spec, downloader, retrieved_at=datetime.now(UTC)
             )
 
     return asyncio.run(_fetch())

@@ -136,8 +136,21 @@ proposals; raise a new issue if one needs to change.
 - **Model changes are approved one change at a time.** Approval of a goal
   ("make the sourcing change") is not approval of every model edit that
   follows. Any new or renamed field, new validator, or new model in
-  `src/models/` is proposed on its own with the tests that pin it, then
-  waits for an explicit OK. Tests may be written first.
+  `schemas/src/civic_schemas/` or `src/models/` is proposed on its own with
+  the tests that pin it, then waits for an explicit OK. Tests may be written
+  first.
+- **Models live in the `civic_schemas` package (#246).** The published
+  models are in `schemas/src/civic_schemas/` (distribution `civic-schemas`,
+  a uv workspace member) and depend only on pydantic. Every published model builds on `CivicModel`, which
+  sets `extra="allow"`, so unknown keys survive a round trip (decided
+  2026-12-12, replacing "ignore"), and requires only identity plus a name.
+  `src/models/` holds strict pipeline subclasses: `extra="forbid"` set in
+  each subclass's own body (base configs merge left to right, so the
+  published `allow` overrides a mixin), the pipeline's required fields,
+  sourcing-path and citation checks, the one-geometry-series rule, and YAML
+  load/dump. Models the pipeline does not tighten are imported straight
+  from `civic_schemas`. Required-field decisions per model are pending from
+  the maintainer; the pipeline follows them in `src/models/`.
 - **New record types are Pydantic.** Records, messages, configs, and results
   under `src/` are Pydantic `BaseModel`s (frozen when immutable), serialized
   with `model_dump`/`model_validate`. Do not add `@dataclass` types;
@@ -156,6 +169,16 @@ proposals; raise a new issue if one needs to change.
   `TermDetail.last_known_term_end_date`) so others can populate them. Do not
   propose removing these fields, and do not have the pipeline fill them.
   Consumer-facing explanation lives in `docs/how_to_use_this_data.md`.
+- **Relationships come from identifier links, not overlap** (decided
+  2026-12-14). A relationship between divisions or governments, such as
+  the counties a place lies in, comes only from a government source that
+  links the two by identifier. Geospatial overlap never establishes one: it
+  is a sanity check in tests. A link the source lists is kept however small
+  the shared area (revised 2026-12-21, reversing the 2026-12-14 sliver
+  ruling): the Census place-by-county file lists Austin in Bastrop County
+  for about 11,200 m² (0.001% of its area), so Austin records Bastrop,
+  Hays, Travis and Williamson. Application developers decide how to treat
+  small parts; the pipeline applies no minimum share.
 
 ### Model shape
 
@@ -187,8 +210,9 @@ proposals; raise a new issue if one needs to change.
   `docs/how_to_use_this_data.md`, never as a class attribute, a
   `json_schema_extra` flag, or field-description text.
 - **Every record shares one base.** Stored records subclass `Record`:
-  required `created_at`, `updated_at`, optional `deleted_at`, plus
+  `created_at`, `updated_at`, optional `deleted_at`, plus `identifiers`,
   `sourcing`, `reviews`, and `metadata`, which serialize last.
+  `created_at` is required on pipeline records (`src/models/`).
 - **Reviews record who reviewed.** Issues, warnings, and comments on a
   record are `Review` entries with a `reviewer` and a `reviewer_type`
   (human, AI, or programmatic). CivicPatch `issues`, `comments`,
@@ -205,7 +229,7 @@ proposals; raise a new issue if one needs to change.
 - **One name per field.** Models do not carry aliases for other standards'
   names. Mappers translate to and from Open Civic Data, Popolo, Open States,
   CivicPatch, NIST, Google Civic Information, and schema.org, following
-  `docs/schema_alignment/`.
+  `schemas/docs/schema_alignment/`.
 
 ### Sequencing
 
@@ -220,7 +244,7 @@ proposals; raise a new issue if one needs to change.
 
 - **No process references in code, documentation, or new issues.** Code
   comments, docstrings, `Field(description=...)` text, `/docs` (including
-  `docs/schema_alignment/`), `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`,
+  `schemas/docs/`), `README.md`, `SCHEMAS.md`, `CONTRIBUTING.md`,
   and new GitHub issues describe the repository as it is, for someone who
   has never seen this plan: no phase/task numbers, plan section references,
   issue or PR numbers, commit SHAs, "Planned Changes" sections, "ahead of
@@ -256,7 +280,12 @@ the previous one is confirmed:
    Texas Legislature (Senate upper, House lower, one Austin `sldu` and one
    `sldl` Post), the Railroad Commission of Texas, and the Supreme Court of
    Texas; the Travis County government with the District Attorney. Sourced
-   per the golden-file citation rule above.
+   per the golden-file citation rule above. Filed 2026-12-26 as #298 (one
+   golden record per level around Austin, from approved pipeline output;
+   part of the #142 gate) and #299 (government sources for congressional
+   districts, statewide commissions, state supreme courts, and county
+   offices: research, golden files first, failing tests, pipeline, then a
+   full run).
 
 ## Phase 0 — Establish Rework Environment
 
@@ -445,7 +474,7 @@ with sidecars naming both releases.
 
 ### Task 5.1 — `GovernmentRecord`
 Census ID, raw/normalized name, type, subtype, state/county identifiers,
-website if present, Source.
+website if present, population and population year (see Task 9.5), Source.
 
 ### Task 5.2 — Name normalization
 Deterministic; source name preserved.
@@ -526,6 +555,52 @@ Division relationship, website if known, Source.
 
 ### Task 9.3 — Offline model validation — zero network calls.
 
+### Task 9.4 — Feature flag baseline
+`feature_flags` lists the populated top-level Jurisdiction fields, sorted.
+When a prior record exists, its flags carry forward (prior ∪ new); flags are
+never removed automatically. A flagged field that is now empty is written
+as-is, so validation fails it instead of the data silently regressing.
+Excluded: `id`, `ocdid`, `name`, `classification`, `accurate_asof` (to be
+made required separately), `last_updated`, `feature_flags`. Tests: compute,
+exclusions, carry forward, determinism, missing-field detection.
+
+### Task 9.5 — Division population from Census government units
+Populate `Division.metadata.population` from the Census population figures
+the pipeline already reads: the `POPULATION` and `POPULATION_YEAR` columns
+of the Census of Governments benchmark (Task 4.1) and the annual Government
+Units listing (Task 4.5), after the Task 4.6 merge picks the current figure.
+
+- `GovernmentRecord` (Task 5.1) carries `population` and `population_year`
+  through normalization; today they are parsed and then dropped.
+- `build_division` sets `metadata.population.value` from `population` and
+  `metadata.population.as_of` from `population_year`, for the Division the
+  government governs.
+- Provenance is cited in the Division's `sourcing` under
+  `metadata.population`, to the government-units snapshot the figure came
+  from.
+- A Census place with no government-units record (e.g. a statistical CDP)
+  takes its population from the 2020 decennial census count (`POP100` in
+  the Census 2020 place layers), with `as_of` 2020-04-01 (Census Day),
+  cited to that dataset. Other Divisions with no government-units record
+  or no reported population keep `metadata.population` empty.
+- Open: a population source for representation subdivisions — city council
+  districts (e.g. Austin District 8, Seattle District 1) and D.C. single
+  member districts (e.g. ANC 1A SMD 1A01, which the DC Code sizes at
+  "approximately 2,000 people" from census blocks). Method used for the
+  Austin District 8 golden record: sum `POP100` over the 2020 census blocks
+  (TIGERweb Census 2020, Census Blocks) whose internal point lies inside the
+  district's current official boundary; `as_of` 2020-04-01; cite both the
+  block layer and the boundary. Prefer a figure the governing body publishes
+  for the current boundary when one exists. Check that a governing body's
+  block-to-district tables reflect current boundaries before using them:
+  Austin's published 2020 block table is tagged with pre-2021 districts.
+- Remove the unused `division_population_req` request flag.
+
+Tests: Sausalito fixture → 7199 as of 2021 from the benchmark, 7075 as of
+2024 when the annual listing is merged; Marin City CDP fixture → 2993 as of
+2020-04-01 from the 2020 census; missing population → empty;
+`metadata.population` cited to its source; no network calls.
+
 ## Phase 10 — YAML Rendering
 
 ### Task 10.1 — Deterministic serializer
@@ -538,6 +613,37 @@ Fixture source → parse → normalize → resolve → OCD candidate → canonic
 validation → models → YAML → compare. 100% expected success and quarantine
 fixtures pass.
 
+### Task 10.5 — Run source manifest
+Every run records the source data it consumed, in two places:
+
+- `source_manifest.yaml` at the top level of the run's output directory
+  (sibling of `divisions/` and `jurisdictions/`).
+- A `source_manifest` table in the pipeline DuckDB database.
+
+One entry per snapshot the run actually read (not the whole cache), built
+from its Task 4.4 sidecar: `source`, `source_name`, `dataset`, `release`,
+`filename`, `url`, `sha256`, `size_bytes`, `retrieved_at`,
+`publication_date`. Derived datasets (the Task 4.6 merge) list the
+`sha256` of each input they were built from. The manifest also records the
+pipeline code commit and a `run_id` derived from a hash of the sorted
+entries plus that commit.
+
+The YAML is deterministic: entries sorted by `(source, dataset, release,
+filename)`, no wall-clock fields, so Task 10.1 and Task 14.2 byte-identity
+hold. The DuckDB table is append-only, keyed by `(run_id, source,
+filename)`, and adds the run's start/finish timestamps and output
+directory so past runs stay queryable. Manifest record types are Pydantic
+models.
+
+A run fails, rather than writing output, if any consumed snapshot lacks
+sidecar metadata or its checksum no longer matches. Adding
+`source_manifest.yaml` to `tests/sample_output/` follows Sample Output
+Change Control; until approved, the golden comparison ignores that file.
+
+Tests: fixture snapshots → expected manifest entries; two runs on the same
+inputs → identical YAML and `run_id`; missing sidecar or checksum mismatch
+→ run fails; DuckDB rows match the YAML entries.
+
 ## Phase 11 — Existing Sample Output Migration
 
 ### Task 11.1 — Diff new vs main
@@ -545,13 +651,125 @@ Classify all changes: `STRUCTURAL`, `SOURCE_CORRECTION`, `BUG_FIX`,
 `TEMPORAL_UPDATE`, `IDENTIFIER_MIGRATION`, `EXPECTED_NEW_FIELD`,
 `REGRESSION`. Zero unexplained material differences.
 
+Done 2026-12-26: `docs/rework/sample_output_diff.md`. main → branch has
+no unexplained difference. The pipeline renders only Sausalito, Tacoma,
+and DC from the controlled fixtures; against the golden files it shows
+seven `REGRESSION`s or decisions (place display name, `sldust`/`sldlst`,
+Jurisdiction name and URL from the Government Units Survey, organizations,
+`metadata.urls`, filename slug). Maintainer decision (2026-12-26): the
+golden files stay the target and are not regenerated from pipeline output;
+the regressions are filed as #293 (Jurisdiction name), #294 (Jurisdiction
+url), #295 (governing-body Organization), #296 (`metadata.urls`), and #297
+(state legislative district links). The place display name and filename
+slug remain open.
+
 ### Task 11.2 — Verify changed facts
 Use authoritative source per field. 100% factual changes verified.
 
 ### Task 11.3 — Explicitly regenerate approved golden files
 Requires maintainer approval per root `AGENTS.md`.
 
+**Gate:** do not regenerate until #225 (Division-to-Jurisdiction link),
+#226 (record timestamps and shared validity model), #227 (deterministic
+UUID5 ids for every record type) are decided, and #231 (every county a
+Division intersects as `countyfp` identifiers), #232 (state-level `cdp:`
+OCD IDs for census-designated places), #234 (Division OCD IDs follow Open
+Civic Data's rules), #236 (Jurisdiction administrative levels as a list), #240 (Open Civic Data `sameAs` and
+corrected Division IDs), #210 (Jurisdiction `feature_flags` baseline), #215
+(Division population), #266 (consolidated city-counties and
+independent cities resolve to the city's Jurisdiction) and #273 (each
+state's Jurisdiction, legislature, and House and Senate district
+Divisions) are done. Each changes the
+models, the Division identifiers or the populated fields, and so the
+golden files. #238 (ordering from broadest to narrowest government) is
+done: a Jurisdiction's organizations and their posts are written in
+display order (2026-12-22). `resolve_organizations` returns none yet, so
+no golden file changes until a charter source is connected. #240 is done
+(2026-12-22): aliases are `ocd` / `alias` identifiers on the canonical
+Division, and corrected ids validate as their correct id without being
+stored. A `sameAs` between a House (`sldl`) and Senate (`sldu`) district
+marks coterminous districts: each validates as itself and the result lists
+the other as `coterminous`. Writing those as `equals` relationships is
+part of #273 (added to this gate 2026-12-24), which generates state
+legislative districts in the rework pipeline; #249 and #250 are the legacy
+bugs it replaces. The golden harness does not load the corrections file,
+so no golden file changes.
+
+#273 is implemented on the branch (2026-12-25):
+`build_state_models` builds the state Jurisdiction holding its legislature
+(chambers under it, a Post per seat) and a Division per paired district
+(`equals` between coterminous districts; Nebraska's `sldl` ids as aliases;
+Idaho's designated seats from `config/legislative_seats.yaml`). Nationwide,
+6,823 districts pair and build. Not written: New Hampshire's 39 floterial
+districts (no source lists their base districts), Maine's 4 tribal seats
+(wait on #274, a Division for every Census tribal area), and the
+territories and DC wards. The golden harness builds municipal governments
+only, so no golden file changes until the Texas state-level samples (model
+rework sequence step 3).
+
+#244 (capital on Jurisdictions) and #153 (Division time zone) are
+deferred and out of this gate (2026-12-25). If added, the capital is
+`capital_division_ids: list`, and the time zone is one `timezone` per
+Division from timezonefinder, falling back to the parent Division.
+
+#213 (schema alignment documents for Wikidata, VIP, Legistar, W3C ORG,
+DCAT, Open Referral HSDS, and identifier schemes) is the next ticket and
+must also be done first: it settles the models against those standards,
+and any model change it finds is filed and added to this gate. The
+mappers that follow those documents (#248) are not part of the rework.
+Wikidata and VIP are written (2026-12-26). From them: #276 (land and water
+area on each Division's geometry, filled from TIGER) joins this gate; #277
+(Jurisdiction `image` for its seal) is optional and unfilled, so it is out
+of the gate. VIP's polling places, precincts, and election offices are
+#239, also out of the gate. New Hampshire's floterial districts are #275,
+outside the rework. From DCAT: #281 (`license`, `license_url`, and `credit`
+on every Source, `license` required in pipeline output, filled from a
+registry of the sources the pipeline reads) joins this gate. The maintainer
+approved adding `license`, `license_url`, and `credit` to every source in
+the golden sample output (2026-12-26): federal sources `public-domain`,
+Open Civic Data and OpenANC `CC0-1.0`, DCGIS `CC-BY-4.0` (its ArcGIS item's
+license), the DC Code, Austin Code of Ordinances, and Tacoma City Charter
+`public-domain` (law text), and every other source `unknown`. #282 (review the repository's code,
+schema, and data licenses) is outside the gate. Open Referral HSDS is
+written and adds nothing to the gate: what HSDS has and these models lack
+(services, opening hours, a field-level change log) is outside the models'
+scope. Identifier schemes (GNIS, FEC, ISO 3166-2) are written, which
+completes #213's documents. They need no model change. The pipeline does
+not yet record GNIS ids (`usgs` / `gnis`), which TIGER/Line carries as the
+`*NS` codes for states, counties, county subdivisions, places, and
+consolidated cities. #286 records them, as 8-digit zero-padded text as
+TIGER/Line publishes them (maintainer decision, 2026-12-26), and joins this gate, since it adds
+an identifier to golden Divisions. #213 is closed (2026-12-26).
+
+#276 is implemented (2026-12-26): `Geometry` has `land_area_m2` and
+`water_area_m2` (whole square meters, optional in the package and in
+pipeline output), filled from TIGER/Line `ALAND` / `AWATER` and covered by
+the `geometries` citation. Each geometry part carries its own area; no
+total is stored. The maintainer approved adding the values to the golden
+Divisions: the eight with TIGER geometries take their TIGER/Line 2025
+values, and the three DC geometries from DCGIS are null.
+
+#286 is implemented in the pipeline (2026-12-26): the TIGER parser reads the
+one `*NS` column a file has into `TigerRecord.gnis` as 8-digit text, pads a
+value that lost its leading zeros, and reports a malformed one as a row
+error; `build_division` writes `usgs` / `gnis` cited to the geometry's
+TIGER source. The maintainer approved adding the entry to the golden
+Divisions: seven take a value (Sausalito `02411834`, Marin City `02628816`,
+Marin County `00277285`, Austin TX `02409761`, Seattle `02411856`, Austin MN
+`02394037`, Austin township MN `00663483`), cited to their TIGER source; the
+school district and the three DC Divisions have none. The older-format
+Tacoma and Seattle council district 1 golden files (no geometry) were left
+for the #142 regeneration. With #286 done, the #142 gate is clear.
+
 ## Phase 12 — CI
+
+**Gate:** do not start until these are decided, since each may change the
+models and the golden sample output:
+- #225: whether a Division links to its governing Jurisdiction through the
+  single `jurisdiction_id` field or through a list of `governing_authority`
+  relationships.
+- #226: one definition of `accurate_asof` / `last_updated` on every record,
+  and a shared optional `valid_from` / `valid_to` model.
 
 ### Task 12.1 — Offline unit CI
 ### Task 12.2 — Golden integration CI — unexplained drift fails CI.
@@ -659,6 +877,42 @@ deliberate exceptions in `docs/rework/architecture_decisions.md`.
 Add a type checker run (`mypy` or `pyright`) to the pre-commit checklist
 and CI over `src/` and `tests/`, clean on the converted modules.
 
+### Task 17.5 — In-container secret vault
+API keys (`GITHUB_TOKEN`, `GEMINI_API_KEY`, `OPENAI_API_KEY`,
+`BRAVE_API_KEY`) currently reach the app as environment variables via
+`.env`/`docker run -e`, where they are visible in `docker inspect`,
+`/proc/<pid>/environ`, child processes and crash dumps. Replace this with a
+secret vault process running inside the container that serves secrets to
+the application on request.
+
+- **Vault**: an open-source, self-hosted secret store (e.g. OpenBao or
+  HashiCorp Vault agent; choice recorded in
+  `docs/rework/architecture_decisions.md`). The entrypoint starts it
+  before the app; it listens on a Unix socket or `127.0.0.1` only and
+  keeps secrets in memory or on an encrypted volume, never in an image
+  layer.
+- **Bootstrap**: the one credential that unseals/authenticates to the
+  vault is mounted as a file (Docker secret under `/run/secrets/`), never
+  passed as an environment variable or build arg.
+- **Application**: `src/clients/config.py` `get_settings()` reads secrets
+  from the vault client instead of `os.getenv`; the direct
+  `os.getenv("GITHUB_TOKEN")` in `src/init_migration/downloader.py` goes
+  through settings. Secret fields are Pydantic `SecretStr`, so `repr`,
+  `model_dump` and logs mask them. Non-secret config (`OLLAMA_HOST`) may
+  stay in the environment.
+- **Fail closed**: in container mode, the app refuses to start if any
+  secret key is present in its environment, and a missing secret raises
+  `MissingAPIKeyError` naming the key, not its value. `.env` remains for
+  local development outside the container only.
+
+Tests: unit tests with a mocked vault client cover settings loading,
+masking in `repr`/logs, and the fail-closed check; an integration test
+(`tests/integration/`, marked `integration`) builds the image, runs it
+with a mounted bootstrap secret, and asserts no secret value appears in
+`docker inspect`, the app process environment, or log output. Update
+`README.md` run instructions, `.env.sample`, and `CHANGELOG.md` (breaking:
+`docker run -e <KEY>` no longer supplies secrets).
+
 ## Phase 18 — Cleanup
 
 ### Task 18.1 — Identify dead legacy modules
@@ -678,7 +932,9 @@ Create/update runbooks for:
 ## Phase 20 — Final Acceptance Suite
 
 **Functional**: GUS loads; TIGER loads; OCD master loads; supported
-governments resolve; unknown IDs quarantine; YAML deterministic.
+governments resolve; unknown IDs quarantine; YAML deterministic; every
+run writes a source manifest (YAML + DuckDB) covering all consumed
+snapshots.
 
 **Model**: stable UUID; provenance preserved; temporal geometry preserved;
 website nullable; no fake GEOIDs.
@@ -718,6 +974,7 @@ second run zero diff.
 - Normal fixture integration requiring network: 0
 - Second-run generated YAML differences: 0
 - Graph-only canonical facts: 0
+- Secret values in the container's runtime environment: 0
 
 The system is correct when every record is processed deterministically,
 every decision is explainable, every unresolved case is explicit, every

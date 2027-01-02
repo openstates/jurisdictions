@@ -1,0 +1,109 @@
+id: 5fa2f3e3-a677-5e9e-aa9e-75dddd2fdff5
+ocdid: ocd-organization/5fa2f3e3-a677-5e9e-aa9e-75dddd2fdff5
+jurisdiction_id: ocd-jurisdiction/country:us/state:wa/place:seattle/government
+parent_id: null
+name: Seattle City Council
+classification: legislature
+other_names: []
+description: null
+image: null
+term_rules: 'The City Council consists of nine members: positions 1 through 7 are
+  elected by districts and positions 8 and 9 at large (City Charter Art. IV §2). Councilmembers
+  serve four-year terms. Positions 8 and 9 are on the same election cycle as the Mayor
+  and City Attorney; positions 1 through 7 are elected two years later.'
+url: null
+contact_details: []
+total_seats: 9
+number_of_employees: null
+legislative_sessions: []
+relationships: []
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    seattle_charter_amendment_19:
+      slug: seattle_charter_amendment_19
+      source_name: Seattle City Charter Amendment 19
+      source_type: human_researched
+      source_url: https://aqua.kingcounty.gov/elections/2013nov-general/docs/measures/seattle31464.pdf
+      source_description: 'Resolution 31464, Attachment A: Art. IV §2 as amended in
+        2013.'
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: public-domain
+      license_url: null
+      credit: null
+    seattle_find_your_council_district:
+      slug: seattle_find_your_council_district
+      source_name: Seattle City Clerk
+      source_type: human_researched
+      source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/find-your-council-district
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    seattle_city_council_members:
+      slug: seattle_city_council_members
+      source_name: Seattle City Council Members
+      source_type: human_researched
+      source_url: https://www.seattle.gov/council/members
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+    seattle_city_council_agendas:
+      slug: seattle_city_council_agendas
+      source_name: Seattle City Clerk Agendas
+      source_type: human_researched
+      source_url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    name:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    classification:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    jurisdiction_id:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    total_seats:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    term_rules:
+    - seattle_charter_amendment_19
+    - seattle_find_your_council_district
+    metadata.urls:
+    - seattle_city_council_members
+    - seattle_city_council_agendas
+reviews: []
+metadata:
+  urls:
+  - url_type: people
+    description: null
+    url: https://www.seattle.gov/council/members
+  - url_type: meetings
+    description: null
+    url: https://www.seattle.gov/city-clerk/agendas-and-legislative-resources/city-council-agendas

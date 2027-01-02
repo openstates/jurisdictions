@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from src.render_yaml import render_yaml
 from tests.integration.golden.harness import (
-    DIVISIONS,
-    JURISDICTIONS,
+    RECORD_KINDS,
     compare_trees,
     render_canonical_golden_fixtures,
 )
 
-VERIFIED_CENSUS_IDS = {"161205", "176868"}  # Sausalito, Tacoma
-QUARANTINED_CENSUS_IDS = {"176394", "184255"}  # Austin, Seattle
-UNRESOLVED_CENSUS_IDS = {"124214"}  # Washington, DC fixture place is nonfunctioning
+# DC, Sausalito, Austin TX, Tacoma, Seattle, Austin MN
+VERIFIED_CENSUS_IDS = {"124214", "161205", "176394", "176868", "184255", "193555"}
+QUARANTINED_CENSUS_IDS: set[str] = set()
+UNRESOLVED_CENSUS_IDS: set[str] = set()
 
 
 def test_complete_canonical_path_renders_deterministically(tmp_path) -> None:
@@ -28,12 +28,14 @@ def test_complete_canonical_path_renders_deterministically(tmp_path) -> None:
 
     assert set(first_models) == VERIFIED_CENSUS_IDS
     assert set(second_models) == VERIFIED_CENSUS_IDS
-    assert len(first_written) == len(second_written) == 4
+    # 17 Divisions, Jurisdictions and Organizations, and 42 Posts listed in
+    # config/governing_bodies.yaml for these governments' bodies.
+    assert len(first_written) == len(second_written) == 59
 
     assert compare_trees(
         first_root,
         second_root,
-        kinds=(DIVISIONS, JURISDICTIONS),
+        kinds=RECORD_KINDS,
     ) == []
 
     first_quarantine_yaml = {

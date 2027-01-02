@@ -1,16 +1,15 @@
 """Shared test fixtures and configuration for downloader tests"""
 
-import pytest
-import respx
-from pathlib import Path
+import asyncio
+import inspect
 import json
 import socket
 import sys
-import asyncio
-import inspect
-import duckdb
+from pathlib import Path
 
-from src.init_migration.ocdid_matcher import DEFAULT_DB_PATH
+import pytest
+import respx
+
 from tests.network_guard import NetworkBlockedError, is_local
 
 # Ensure project root is on sys.path so `import src` works without installation
@@ -94,7 +93,7 @@ def pytest_pyfunc_call(pyfuncitem):
             loop = asyncio.new_event_loop()
             try:
                 # Only pass arguments that the test function actually declares
-                argnames = getattr(pyfuncitem, "_fixtureinfo").argnames
+                argnames = pyfuncitem._fixtureinfo.argnames
                 kwargs = {k: v for k, v in pyfuncitem.funcargs.items() if k in argnames}
                 loop.run_until_complete(func(**kwargs))
             finally:
@@ -145,42 +144,3 @@ def github_api_response():
         "download_url": "https://raw.githubusercontent.com/test/repo/main/file.txt",
     }
 
-
-# NOTE:
-# The Stage 1 pipeline writes into persistent DuckDB tables using append-style
-# inserts. Without clearing tables between integration tests, data from prior
-# test runs can accumulate and inflate match/orphan counts unexpectedly.
-#
-# This fixture resets pipeline tables before each test to ensure deterministic
-# integration test behavior and isolated test state.
-#
-# Maintainers may want to revisit whether the pipeline itself should enforce
-# idempotent ingestion semantics (e.g. per-state replacement, deduplication,
-# or transactional rebuilds) rather than relying on test-level cleanup.
-
-
-@pytest.fixture
-def clean_duckdb():
-    # NOTE:
-    # Tests currently reset the default pipeline DuckDB database directly.
-    # We cannot yet inject a dedicated test DB path cleanly because the
-    # main.py orchestration flow does not consistently support passing a
-    # custom db_path through all pipeline components.
-    db_path = DEFAULT_DB_PATH
-
-    conn = duckdb.connect(db_path)
-
-    tables = [
-        "local_ocdids",
-        "master_ocdids",
-        "ocdid_uuid_lookup",
-        "local_orphans",
-        "master_orphans",
-    ]
-
-    for table in tables:
-        conn.execute(f"DROP TABLE IF EXISTS {table}")
-
-    conn.close()
-
-    yield

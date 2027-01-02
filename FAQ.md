@@ -104,7 +104,7 @@ They are related, but not interchangeable.
 
 A jurisdiction governs one or more divisions. A division may be governed by multiple jurisdictions (overlapping authorities).
 
-**For a detailed visual overview of these relationships,** see [docs/data_model_relationships.md](docs/data_model_relationships.md).
+**For a detailed visual overview of these relationships,** see [How the models relate](schemas/docs/model_relationships.md).
 
 **See also:** [README.md - Core Concepts](README.md#core-concepts)
 
@@ -194,6 +194,10 @@ The system uses:
 * **OCDIDs** (Open Civic Data IDs) for divisions where available
 * **OCDIDs with governance suffix** for jurisdictions (e.g., `/government` for municipal governments)
 * **UUIDs** generated deterministically from the OCDID for data consistency
+
+Every Division and Jurisdiction this project publishes has an OCDID. The
+models themselves treat it as optional and recommended; see
+[Open Civic Data IDs](schemas/docs/ocd_ids.md).
 
 If an identifier is missing:
 

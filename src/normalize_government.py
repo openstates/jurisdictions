@@ -8,19 +8,20 @@ resolve geography, generate OCDIDs, or build canonical YAML models.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from enum import Enum
-from typing import Iterable
 
 from pydantic import BaseModel, ConfigDict
 
-from src.models.source import SourceObj
+from src.models.shared.source import Source
 from src.sources.government_units import (
     CensusGovernmentRecord,
     CensusRowError,
     GovernmentKind,
+    listing_slug,
 )
 from src.sources.government_units_merge import MergeResult, MergeStatus
-from src.sources.snapshot import source_obj_from_snapshot
+from src.sources.snapshot import source_from_snapshot
 
 
 class GovernmentType(str, Enum):
@@ -35,7 +36,12 @@ class GovernmentType(str, Enum):
 
 
 class GovernmentRecord(BaseModel):
-    """Normalized representation of one Census government record."""
+    """Normalized representation of one Census government record.
+
+    ``unit_type_code`` is the number that leads the listing's ``UNIT_TYPE``
+    (``2`` for ``2 - MUNICIPAL``); a state government, which the listing names
+    only as a parent, has ``0``.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -46,6 +52,8 @@ class GovernmentRecord(BaseModel):
 
     government_type: GovernmentType
     government_subtype: str | None = None
+    unit_type_code: str | None = None
+    political_code: str | None = None
 
     state_fips: str
     county_fips: str | None = None
@@ -63,7 +71,7 @@ class GovernmentRecord(BaseModel):
     parent_census_government_id: str | None = None
     parent_name: str | None = None
 
-    source: SourceObj
+    source: Source
 
 
 class NormalizationResult(BaseModel):
@@ -123,7 +131,7 @@ def _classification(
 def normalize_record(
     record: CensusGovernmentRecord,
     *,
-    source: SourceObj,
+    source: Source,
 ) -> GovernmentRecord:
     """Normalize one validated Census government record."""
 
@@ -135,6 +143,8 @@ def normalize_record(
         normalized_name=normalize_name(record.name),
         government_type=government_type,
         government_subtype=government_subtype,
+        unit_type_code=_unit_type_code(record.unit_type),
+        political_code=record.political_code,
         state_fips=record.fips_state,
         county_fips=record.fips_county,
         place_fips=record.fips_place,
@@ -150,10 +160,63 @@ def normalize_record(
     )
 
 
+STATE_UNIT_TYPE_CODE = "0"
+STATE_UNIT_TYPE = "0 - STATE"
+
+
+def state_governments(
+    records: Iterable[CensusGovernmentRecord],
+    *,
+    source: Source,
+) -> list[GovernmentRecord]:
+    """The state governments the listing names as parents of state units.
+
+    The Government Units listing has no row for a state government. A unit
+    whose ``UNIT_TYPE`` is ``0 - STATE`` (a state charter school or pension
+    system) names its state government in ``PARENT_CENSUS_ID_PID6`` and
+    ``PARENT_UNIT_NAME``. Each parent becomes one record in the units'
+    state, active while any of its units is. A parent id given two names or
+    two states raises ``ValueError``.
+    """
+    units: dict[str, list[CensusGovernmentRecord]] = {}
+    for record in records:
+        if (
+            _unit_type_code(record.unit_type) == STATE_UNIT_TYPE_CODE
+            and record.parent_census_id
+            and record.parent_name
+        ):
+            units.setdefault(record.parent_census_id, []).append(record)
+
+    governments: list[GovernmentRecord] = []
+    for census_id in sorted(units):
+        listed = units[census_id]
+        identities = {(u.parent_name, u.state, u.fips_state) for u in listed}
+        if len(identities) > 1:
+            raise ValueError(
+                f"state government {census_id} is named {sorted(identities)}"
+            )
+        [(name, state, fips_state)] = identities
+        governments.append(
+            GovernmentRecord(
+                census_government_id=census_id,
+                name=name,
+                normalized_name=normalize_name(name),
+                government_type=GovernmentType.STATE,
+                government_subtype=STATE_UNIT_TYPE,
+                unit_type_code=STATE_UNIT_TYPE_CODE,
+                state_fips=fips_state,
+                state=state,
+                is_active=any(u.is_active for u in listed),
+                source=source,
+            )
+        )
+    return governments
+
+
 def normalize_records(
     records: Iterable[CensusGovernmentRecord],
     *,
-    source: SourceObj,
+    source: Source,
     source_errors: Iterable[CensusRowError] = (),
 ) -> NormalizationResult:
     """Normalize every supplied record and preserve all source errors."""
@@ -176,14 +239,14 @@ def normalize_merge(
     the benchmark cites the benchmark snapshot.
     """
 
-    annual = source_obj_from_snapshot(
+    annual = source_from_snapshot(
         result.annual,
-        field=["government"],
+        slug=listing_slug(result.annual),
         source_description=source_description,
     )
-    benchmark = source_obj_from_snapshot(
+    benchmark = source_from_snapshot(
         result.benchmark,
-        field=["government"],
+        slug=listing_slug(result.benchmark),
         source_description=source_description,
     )
     return NormalizationResult(

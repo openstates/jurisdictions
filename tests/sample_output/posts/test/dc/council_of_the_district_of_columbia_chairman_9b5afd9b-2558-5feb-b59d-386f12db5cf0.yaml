@@ -1,0 +1,74 @@
+id: 9b5afd9b-2558-5feb-b59d-386f12db5cf0
+ocdid: ocd-post/9b5afd9b-2558-5feb-b59d-386f12db5cf0
+organization_id: ocd-organization/f4b681e8-d28b-5185-995f-28e2d8bfbbd8
+label: Chairman
+other_labels: []
+role: Chairman
+classification: at_large
+division_id: null
+contact_details: []
+links: []
+is_partisan: true
+selection: elected
+maximum_memberships: 1
+term: null
+concurrent: false
+valid_from: null
+valid_to: null
+accurate_asof: '2026-12-27T00:00:00Z'
+created_at: '2026-12-27T00:00:00Z'
+updated_at: '2026-12-27T00:00:00Z'
+deleted_at: null
+identifiers: null
+sourcing:
+  sources:
+    dc_code_1_204_01:
+      slug: dc_code_1_204_01
+      source_name: D.C. Code §1-204.01
+      source_type: human_researched
+      source_url: https://code.dccouncil.gov/us/dc/council/code/sections/1-204.01
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: public-domain
+      license_url: null
+      credit: null
+    dc_councilmembers:
+      slug: dc_councilmembers
+      source_name: Council of the District of Columbia
+      source_type: human_researched
+      source_url: https://dccouncil.gov/councilmembers/
+      source_description: null
+      dataset: null
+      release: null
+      publication_date: null
+      retrieval_date: '2026-12-27T00:00:00Z'
+      license: unknown
+      license_url: null
+      credit: null
+  fields:
+    organization_id:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    label:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    role:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    classification:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    maximum_memberships:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    selection:
+    - dc_code_1_204_01
+    - dc_councilmembers
+    is_partisan:
+    - dc_code_1_204_01
+    - dc_councilmembers
+reviews: []
+metadata: null
